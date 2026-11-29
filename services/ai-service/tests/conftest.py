@@ -19,6 +19,7 @@ NOW = datetime(2030, 1, 7, 0, tzinfo=timezone.utc)
 CENTER = "11111111-1111-4111-8111-111111111111"
 COURT = "22222222-2222-4222-8222-222222222221"
 SECRET = "ai-test-private-key-with-at-least-32-characters"
+DEFAULT_AUTH_VERSION = 1
 
 
 def config(url):
@@ -32,11 +33,12 @@ def config(url):
     )
 
 
-def token(sub="customer", role="user", **extra):
+def token(sub="customer", role="user", *, auth_version=DEFAULT_AUTH_VERSION, **extra):
     return jwt.encode(
         {
             "sub": sub,
             "role": role,
+            "authVersion": auth_version,
             "name": sub,
             "iss": "badminton-identity",
             "aud": "badminton-system",
