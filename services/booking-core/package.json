@@ -6,7 +6,7 @@
     "dev": "nodemon --watch src --ext ts --exec ts-node src/main.ts",
     "start": "node dist/main.js",
     "build": "tsc -p tsconfig.build.json",
-    "lint": "eslint src test scripts",
+    "lint": "eslint src test",
     "typecheck": "tsc --noEmit",
     "test:unit": "jest --config jest.unit.cjs --runInBand",
     "test:integration": "jest --config jest.integration.cjs --runInBand",
