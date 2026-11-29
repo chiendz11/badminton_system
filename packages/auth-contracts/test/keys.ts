@@ -36,3 +36,34 @@ export function signUser(
     ...options,
   });
 }
+
+export function signM2m(
+  audience: string, scope?: string, extra: object = {},
+) {
+  return signUser(
+    { token_use: "m2m", ...(scope === undefined ? {} : { scope }), ...extra },
+    { audience, subject: "integration-client", expiresIn: 300 },
+  );
+}
+
+export const fixtureM2mClient = {
+  clientId: "integration-client",
+  clientSecret: "isolated-fixture-m2m-secret-with-32-chars",
+  allowedAudiences: ["badminton-identity-api"],
+  allowedScopes: ["identity:users:read"],
+};
+
+export const tokenUrl = "http://identity/oauth/token";
+export const fixtureCredentials = {
+  tokenUrl,
+  clientId: fixtureM2mClient.clientId,
+  clientSecret: fixtureM2mClient.clientSecret,
+};
+export function tokenFixtureResponse() {
+  return Response.json({
+    access_token: "fixture-service-jwt",
+    token_type: "Bearer",
+    expires_in: 300,
+    scope: "identity:users:read",
+  });
+}

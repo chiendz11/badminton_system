@@ -10,7 +10,7 @@
     "lint": "eslint src test",
     "test:unit": "vitest run test/health.spec.ts",
     "test:contract": "vitest run test/contract.spec.ts",
-    "test:integration": "vitest run test/auth.spec.ts test/management.spec.ts test/outbox.spec.ts",
+    "test:integration": "vitest run test/auth.spec.ts test/management.spec.ts test/outbox.spec.ts test/oauth.spec.ts",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate",
     "prisma:migrate:deploy": "prisma migrate deploy",

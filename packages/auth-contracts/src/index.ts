@@ -23,3 +23,18 @@ export {
   type PublicJwk,
   type VerifyUserJwt,
 } from "./jwt";
+export { environmentVerifier } from "./jwt";
+export {
+  configuredM2m,
+  createM2mJwtVerifier,
+  createM2mTokenClient,
+  M2M_AUDIENCES,
+  M2M_SCOPES,
+  M2M_TTL_SECONDS,
+  M2mAuthorizationError,
+  parseScopes,
+  requireM2m,
+  scopesFor,
+  validClientId,
+  type M2mCredentials,
+} from "./m2m";

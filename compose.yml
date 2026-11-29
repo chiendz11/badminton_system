@@ -54,7 +54,9 @@ services:
       NODE_ENV: development
       METRICS_TOKEN: ${BOOKING_METRICS_TOKEN:-local-monitoring-only}
       IDENTITY_INTERNAL_URL: http://identity:8084
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
+      IDENTITY_TOKEN_URL: http://identity:8084/oauth/token
+      M2M_CLIENT_ID: booking-core
+      M2M_CLIENT_SECRET: ${BOOKING_M2M_CLIENT_SECRET:-local-booking-m2m-secret-change-me-0002}
       CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:8082,http://localhost:8083,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:8082,http://127.0.0.1:8083
     ports:
       - "127.0.0.1:3000:3000"
@@ -134,7 +136,9 @@ services:
       PORT: "8081"
 
       BOOKING_CORE_URL: http://api:3000
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
+      IDENTITY_TOKEN_URL: http://identity:8084/oauth/token
+      M2M_CLIENT_ID: api-gateway
+      M2M_CLIENT_SECRET: ${GATEWAY_M2M_CLIENT_SECRET:-local-gateway-m2m-secret-change-me-0001}
       IDENTITY_SERVICE_URL: http://identity:8084
 
       CONTENT_SERVICE_URL: http://content:3001
@@ -234,7 +238,9 @@ services:
       JWT_AUDIENCE: badminton-system
       MAILPIT_URL: http://mailpit:8025
       METRICS_TOKEN: ${IDENTITY_METRICS_TOKEN:-local-identity-monitoring-only}
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
+      M2M_CLIENTS_JSON: >-
+        [{"clientId":"api-gateway","clientSecret":"${GATEWAY_M2M_CLIENT_SECRET:-local-gateway-m2m-secret-change-me-0001}","allowedScopes":["identity:users:read"],"allowedAudiences":["badminton-identity-api"]},
+         {"clientId":"booking-core","clientSecret":"${BOOKING_M2M_CLIENT_SECRET:-local-booking-m2m-secret-change-me-0002}","allowedScopes":["identity:users:read"],"allowedAudiences":["badminton-identity-api"]}]
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://identity:identity_local@identity-rabbitmq:5672}
       RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-badminton.events}
     ports:
@@ -324,7 +330,6 @@ services:
       APP_ENV: development
       AI_DATABASE_URL: postgresql+psycopg://ai:ai_dev@ai-postgres:5432/ai
       BOOKING_CORE_URL: http://api:3000
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
       IDENTITY_JWKS_URL: http://identity:8084/.well-known/jwks.json
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system

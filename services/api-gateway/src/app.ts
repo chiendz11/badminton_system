@@ -1,6 +1,9 @@
 import express from "express";
 import {
   readIdentityAccount,
+  createM2mTokenClient,
+  M2M_AUDIENCES,
+  M2M_SCOPES,
   createUserJwtVerifier,
   type VerifyUserJwt,
   type IdentityAccount,
@@ -81,6 +84,9 @@ export function createApp(
 
   app.use("/api/auth", identityRoutes(config, transport));
 
+  const getIdentityToken = config.m2m && createM2mTokenClient(
+    config.m2m, M2M_AUDIENCES.identity, M2M_SCOPES.identityUsersRead, transport,
+  );
   app.use(
     authenticate(
       verify,
@@ -89,7 +95,7 @@ export function createApp(
           readIdentityAccount(
             id,
             config.identityUrl,
-            config.internalServiceToken,
+            getIdentityToken,
             transport,
           )),
     ),

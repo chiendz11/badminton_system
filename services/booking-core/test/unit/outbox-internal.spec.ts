@@ -1,14 +1,12 @@
 import {
   BadRequestException,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from "@nestjs/common";
 import Ajv from "ajv";
 import Ajv2020 from "ajv/dist/2020";
 import formats from "ajv-formats";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { InternalTokenGuard } from "../../src/common/auth/internal-token.guard";
 import { Telemetry } from "../../src/common/observability/telemetry";
 import { OutboxRelayWorker } from "../../src/infrastructure/outbox/outbox-relay.worker";
 import { buildOutboxEnvelope } from "../../src/infrastructure/outbox/outbox.service";
@@ -190,110 +188,39 @@ describe("OutboxRelayWorker", () => {
   });
 });
 
-describe("InternalTokenGuard & IdentityClientService", () => {
-  const prevToken = process.env.INTERNAL_SERVICE_TOKEN;
-  const prevIdentityUrl = process.env.IDENTITY_INTERNAL_URL;
-  const prevFetch = global.fetch;
-
+describe("IdentityClientService", () => {
+  const saved = { ...process.env };
+  const originalFetch = global.fetch;
   afterEach(() => {
-    if (prevToken === undefined) delete process.env.INTERNAL_SERVICE_TOKEN;
-    else process.env.INTERNAL_SERVICE_TOKEN = prevToken;
-    if (prevIdentityUrl === undefined) delete process.env.IDENTITY_INTERNAL_URL;
-    else process.env.IDENTITY_INTERNAL_URL = prevIdentityUrl;
-    global.fetch = prevFetch;
+    process.env = { ...saved };
+    global.fetch = originalFetch;
   });
 
-  function mockContext(headers: Record<string, string>) {
-    return {
-      switchToHttp: () => ({
-        getRequest: () => ({
-          header: (name: string) => headers[name.toLowerCase()],
-        }),
-      }),
-    } as any;
-  }
-
-  test("rejects requests when INTERNAL_SERVICE_TOKEN is unset or mismatched", () => {
-    const guard = new InternalTokenGuard();
-    delete process.env.INTERNAL_SERVICE_TOKEN;
-    expect(() =>
-      guard.canActivate(mockContext({ "x-internal-token": "abc" })),
-    ).toThrow(UnauthorizedException);
-
-    process.env.INTERNAL_SERVICE_TOKEN = "super-secret-internal-token";
-    expect(() =>
-      guard.canActivate(mockContext({ "x-internal-token": "wrong" })),
-    ).toThrow(UnauthorizedException);
-    expect(
-      guard.canActivate(
-        mockContext({ "x-internal-token": "super-secret-internal-token" }),
-      ),
-    ).toBe(true);
-    expect(
-      guard.canActivate(
-        mockContext({ authorization: "Bearer super-secret-internal-token" }),
-      ),
-    ).toBe(true);
-  });
-
-  test("IdentityClientService verifies manager role when IDENTITY_INTERNAL_URL is set", async () => {
+  test("fetches service credentials once and keeps validating the current account on each lookup", async () => {
     const telemetry = new Telemetry();
     telemetry.logger.level = "silent";
-    const client = new IdentityClientService(telemetry);
-
-    delete process.env.IDENTITY_INTERNAL_URL;
-    await expect(client.assertManageableUser("m1")).rejects.toThrow(
-      ServiceUnavailableException,
-    );
+    await expect(new IdentityClientService(telemetry).account("m1")).rejects.toThrow(ServiceUnavailableException);
 
     process.env.IDENTITY_INTERNAL_URL = "http://identity:8084";
-    process.env.INTERNAL_SERVICE_TOKEN = "internal-tok";
-
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        userId: "m1",
-        role: "center_manager",
-        isActive: true,
-        isVerified: true,
-        authVersion: 0,
-      }),
-    }) as any;
-    await expect(client.assertManageableUser("m1")).resolves.toMatchObject({
-      userId: "m1",
-      role: "center_manager",
-      authVersion: 0,
+    process.env.IDENTITY_TOKEN_URL = "http://identity:8084/oauth/token";
+    process.env.M2M_CLIENT_ID = "booking-core";
+    process.env.M2M_CLIENT_SECRET = "isolated-booking-fixture-secret-0001";
+    const upstream = jest.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith("/oauth/token"))
+        return Response.json({ access_token: "service-jwt", token_type: "Bearer", expires_in: 300, scope: "identity:users:read" });
+      expect(options?.headers).toMatchObject({ Authorization: "Bearer service-jwt" });
+      if (url.endsWith("/missing")) return new Response(null, { status: 404 });
+      const userId = url.endsWith("/m1") ? "m1" : "u1";
+      return Response.json({
+        userId, role: userId === "m1" ? "center_manager" : "user",
+        isActive: true, isVerified: true, authVersion: 0,
+      });
     });
-
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        userId: "u1",
-        role: "user",
-        isActive: true,
-        isVerified: true,
-        authVersion: 0,
-      }),
-    }) as any;
-    await expect(client.assertManageableUser("u1")).rejects.toThrow(
-      BadRequestException,
-    );
-
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 404,
-    }) as any;
-    await expect(client.assertManageableUser("missing")).rejects.toThrow(
-      BadRequestException,
-    );
-
-    global.fetch = jest
-      .fn()
-      .mockRejectedValue(new Error("ECONNREFUSED")) as any;
-    await expect(client.assertManageableUser("m1")).rejects.toThrow(
-      ServiceUnavailableException,
-    );
+    global.fetch = upstream as typeof fetch;
+    const client = new IdentityClientService(telemetry);
+    await expect(client.assertManageableUser("m1")).resolves.toMatchObject({ userId: "m1", role: "center_manager" });
+    await expect(client.assertManageableUser("u1")).rejects.toThrow(BadRequestException);
+    await expect(client.assertManageableUser("missing")).rejects.toThrow(BadRequestException);
+    expect(upstream.mock.calls.filter(([url]) => url.endsWith("/oauth/token"))).toHaveLength(1);
   });
 });

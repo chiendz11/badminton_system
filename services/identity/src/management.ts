@@ -1,6 +1,7 @@
+import { createM2mJwtVerifier, M2mAuthorizationError, M2M_AUDIENCES, M2M_SCOPES, requireM2m } from "@badminton/auth-contracts";
 import { Router } from "express";
 import type { IdentityConfig } from "./config/environment";
-import { requireUser, tokenMatches, uuidPattern } from "./access";
+import { requireUser, uuidPattern } from "./access";
 import type { AuthUser } from "./auth";
 
 export type UserRole = AuthUser["role"];
@@ -230,13 +231,17 @@ export function managementRouter(
     }
     res.json(body);
   });
+  const verifyM2m = createM2mJwtVerifier({
+    jwks: config.signing.jwks,
+    issuer: config.issuer,
+    audience: M2M_AUDIENCES.identity,
+  });
   router.get("/internal/identity/users/:userId", async (req, res) => {
-    const bearer = req.get("authorization");
-    const token =
-      req.get("x-internal-token") ??
-      (bearer?.startsWith("Bearer ") ? bearer.slice(7) : undefined);
-    if (!tokenMatches(token, config.internalServiceToken)) {
-      res.status(401).json({ message: "Cần service credential" });
+    try {
+      await requireM2m(req.get("authorization"), verifyM2m, M2M_SCOPES.identityUsersRead);
+    } catch (error) {
+      if (!(error instanceof M2mAuthorizationError)) throw error;
+      res.status(error.status).json({ message: error.message });
       return;
     }
     if (!uuidPattern.test(req.params.userId)) {

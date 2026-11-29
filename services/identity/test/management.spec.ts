@@ -1,4 +1,4 @@
-import { keys } from "../../../packages/auth-contracts/test/keys";
+import { keys, signM2m } from "../../../packages/auth-contracts/test/keys";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -24,7 +24,6 @@ const config = {
   audience: "badminton-system",
   secureRefreshCookie: false,
   trustProxy: 1,
-  internalServiceToken: "private-internal",
   metricsToken: "private-metrics",
 };
 function token(
@@ -253,7 +252,7 @@ describe("profile and account administration", () => {
       .expect(401);
     const response = await request(app())
       .get(path)
-      .set("x-internal-token", config.internalServiceToken)
+      .auth(signM2m("badminton-identity-api", "identity:users:read"), { type: "bearer" })
       .expect(200);
     expect(response.body).toEqual({
       userId,
@@ -266,8 +265,8 @@ describe("profile and account administration", () => {
     expect(response.body.email).toBeUndefined();
     await request(app())
       .get(path)
-      .auth(config.internalServiceToken, { type: "bearer" })
-      .expect(200);
+      .auth(signM2m("badminton-identity-api"), { type: "bearer" })
+      .expect(403);
   });
   it("keeps liveness available and protects Prometheus metrics", async () => {
     await request(app()).get("/health/live").expect(200, { status: "live" });

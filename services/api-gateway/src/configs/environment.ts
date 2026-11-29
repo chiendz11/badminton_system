@@ -1,9 +1,9 @@
-import { JWKS_PATH, validateJwksUrl } from "@badminton/auth-contracts";
+import { configuredM2m, JWKS_PATH, validateJwksUrl, type M2mCredentials } from "@badminton/auth-contracts";
 
 export interface GatewayConfig {
   coreUrl: string;
   identityUrl?: string;
-  internalServiceToken?: string;
+  m2m?: M2mCredentials;
   aiUrl?: string;
   aiTimeout?: number;
   contentUrl?: string;
@@ -97,7 +97,7 @@ export function configuration(): GatewayConfig {
   return {
     coreUrl,
     identityUrl,
-    internalServiceToken: process.env.INTERNAL_SERVICE_TOKEN,
+    m2m: configuredM2m(process.env),
     aiUrl,
     aiTimeout,
     contentUrl,

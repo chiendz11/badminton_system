@@ -11,6 +11,7 @@ export function createApp(
   metricsToken?: string,
   management?: Router,
   jwks?: { keys: PublicJwk[] },
+  oauth?: Router,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -42,6 +43,7 @@ export function createApp(
     res.set("Cache-Control", "no-store");
     res.type(registry.contentType).send(await registry.metrics());
   });
+  if (oauth) app.use(oauth);
   app.use(express.json({ limit: "16kb" }));
   app.get("/health", (_req, res) => {
     res.json({ status: "ok", service: "identity" });

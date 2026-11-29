@@ -13,7 +13,7 @@ import {
   PostgreSqlContainer,
   type StartedPostgreSqlContainer,
 } from "@testcontainers/postgresql";
-import { keys, signUser } from "../../../../packages/auth-contracts/test/keys";
+import { keys, signUser, signM2m } from "../../../../packages/auth-contracts/test/keys";
 import { execFileSync } from "node:child_process";
 import "reflect-metadata";
 import request from "supertest";
@@ -62,7 +62,6 @@ beforeAll(async () => {
   process.env.IDENTITY_TEST_JWKS = JSON.stringify(keys.jwks);
   process.env.RESERVATION_TTL_SECONDS = "60";
   process.env.METRICS_TOKEN = "integration-metrics";
-  process.env.INTERNAL_SERVICE_TOKEN = "integration-internal-token";
   if (process.env.DATABASE_URL) {
     const database = new URL(process.env.DATABASE_URL).pathname.slice(1);
     if (database !== "ci" && !database.endsWith("_test"))
@@ -658,18 +657,30 @@ test("outbox relay, center assignment, reminder worker and internal APIs operate
     expect(validateDomain(env)).toBe(true);
   }
 
-  // 4. Internal APIs enforce INTERNAL_SERVICE_TOKEN and return expected data
+  // Internal APIs only accept service JWTs with the target audience and route scope.
   await request(app.getHttpServer())
     .get(`/internal/booking/centers/${centerId}/ownership`)
     .expect(401);
   await request(app.getHttpServer())
     .get(`/internal/booking/centers/${centerId}/ownership`)
-    .set("x-internal-token", "wrong-token")
+    .auth(token(), { type: "bearer" })
     .expect(401);
 
+  await request(app.getHttpServer())
+    .get(`/internal/booking/centers/${centerId}/ownership`)
+    .auth(signM2m("badminton-identity-api", "identity:users:read"), { type: "bearer" })
+    .expect(401);
+  await request(app.getHttpServer())
+    .get(`/internal/booking/centers/${centerId}/ownership`)
+    .auth(signM2m("badminton-booking-core-api", "booking:centers:customers:read"), { type: "bearer" })
+    .expect(403);
+  await request(app.getHttpServer())
+    .get("/api/v1/bookings/me")
+    .auth(signM2m("badminton-booking-core-api", "booking:centers:ownership:read"), { type: "bearer" })
+    .expect(401);
   const ownership = await request(app.getHttpServer())
     .get(`/internal/booking/centers/${centerId}/ownership?managerId=manager`)
-    .set("x-internal-token", "integration-internal-token")
+    .auth(signM2m("badminton-booking-core-api", "booking:centers:ownership:read"), { type: "bearer" })
     .expect(200);
   expect(ownership.body).toMatchObject({
     centerId,
@@ -679,7 +690,7 @@ test("outbox relay, center assignment, reminder worker and internal APIs operate
 
   const customers = await request(app.getHttpServer())
     .get(`/internal/booking/centers/${centerId}/customers?date=2030-01-08`)
-    .set("x-internal-token", "integration-internal-token")
+    .auth(signM2m("badminton-booking-core-api", "booking:centers:customers:read"), { type: "bearer" })
     .expect(200);
   expect(customers.body.userIds).toEqual(["reminder-user"]);
 
@@ -687,13 +698,13 @@ test("outbox relay, center assignment, reminder worker and internal APIs operate
     .get(
       `/internal/booking/centers/${centerId}/eligibility?userId=reminder-user`,
     )
-    .set("x-internal-token", "integration-internal-token")
+    .auth(signM2m("badminton-booking-core-api", "booking:reviews:eligibility:read"), { type: "bearer" })
     .expect(200);
   expect(eligible.body.hasConfirmedBooking).toBe(true);
 
   const ineligible = await request(app.getHttpServer())
     .get(`/internal/booking/centers/${centerId}/eligibility?userId=other`)
-    .set("x-internal-token", "integration-internal-token")
+    .auth(signM2m("badminton-booking-core-api", "booking:reviews:eligibility:read"), { type: "bearer" })
     .expect(200);
   expect(ineligible.body.hasConfirmedBooking).toBe(false);
 });

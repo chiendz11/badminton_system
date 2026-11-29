@@ -122,7 +122,9 @@ class JwtVerifier:
             sub, role = data["sub"], data.get("role")
             points, version = data.get("loyaltyPoints", 0), data["authVersion"]
             if (
-                not isinstance(sub, str)
+                data.get("token_use", "user") != "user"
+                or data["aud"] != self.config.jwt_audience
+                or not isinstance(sub, str)
                 or not 1 <= len(sub) <= 128
                 or role not in {"user", "center_manager", "super_admin"}
                 or type(points) is not int

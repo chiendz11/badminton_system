@@ -1,3 +1,5 @@
+import { scopesFor } from "@badminton/auth-contracts";
+import { loadM2mClients } from "../oauth";
 import { signingKeys } from "../signing-keys";
 import type { MailpitConfig } from "../mailpit";
 
@@ -11,7 +13,7 @@ export interface IdentityConfig {
   trustProxy: number | false;
   mailpit?: MailpitConfig;
   metricsToken?: string;
-  internalServiceToken?: string;
+  m2mClients?: ReturnType<typeof loadM2mClients>;
   rabbitmqUrl?: string;
   rabbitmqExchange?: string;
 }
@@ -66,17 +68,19 @@ export function configuration(
   }
   if (!["postgresql:", "postgres:"].includes(url.protocol))
     throw Error("DATABASE_URL must use PostgreSQL");
+  const audience = env.JWT_AUDIENCE || "badminton-system";
+  if (scopesFor(audience).length) throw Error("User JWT audience must differ from M2M audiences");
   return {
     port,
     databaseUrl,
     signing: signingKeys(env),
     issuer: env.JWT_ISSUER || "badminton-identity",
-    audience: env.JWT_AUDIENCE || "badminton-system",
+    audience,
     secureRefreshCookie: parseCookieSecure(env),
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     mailpit: mailpitConfiguration(env),
     metricsToken: env.METRICS_TOKEN,
-    internalServiceToken: env.INTERNAL_SERVICE_TOKEN,
+    m2mClients: loadM2mClients(env),
     rabbitmqUrl: env.RABBITMQ_URL,
     rabbitmqExchange: env.RABBITMQ_EXCHANGE,
   };

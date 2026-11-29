@@ -18,7 +18,7 @@
         "tags": [
           "Identity"
         ],
-        "summary": "Get public signing keys for user access tokens",
+        "summary": "Get public signing keys for user and service access tokens",
         "description": "Public RSA signing keys. During rotation, the current and overlapping public keys are returned together. This endpoint is served directly by Identity.",
         "servers": [
           {
@@ -865,10 +865,9 @@
         "summary": "Look up account state using a service credential",
         "security": [
           {
-            "ServiceBearer": []
-          },
-          {
-            "InternalToken": []
+            "ServiceBearer": [
+              "identity:users:read"
+            ]
           }
         ],
         "x-owner": "Người 4",
@@ -961,7 +960,8 @@
           {
             "url": "http://identity:8084"
           }
-        ]
+        ],
+        "description": "Requires an M2M JWT for badminton-identity-api and scope identity:users:read. Call directly on the private Identity endpoint."
       }
     },
     "/health/live": {
@@ -1363,6 +1363,159 @@
             "description": "Missing or invalid monitoring credential"
           }
         }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "summary": "Exchange service credentials for an M2M JWT",
+        "description": "Authenticate with HTTP Basic or provide client_id and client_secret in the body. Use one method per request. Every response has Cache-Control: no-store.",
+        "security": [
+          {
+            "OAuthClientBasic": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "grant_type",
+                  "audience",
+                  "scope"
+                ],
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "enum": [
+                      "client_credentials"
+                    ]
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "badminton-identity-api",
+                      "badminton-booking-core-api"
+                    ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "description": "Space-separated scopes for the target audience.",
+                    "example": "identity:users:read"
+                  },
+                  "client_id": {
+                    "type": "string",
+                    "description": "Required for body credential authentication."
+                  },
+                  "client_secret": {
+                    "type": "string",
+                    "format": "password",
+                    "description": "Required for body credential authentication."
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "grant_type",
+                  "audience",
+                  "scope"
+                ],
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "enum": [
+                      "client_credentials"
+                    ]
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "badminton-identity-api",
+                      "badminton-booking-core-api"
+                    ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "description": "Space-separated scopes for the target audience.",
+                    "example": "identity:users:read"
+                  },
+                  "client_id": {
+                    "type": "string",
+                    "description": "Required for body credential authentication."
+                  },
+                  "client_secret": {
+                    "type": "string",
+                    "format": "password",
+                    "description": "Required for body credential authentication."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Short-lived scoped service JWT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "access_token",
+                    "token_type",
+                    "expires_in",
+                    "scope"
+                  ],
+                  "properties": {
+                    "access_token": {
+                      "type": "string"
+                    },
+                    "token_type": {
+                      "type": "string",
+                      "enum": [
+                        "Bearer"
+                      ]
+                    },
+                    "expires_in": {
+                      "type": "integer",
+                      "example": 300
+                    },
+                    "scope": {
+                      "type": "string",
+                      "example": "identity:users:read"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request, unsupported_grant_type, invalid_target or invalid_scope."
+          },
+          "401": {
+            "description": "invalid_client. HTTP Basic challenge is included."
+          },
+          "413": {
+            "description": "Request body too large."
+          },
+          "429": {
+            "description": "Token request limit exceeded."
+          }
+        },
+        "operationId": "issueServiceAccessToken",
+        "servers": [
+          {
+            "url": "http://identity:8084",
+            "description": "Private Identity origin."
+          }
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented"
       }
     }
   },
@@ -1976,22 +2129,29 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "RS256 JWT with kid and sub, role, name, authVersion, iat, exp, jti, iss and aud. Verify with the public keys served by Identity at /.well-known/jwks.json. Protected APIs check current Identity role, active/verified state and authVersion for every request."
+        "description": "RS256 JWT with kid and sub, role, name, authVersion, iat, exp, jti, iss and aud. Verify with the public keys served by Identity at /.well-known/jwks.json. Protected APIs check current Identity role, active/verified state and authVersion for every request. User access tokens have token_use=user, or no token_use on tokens issued before the M2M rollout. M2M tokens are rejected."
       },
       "ServiceBearer": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "INTERNAL_SERVICE_TOKEN credential, separate from user JWTs."
-      },
-      "InternalToken": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "x-internal-token"
+        "type": "oauth2",
+        "description": "OAuth 2.0 client credentials. RS256 JWT with token_use=m2m and the target audience.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "http://identity:8084/oauth/token",
+            "scopes": {
+              "identity:users:read": "Read the current authorization state of a user."
+            }
+          }
+        }
       },
       "MetricsBearer": {
         "type": "http",
         "scheme": "bearer",
         "description": "METRICS_TOKEN monitoring credential."
+      },
+      "OAuthClientBasic": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Confidential client ID and secret."
       }
     }
   },

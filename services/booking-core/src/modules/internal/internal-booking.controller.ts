@@ -1,3 +1,4 @@
+import { M2M_SCOPES } from "@badminton/auth-contracts";
 import {
   BadRequestException,
   Controller,
@@ -10,7 +11,7 @@ import {
   UseGuards,
   UnauthorizedException,
 } from "@nestjs/common";
-import { InternalTokenGuard } from "../../common/auth/internal-token.guard";
+import { InternalTokenGuard, RequireServiceScope } from "../../common/auth/internal-token.guard";
 import { calendarDate, vietnamDate } from "../../common/domain/calendar";
 import { Clock } from "../../common/observability/telemetry";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
@@ -29,6 +30,7 @@ export class InternalBookingController {
   ) {}
 
   @Get("centers/:centerId/ownership")
+  @RequireServiceScope(M2M_SCOPES.bookingOwnershipRead)
   async ownership(
     @Param("centerId", uuid) centerId: string,
     @Query("managerId") managerId?: string,
@@ -68,6 +70,7 @@ export class InternalBookingController {
   }
 
   @Get("centers/:centerId/customers")
+  @RequireServiceScope(M2M_SCOPES.bookingCustomersRead)
   async customersOnDate(
     @Param("centerId", uuid) centerId: string,
     @Query("date") dateParam?: string,
@@ -95,6 +98,7 @@ export class InternalBookingController {
   }
 
   @Get("centers/:centerId/eligibility")
+  @RequireServiceScope(M2M_SCOPES.bookingReviewEligibilityRead)
   async reviewEligibility(
     @Param("centerId", uuid) centerId: string,
     @Query("userId") userId?: string,

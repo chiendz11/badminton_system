@@ -75,11 +75,11 @@ export class JwksUnavailable extends Error {
 }
 
 export type VerifyUserJwt = (token: string) => Promise<Actor>;
-type Options = { issuer: string; audience: string; clock?: () => number } & (
+export type JwtOptions = { issuer: string; audience: string; clock?: () => number } & (
   { url: string; transport?: typeof fetch } | { jwks: unknown }
 );
 
-export function createUserJwtVerifier(options: Options): VerifyUserJwt {
+export function createRs256Verifier(options: JwtOptions) {
   const now = options.clock ?? Date.now;
   const staticKeys =
     "jwks" in options ? publicJwks(options.jwks).keys : undefined;
@@ -127,7 +127,7 @@ export function createUserJwtVerifier(options: Options): VerifyUserJwt {
     return pending;
   }
 
-  return async (token) => {
+  return async (token: string) => {
     if (token.length > 8192) throw new Error("Invalid token");
     const header = jwt.decode(token, { complete: true })?.header;
     if (
@@ -141,13 +141,22 @@ export function createUserJwtVerifier(options: Options): VerifyUserJwt {
       await refresh();
     const key = (staticKeys ?? remoteKeys).get(header.kid);
     if (!key) throw new Error("Unknown signing key");
-    const claims = jwt.verify(token, key, {
+    return jwt.verify(token, key, {
       algorithms: ["RS256"],
       issuer: options.issuer,
       audience: options.audience,
     });
+  };
+}
+
+export function createUserJwtVerifier(options: JwtOptions): VerifyUserJwt {
+  const verify = createRs256Verifier(options);
+  return async (token) => {
+    const claims = await verify(token);
     if (
       typeof claims !== "object" ||
+      (claims.token_use !== undefined && claims.token_use !== "user") ||
+      claims.aud !== options.audience ||
       typeof claims.sub !== "string" ||
       claims.sub.length < 1 ||
       claims.sub.length > 128 ||
@@ -174,12 +183,12 @@ export function createUserJwtVerifier(options: Options): VerifyUserJwt {
 }
 
 // NestJS services reuse one cache per process. Static keys are available only to tests.
-export function environmentJwtVerifier(): VerifyUserJwt {
-  let verify: VerifyUserJwt;
+export function environmentVerifier<T>(create: (options: JwtOptions) => (token: string) => Promise<T>, targetAudience?: string) {
+  let verify: (token: string) => Promise<T>;
   let configuration: string;
-  return (token) => {
+  return (token: string) => {
     const issuer = process.env.JWT_ISSUER || "badminton-identity";
-    const audience = process.env.JWT_AUDIENCE || "badminton-system";
+    const audience = targetAudience ?? (process.env.JWT_AUDIENCE || "badminton-system");
     const staticJson =
       process.env.NODE_ENV === "test"
         ? process.env.IDENTITY_TEST_JWKS
@@ -189,14 +198,18 @@ export function environmentJwtVerifier(): VerifyUserJwt {
     const key = JSON.stringify([issuer, audience, url, staticJson]);
     if (configuration !== key) {
       verify = staticJson
-        ? createUserJwtVerifier({
+        ? create({
             issuer,
             audience,
             jwks: JSON.parse(staticJson),
           })
-        : createUserJwtVerifier({ issuer, audience, url });
+        : create({ issuer, audience, url });
       configuration = key;
     }
     return verify(token);
   };
+}
+
+export function environmentJwtVerifier(): VerifyUserJwt {
+  return environmentVerifier(createUserJwtVerifier);
 }

@@ -1,5 +1,5 @@
 import type { GatewayConfig } from "../../src/configs/environment";
-import { jwksUrl, keys, signUser } from "../../../../packages/auth-contracts/test/keys";
+import { jwksUrl, keys, signUser, signM2m, fixtureCredentials, tokenFixtureResponse } from "../../../../packages/auth-contracts/test/keys";
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp as runtimeApp } from "../../src/app";
@@ -14,7 +14,7 @@ const userId = "ba0d0000-0000-4000-8000-000000000010";
 const config = {
   coreUrl: "http://core",
   identityUrl: "http://identity",
-  internalServiceToken: "internal-only-test",
+  m2m: fixtureCredentials,
   identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
@@ -45,10 +45,17 @@ const active = (): IdentityAccount => ({
 });
 
 describe("live authorization at Gateway", () => {
+  it("rejects an M2M JWT before reaching any user-account lookup", async () => {
+    const transport = vi.fn<typeof fetch>();
+    await request(createApp(config, transport)).get("/api/identity/me")
+      .auth(signM2m("badminton-identity-api", "identity:users:read"), { type: "bearer" })
+      .expect(401);
+    expect(transport).not.toHaveBeenCalled();
+  });
   it("rechecks every request and rejects a token after lock, unlock, demotion or authorization version change", async () => {
     let account = active();
     const transport = vi.fn(async (url) =>
-      String(url).includes("/internal/identity/")
+      url === fixtureCredentials.tokenUrl ? tokenFixtureResponse() : String(url).includes("/internal/identity/")
         ? Response.json(account)
         : Response.json({ users: [] }),
     );
@@ -89,7 +96,7 @@ describe("live authorization at Gateway", () => {
     { ...active(), isActive: "true" },
     { ...active(), authVersion: null },
   ])("fails closed on malformed Identity response", async (body) => {
-    const app = createApp(config, async () => Response.json(body));
+    const app = createApp(config, async (url) => url === fixtureCredentials.tokenUrl ? tokenFixtureResponse() : Response.json(body));
     await request(app)
       .get("/api/identity/users")
       .auth(token(), { type: "bearer" })
@@ -102,16 +109,13 @@ describe("live authorization at Gateway", () => {
     const response = await request(createApp(config, transport))
       .get("/api/identity/users")
       .auth(token(), { type: "bearer" })
-      .set("x-internal-token", "forged")
+      .set("x-user-id", "forged")
       .expect(503);
     expect(response.text).not.toContain("private-network-secret");
     expect(transport).toHaveBeenCalledWith(
-      expect.any(String),
+      fixtureCredentials.tokenUrl,
       expect.objectContaining({
-        headers: {
-          "x-internal-token": config.internalServiceToken,
-          "Cache-Control": "no-store",
-        },
+        headers: expect.objectContaining({ Authorization: expect.stringMatching(/^Basic /) }),
         redirect: "error",
       }),
     );
@@ -122,7 +126,7 @@ describe("live authorization at Gateway", () => {
       readIdentityAccount(
         userId,
         "http://identity",
-        "secret",
+        async () => "service-jwt",
         async () => new Response(null, { status: 404 }),
       ),
     ).rejects.toBeInstanceOf(IdentityLookupError);

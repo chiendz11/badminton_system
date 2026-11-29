@@ -7,6 +7,10 @@ import {
 } from "@nestjs/common";
 import {
   readIdentityAccount,
+  configuredM2m,
+  createM2mTokenClient,
+  M2M_AUDIENCES,
+  M2M_SCOPES,
   IdentityLookupError,
   type IdentityAccount,
 } from "@badminton/auth-contracts";
@@ -14,14 +18,22 @@ import { Telemetry } from "../../common/observability/telemetry";
 
 @Injectable()
 export class IdentityClientService {
-  constructor(@Inject(Telemetry) private readonly telemetry: Telemetry) {}
+  private readonly getIdentityToken?: () => Promise<string>;
+
+  constructor(@Inject(Telemetry) private readonly telemetry: Telemetry) {
+    const credentials = configuredM2m(process.env);
+    if (credentials)
+      this.getIdentityToken = createM2mTokenClient(
+        credentials, M2M_AUDIENCES.identity, M2M_SCOPES.identityUsersRead,
+      );
+  }
 
   async account(userId: string): Promise<IdentityAccount> {
     try {
       return await readIdentityAccount(
         userId,
         process.env.IDENTITY_INTERNAL_URL,
-        process.env.INTERNAL_SERVICE_TOKEN,
+        this.getIdentityToken,
       );
     } catch (error) {
       if (error instanceof IdentityLookupError && error.status === 401)

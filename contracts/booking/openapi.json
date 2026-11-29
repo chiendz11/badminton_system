@@ -1708,7 +1708,7 @@
           "Internal"
         ],
         "summary": "Verify center ownership and active status",
-        "description": "Service-only internal endpoint protected by INTERNAL_SERVICE_TOKEN (x-internal-token or Authorization Bearer). Excluded from API Gateway. Returns PLATFORM and null effective manager when the old assignment was revoked; historical ownership is retained in Core until explicit handover.",
+        "description": "Read the effective manager and owner of a center. Requires an M2M JWT for badminton-booking-core-api. Call directly on the private Booking Core endpoint. Returns PLATFORM and null effective manager when the old assignment was revoked. Historical ownership is retained until explicit handover.",
         "parameters": [
           {
             "name": "centerId",
@@ -1778,14 +1778,28 @@
           },
           "404": {
             "$ref": "#/components/responses/Error404"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
           }
         },
         "security": [
           {
-            "ServiceBearer": []
+            "BookingM2M": [
+              "booking:centers:ownership:read"
+            ]
           }
         ],
-        "x-implementation-status": "implemented"
+        "x-implementation-status": "implemented",
+        "servers": [
+          {
+            "url": "http://localhost:3000",
+            "description": "Direct Booking Core origin."
+          }
+        ]
       }
     },
     "/internal/booking/centers/{centerId}/customers": {
@@ -1795,7 +1809,7 @@
           "Internal"
         ],
         "summary": "List distinct userIds with CONFIRMED bookings on a date",
-        "description": "Service-only internal endpoint for urgent center notifications, protected by INTERNAL_SERVICE_TOKEN. Excluded from API Gateway.",
+        "description": "Read recipient identifiers for center notifications. Requires an M2M JWT for badminton-booking-core-api. Call directly on the private Booking Core endpoint.",
         "parameters": [
           {
             "name": "centerId",
@@ -1856,14 +1870,28 @@
           },
           "404": {
             "$ref": "#/components/responses/Error404"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
           }
         },
         "security": [
           {
-            "ServiceBearer": []
+            "BookingM2M": [
+              "booking:centers:customers:read"
+            ]
           }
         ],
-        "x-implementation-status": "implemented"
+        "x-implementation-status": "implemented",
+        "servers": [
+          {
+            "url": "http://localhost:3000",
+            "description": "Direct Booking Core origin."
+          }
+        ]
       }
     },
     "/internal/booking/centers/{centerId}/eligibility": {
@@ -1873,7 +1901,7 @@
           "Internal"
         ],
         "summary": "Check whether a user has at least one CONFIRMED booking at a center",
-        "description": "Service-only internal endpoint for review eligibility checks (UC-08), protected by INTERNAL_SERVICE_TOKEN. Excluded from API Gateway.",
+        "description": "Read a user's eligibility to write a review. Requires an M2M JWT for badminton-booking-core-api. Call directly on the private Booking Core endpoint.",
         "parameters": [
           {
             "name": "centerId",
@@ -1930,14 +1958,28 @@
           },
           "404": {
             "$ref": "#/components/responses/Error404"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
           }
         },
         "security": [
           {
-            "ServiceBearer": []
+            "BookingM2M": [
+              "booking:reviews:eligibility:read"
+            ]
           }
         ],
-        "x-implementation-status": "implemented"
+        "x-implementation-status": "implemented",
+        "servers": [
+          {
+            "url": "http://localhost:3000",
+            "description": "Direct Booking Core origin."
+          }
+        ]
       }
     }
   },
@@ -1958,6 +2000,20 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Future workload identity with target audience/scope; user JWT alone is insufficient."
+      },
+      "BookingM2M": {
+        "type": "oauth2",
+        "description": "OAuth 2.0 client credentials. RS256 JWT with token_use=m2m and the target audience.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "http://identity:8084/oauth/token",
+            "scopes": {
+              "booking:centers:ownership:read": "Read the effective manager and owner of a center.",
+              "booking:centers:customers:read": "Read recipient identifiers for center notifications.",
+              "booking:reviews:eligibility:read": "Read a user's eligibility to write a review."
+            }
+          }
+        }
       }
     },
     "schemas": {

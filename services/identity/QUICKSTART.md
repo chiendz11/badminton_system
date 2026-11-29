@@ -16,6 +16,9 @@ docker compose -f services/identity/compose.dev.yml ps -a
 ```powershell
 $env:NODE_ENV = 'development' # Identity generates an ephemeral RSA key for local use
 $env:IDENTITY_SERVICE_URL = 'http://127.0.0.1:8084'
+$env:IDENTITY_TOKEN_URL = 'http://127.0.0.1:8084/oauth/token'
+$env:M2M_CLIENT_ID = 'api-gateway'
+$env:M2M_CLIENT_SECRET = 'local-gateway-m2m-secret-change-me-0001'
 $env:CORS_ORIGINS = 'http://localhost:8082,http://127.0.0.1:8082,http://localhost:5174,http://127.0.0.1:5174'
 pnpm dev:gateway
 ```
@@ -100,8 +103,8 @@ Lệnh `down` trên giữ volume PostgreSQL local.
 
 Web có trang `/profile` để xem và sửa `name`, `phone`. Admin có trang `/users` dành cho `super_admin`, gồm tìm kiếm/lọc, khóa/mở khóa, đổi vai trò kèm lý do và phân công `center_manager` theo UUID trung tâm. Identity lưu phân công trong bảng `CenterAssignment`, mỗi trung tâm có một phân công hiện tại. Khi khóa hoặc hạ vai trò quản lý, các phân công đang hoạt động của tài khoản được vô hiệu hóa.
 
-API mới dùng prefix `/api/v1` tại Identity và `/api/identity` qua Gateway. API `/internal/identity/users/{userId}` chỉ gọi trực tiếp trong mạng riêng với `x-internal-token: <INTERNAL_SERVICE_TOKEN>` hoặc Bearer cùng secret. Gateway không forward đường dẫn nội bộ này. Booking Core tiếp tục sở hữu trường managerId của trung tâm, phân công lưu tại Identity phục vụ xác minh và quản trị tài khoản.
+API mới dùng prefix `/api/v1` tại Identity và `/api/identity` qua Gateway. API `/internal/identity/users/{userId}` chỉ gọi trực tiếp trong mạng riêng với M2M Bearer JWT. Lấy JWT từ `POST /oauth/token` bằng client credentials, audience `badminton-identity-api` và scope `identity:users:read`. Gateway không forward đường dẫn nội bộ này. Booking Core tiếp tục sở hữu trường managerId của trung tâm, phân công lưu tại Identity phục vụ xác minh và quản trị tài khoản.
 
 Compose local có RabbitMQ riêng `identity-rabbitmq`. Khi đổi trạng thái hoặc role, Identity ghi audit và `identity.user-updated.v1` vào outbox trong cùng transaction. Worker gửi sự kiện persistent lên topic exchange `badminton.events` với publisher confirms, thử lại sau lỗi. Consumer cần loại trùng theo `id` vì sự kiện có thể được gửi lại sau crash. Không có binding notification thì exchange chưa có consumer để nhận, notification-service phải bind queue vào routing key này.
 
-Khi chạy ngoài Compose, cấu hình `RABBITMQ_URL`, tùy chọn `RABBITMQ_EXCHANGE` (mặc định `badminton.events`). Khi URL chưa cấu hình, outbox vẫn lưu sự kiện và đợi worker được bật. Dùng secret riêng cho `INTERNAL_SERVICE_TOKEN` và `METRICS_TOKEN`. `/health/live` trả liveness, `/health/ready` kiểm tra DB, `/metrics` yêu cầu `Authorization: Bearer <METRICS_TOKEN>` và trả Prometheus metrics. Các secret local trong Compose chỉ dùng trên máy phát triển.
+Khi chạy ngoài Compose, cấu hình `RABBITMQ_URL`, tùy chọn `RABBITMQ_EXCHANGE` (mặc định `badminton.events`). Khi URL chưa cấu hình, outbox vẫn lưu sự kiện và đợi worker được bật. Khai báo client riêng cho Gateway và Booking Core trong `M2M_CLIENTS_JSON`. Cấp `IDENTITY_TOKEN_URL`, `M2M_CLIENT_ID`, `M2M_CLIENT_SECRET` cho từng caller. `METRICS_TOKEN` chỉ dùng cho Prometheus. `/health/live` trả liveness, `/health/ready` kiểm tra DB, `/metrics` yêu cầu `Authorization: Bearer <METRICS_TOKEN>` và trả Prometheus metrics. Các secret local trong Compose chỉ dùng trên máy phát triển.
