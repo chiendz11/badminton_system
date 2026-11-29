@@ -1,60 +1,29 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import jwt from "jsonwebtoken";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { keys, signUser, testKey } from "../../../../packages/auth-contracts/test/keys";
 import { verifyActor } from "../../src/common/auth/verify-actor";
 
 describe("verifyActor", () => {
-  const secret = "test-secret-at-least-32-characters-long";
-  const issuer = "badminton-identity";
-  const audience = "badminton-system";
+  beforeEach(() => vi.stubEnv("IDENTITY_TEST_JWKS", JSON.stringify(keys.jwks)));
+  afterEach(() => vi.unstubAllEnvs());
 
-  beforeEach(() => {
-    process.env.JWT_SECRET = secret;
-    process.env.JWT_ISSUER = issuer;
-    process.env.JWT_AUDIENCE = audience;
-  });
-
-  afterEach(() => {
-    delete process.env.JWT_SECRET;
-    delete process.env.JWT_ISSUER;
-    delete process.env.JWT_AUDIENCE;
-  });
-
-  it("successfully verifies and extracts a valid user actor", () => {
-    const token = jwt.sign(
-      {
-        sub: "user-123",
-        role: "user",
-        name: "Test User",
-        loyaltyPoints: 100,
-      },
-      secret,
-      { algorithm: "HS256", issuer, audience, expiresIn: "1h" },
+  it("extracts a valid signed user actor", async () => {
+    const token = signUser(
+      { role: "user", name: "Test User", loyaltyPoints: 100, authVersion: 1 },
+      { subject: "user-123", expiresIn: 900 },
     );
-
-    const actor = verifyActor(token);
-    expect(actor.userId).toBe("user-123");
-    expect(actor.role).toBe("user");
-    expect(actor.name).toBe("Test User");
-    expect(actor.loyaltyPoints).toBe(100);
+    await expect(verifyActor(token)).resolves.toMatchObject({
+      userId: "user-123", role: "user", name: "Test User", loyaltyPoints: 100,
+    });
   });
 
-  it("throws UnauthorizedException for invalid token or secret mismatch", () => {
-    const token = jwt.sign({ sub: "user-123", role: "user" }, "wrong-secret", {
-      algorithm: "HS256",
-      issuer,
-      audience,
-    });
-
-    expect(() => verifyActor(token)).toThrow();
+  it("rejects a signature from a foreign key even with the expected kid", async () => {
+    const token = signUser({ role: "user", authVersion: 1 },
+      { subject: "user-123", expiresIn: 900 }, testKey(keys.kid));
+    await expect(verifyActor(token)).rejects.toMatchObject({ status: 401 });
   });
 
-  it("throws UnauthorizedException when required actor fields are missing", () => {
-    const token = jwt.sign({ sub: "user-123" }, secret, {
-      algorithm: "HS256",
-      issuer,
-      audience,
-    });
-
-    expect(() => verifyActor(token)).toThrow();
+  it("rejects missing actor fields", async () => {
+    const token = signUser({ authVersion: 1 }, { subject: "user-123", expiresIn: 900 });
+    await expect(verifyActor(token)).rejects.toMatchObject({ status: 401 });
   });
 });

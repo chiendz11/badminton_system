@@ -1,8 +1,10 @@
 """Live Core/real PostgreSQL tests. CI builds Core in an isolated Docker network.
 
 For a local non-Docker run, provide all AI_LIVE_* variables for test-owned DBs and
-migrate Core before starting it. Use the test JWT SECRET and configure Core with
-IDENTITY_INTERNAL_URL and INTERNAL_SERVICE_TOKEN. That endpoint must know the
+migrate Core before starting it. Set AI_LIVE_IDENTITY_JWKS_URL and configure Core
+with the same JWKS and its existing IDENTITY_INTERNAL_URL / INTERNAL_SERVICE_TOKEN.
+Supply the isolated issuer's test-only PEM key via AI_LIVE_JWT_PRIVATE_KEY (base64)
+and its kid via AI_LIVE_JWT_KEY_ID. The Identity account endpoint must know the
 UUIDs/roles in ACCOUNT_ROLES as active, verified accounts at DEFAULT_AUTH_VERSION.
 Never point these tests at an application database.
 """
@@ -11,6 +13,7 @@ import asyncio
 import json
 import os
 import time
+from base64 import b64decode
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -27,7 +30,8 @@ from app.db.store import Store
 from app.main import create_app
 from app.providers import FakeParser
 from app.service import ConversationService
-from tests.conftest import DEFAULT_AUTH_VERSION, SECRET, token
+from tests.conftest import DEFAULT_AUTH_VERSION, TEST_JWKS
+from tests.conftest import token as sign_test_token
 
 ROOT = Path(__file__).resolve().parents[4]
 IDENTITY_STUB = Path(__file__).resolve().parents[1] / "fixtures" / "identity_stub.py"
@@ -51,18 +55,24 @@ def live_urls():
     core = os.environ.get("AI_LIVE_CORE_URL")
     core_db = os.environ.get("AI_LIVE_CORE_DATABASE_URL")
     ai_db = os.environ.get("AI_LIVE_DATABASE_URL")
-    if any((core, core_db, ai_db)):
+    jwks_url = os.environ.get("AI_LIVE_IDENTITY_JWKS_URL")
+    key = os.environ.get("AI_LIVE_JWT_PRIVATE_KEY")
+    kid = os.environ.get("AI_LIVE_JWT_KEY_ID")
+    if any((core, core_db, ai_db, jwks_url, key, kid)):
         if (
             not core
             or not core_db
             or not ai_db
+            or not jwks_url
+            or not key
+            or not kid
             or not urlparse(core_db).path.endswith("_test")
             or not urlparse(ai_db).path.endswith("_test")
         ):
             raise ValueError(
-                "Set all three AI_LIVE_* URLs with separate test-owned *_test databases"
+                "Set AI_LIVE_* URLs, test signing key and kid with test-owned *_test databases"
             )
-        yield core, core_db, ai_db
+        yield core, core_db, ai_db, jwks_url
         return
     import docker
 
@@ -112,12 +122,11 @@ def live_urls():
                         "DATABASE_URL",
                         "postgresql://booking:booking_test@core-db:5432/booking_test",
                     )
-                    .with_env("JWT_SECRET", SECRET)
+                    .with_env("IDENTITY_JWKS_URL", "http://identity-stub:8084/.well-known/jwks.json")
                     .with_env("IDENTITY_INTERNAL_URL", "http://identity-stub:8084")
                     .with_env("INTERNAL_SERVICE_TOKEN", INTERNAL_TOKEN)
                     .with_env("METRICS_TOKEN", "test-monitor")
                     .with_env("NODE_ENV", "test")
-                    .with_env("ENABLE_DEMO_AUTH", "false")
                     .with_command(
                         "sh -c 'pnpm --filter @badminton/booking-core prisma:migrate:deploy && node services/booking-core/dist/main.js'"
                     )
@@ -126,6 +135,8 @@ def live_urls():
                     DockerContainer("python:3.12-alpine")
                     .with_network(network)
                     .with_network_aliases("identity-stub")
+                    .with_exposed_ports(8084)
+                    .with_env("IDENTITY_TEST_PUBLIC_JWKS", json.dumps(TEST_JWKS))
                     .with_env("INTERNAL_SERVICE_TOKEN", INTERNAL_TOKEN)
                     .with_env("IDENTITY_TEST_ACCOUNT_ROLES", json.dumps(ACCOUNT_ROLES))
                     .with_env("IDENTITY_TEST_AUTH_VERSION", str(DEFAULT_AUTH_VERSION))
@@ -134,7 +145,11 @@ def live_urls():
                     .waiting_for(LogMessageWaitStrategy("Identity test stub ready"))
                 )
                 with identity, service:
-                    yield wait_for_core(service), core_db, ai_db
+                    jwks_url = (
+                        f"http://{identity.get_container_host_ip()}:{identity.get_exposed_port(8084)}"
+                        "/.well-known/jwks.json"
+                    )
+                    yield wait_for_core(service), core_db, ai_db, jwks_url
 
 
 def wait_for_core(service):
@@ -151,7 +166,7 @@ def wait_for_core(service):
 
 @pytest.fixture
 async def live(live_urls):
-    core, core_db, ai_db = live_urls
+    core, core_db, ai_db, jwks_url = live_urls
     center, court = str(uuid4()), str(uuid4())
     with psycopg.connect(core_db, autocommit=True) as conn:
         conn.execute(
@@ -179,7 +194,7 @@ async def live(live_urls):
     c = Settings(
         ai_database_url=ai_db,
         booking_core_url=core,
-        jwt_secret=SecretStr(SECRET),
+        identity_jwks_url=jwks_url,
         metrics_token=SecretStr("test-monitor"),
         ai_provider="fake",
         ai_offline=True,
@@ -214,6 +229,13 @@ async def live(live_urls):
         conn.execute('DELETE FROM "PricingBand" WHERE "centerId"=%s', (center,))
         conn.execute('DELETE FROM "Court" WHERE "centerId"=%s', (center,))
         conn.execute('DELETE FROM "Center" WHERE id=%s', (center,))
+
+
+def token(*args, **kwargs):
+    key = os.environ.get("AI_LIVE_JWT_PRIVATE_KEY")
+    if key:
+        kwargs.update(signing_key=b64decode(key, validate=True), kid=os.environ["AI_LIVE_JWT_KEY_ID"])
+    return sign_test_token(*args, **kwargs)
 
 
 async def pick(client, center, sub=CUSTOMER):

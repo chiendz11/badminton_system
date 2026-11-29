@@ -191,7 +191,7 @@ Source: [app/config.py](../../../services/ai-service/app/config.py). Pydantic Se
 | --- | --- |
 | `AI_DATABASE_URL` | URL SQLAlchemy tới DB hội thoại AI, tách khỏi DB Core |
 | `BOOKING_CORE_URL` | `http://localhost:3000`; phải là HTTP(S) origin, không path/query/credential |
-| `JWT_SECRET` | Bắt buộc dài ít nhất 32 ký tự |
+| `IDENTITY_JWKS_URL` | Địa chỉ `/.well-known/jwks.json` của Identity |
 | `JWT_ISSUER` | `badminton-identity` |
 | `JWT_AUDIENCE` | `badminton-system` |
 | `METRICS_TOKEN` | Monitoring credential; thiếu thì endpoint metrics không cấp truy cập |
@@ -223,7 +223,7 @@ Source: [app/auth.py](../../../services/ai-service/app/auth.py).
 
 `verify_actor()`:
 
-1. Verify JWT với HS256, secret, issuer và audience được cấu hình.
+1. Verify JWT với RS256, public JWKS, issuer và audience được cấu hình.
 2. Yêu cầu claims sub/exp/iss/aud; thư viện kiểm expiration.
 3. Kiểm sub string dài 1..128, role thuộc user/center_manager/super_admin.
 4. Kiểm loyaltyPoints là int không âm; `type(points) is int` cũng loại bool, dù bool trong Python có quan hệ kế thừa với int.

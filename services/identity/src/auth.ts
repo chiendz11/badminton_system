@@ -94,9 +94,10 @@ function respondWithSession(
       name: profile.name,
       iat: issuedAt,
     },
-    config.jwtSecret,
+    config.signing.privateKey,
     {
-      algorithm: "HS256",
+      algorithm: "RS256",
+      keyid: config.signing.kid,
       subject: user.id,
       issuer: config.issuer,
       audience: config.audience,

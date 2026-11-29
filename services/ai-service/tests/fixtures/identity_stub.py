@@ -9,12 +9,16 @@ from urllib.parse import unquote, urlsplit
 SERVICE_TOKEN = os.environ["INTERNAL_SERVICE_TOKEN"]
 ACCOUNT_ROLES = json.loads(os.environ["IDENTITY_TEST_ACCOUNT_ROLES"])
 AUTH_VERSION = int(os.environ["IDENTITY_TEST_AUTH_VERSION"])
+PUBLIC_JWKS = os.environ["IDENTITY_TEST_PUBLIC_JWKS"]
 LOOKUP_PATH = "/internal/identity/users/"
 
 
 class AccountHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/.well-known/jwks.json":
+            self.send_json(PUBLIC_JWKS.encode())
+            return
         if not path.startswith(LOOKUP_PATH):
             self.send_error(404)
             return
@@ -40,6 +44,9 @@ class AccountHandler(BaseHTTPRequestHandler):
                 "authVersion": AUTH_VERSION,
             }
         ).encode()
+        self.send_json(body)
+
+    def send_json(self, body):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

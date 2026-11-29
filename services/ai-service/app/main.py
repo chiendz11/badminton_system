@@ -11,7 +11,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from prometheus_client import generate_latest
 from sqlalchemy import text
 
-from app.auth import verify_actor
+from app.auth import JwtVerifier
 from app.config import settings
 from app.core_client import BookingCoreClient, CoreError
 from app.db.store import Store
@@ -72,10 +72,15 @@ def create_app(service=None, config=None):
     def get_limiter():
         return app.state.rate_limiter
 
+    verifier = None
+
     async def actor(authorization: str = Header(default="")):
         if not authorization.startswith("Bearer "):
             raise HTTPException(401, "Cần bearer token")
-        return verify_actor(authorization[7:], cfg())
+        nonlocal verifier
+        if verifier is None:
+            verifier = JwtVerifier(cfg())
+        return await verifier.verify(authorization[7:])
 
     @app.middleware("http")
     async def observe(request: Request, call_next):

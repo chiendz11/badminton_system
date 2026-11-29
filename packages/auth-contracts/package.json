@@ -9,8 +9,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src"
   },
-  "dependencies": {},
+  "dependencies": {
+    "jsonwebtoken": "^9.0.3"
+  },
   "files": [
     "dist"
-  ]
+  ],
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10"
+  }
 }

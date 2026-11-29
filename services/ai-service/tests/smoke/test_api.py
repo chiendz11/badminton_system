@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from tests.conftest import SECRET, create, token
+from tests.conftest import TEST_KID, create, token
 
 
 async def test_health_metrics_auth_and_no_login_routes(env):
@@ -23,7 +23,7 @@ async def test_forged_actor_and_invalid_token_are_rejected(env):
             "/api/conversations", headers={"X-User-Id": "customer", "X-User-Role": "super_admin"}
         )
     ).status_code == 401
-    forged = jwt.encode({"sub": "customer", "role": "user"}, SECRET, algorithm="HS256")
+    forged = jwt.encode({"sub": "customer", "role": "user"}, "legacy-fixture-secret-for-hs256-only", algorithm="HS256", headers={"kid": TEST_KID})
     assert (
         await c.post("/api/conversations", headers={"Authorization": "Bearer " + forged})
     ).status_code == 401

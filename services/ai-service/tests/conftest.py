@@ -4,6 +4,7 @@ from uuid import uuid4
 import httpx
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import SecretStr
 from sqlalchemy import event
@@ -18,7 +19,18 @@ from app.service import ConversationService
 NOW = datetime(2030, 1, 7, 0, tzinfo=timezone.utc)
 CENTER = "11111111-1111-4111-8111-111111111111"
 COURT = "22222222-2222-4222-8222-222222222221"
-SECRET = "ai-test-private-key-with-at-least-32-characters"
+TEST_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+TEST_KID = "ai-test-key"
+TEST_JWKS = {
+    "keys": [
+        {
+            **jwt.algorithms.RSAAlgorithm.to_jwk(TEST_KEY.public_key(), as_dict=True),
+            "kid": TEST_KID,
+            "alg": "RS256",
+            "use": "sig",
+        }
+    ]
+}
 DEFAULT_AUTH_VERSION = 1
 
 
@@ -27,13 +39,17 @@ def config(url):
         ai_database_url=url,
         ai_provider="fake",
         ai_offline=True,
-        jwt_secret=SecretStr(SECRET),
+        app_env="test",
+        identity_test_jwks=TEST_JWKS,
         metrics_token=SecretStr("test-monitor"),
         booking_core_url="http://core",
     )
 
 
-def token(sub="customer", role="user", *, auth_version=DEFAULT_AUTH_VERSION, **extra):
+def token(
+    sub="customer", role="user", *, auth_version=DEFAULT_AUTH_VERSION,
+    signing_key=TEST_KEY, kid=TEST_KID, **extra,
+):
     return jwt.encode(
         {
             "sub": sub,
@@ -45,8 +61,9 @@ def token(sub="customer", role="user", *, auth_version=DEFAULT_AUTH_VERSION, **e
             "exp": datetime.now(timezone.utc) + timedelta(hours=1),
             **extra,
         },
-        SECRET,
-        algorithm="HS256",
+        signing_key,
+        algorithm="RS256",
+        headers={"kid": kid},
     )
 
 
@@ -120,8 +137,8 @@ class CoreFixture:
             key = request.headers["idempotency-key"]
             sub = jwt.decode(
                 request.headers["authorization"][7:],
-                SECRET,
-                algorithms=["HS256"],
+                TEST_KEY.public_key(),
+                algorithms=["RS256"],
                 audience="badminton-system",
             )["sub"]
             if key in self.reservations:

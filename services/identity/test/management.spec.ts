@@ -1,3 +1,4 @@
+import { keys } from "../../../packages/auth-contracts/test/keys";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -18,7 +19,7 @@ const centerId = "ba0d0000-0000-4000-8000-000000000003";
 const config = {
   port: 8084,
   databaseUrl: "postgresql://localhost/test",
-  jwtSecret: "test-private-secret-at-least-32-characters",
+  signing: keys,
   issuer: "badminton-identity",
   audience: "badminton-system",
   secureRefreshCookie: false,
@@ -31,8 +32,9 @@ function token(
   role = id === adminId ? "super_admin" : "user",
   expiresIn = 900,
 ) {
-  return jwt.sign({ authVersion: 0, role }, config.jwtSecret, {
-    algorithm: "HS256",
+  return jwt.sign({ authVersion: 0, role }, keys.privateKey, {
+    algorithm: "RS256",
+    keyid: keys.kid,
     subject: id,
     issuer: config.issuer,
     audience: config.audience,

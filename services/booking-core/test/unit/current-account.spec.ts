@@ -4,14 +4,13 @@ import {
   ServiceUnavailableException,
   BadRequestException,
 } from "@nestjs/common";
-import jwt from "jsonwebtoken";
+import { keys, signUser } from "../../../../packages/auth-contracts/test/keys";
 import { CurrentAccountGuard } from "../../src/modules/internal/current-account.guard";
 import { IdentityClientService } from "../../src/modules/internal/identity-client.service";
 import { Telemetry } from "../../src/common/observability/telemetry";
 import { assertCenterManager } from "../../src/common/auth/center-access";
 
 const userId = "ba0d0000-0000-4000-8000-000000000011";
-const secret = "core-current-account-private-secret-at-least-32";
 const active = {
   userId,
   role: "center_manager" as const,
@@ -20,7 +19,7 @@ const active = {
   authVersion: 0,
 };
 function context(path = "/api/v1/centers?managed=true") {
-  const token = jwt.sign({ role: "center_manager", authVersion: 0 }, secret, {
+  const token = signUser({ role: "center_manager", authVersion: 0 }, {
     subject: userId,
     issuer: "badminton-identity",
     audience: "badminton-system",
@@ -36,7 +35,7 @@ function context(path = "/api/v1/centers?managed=true") {
   } as ExecutionContext;
 }
 beforeEach(() => {
-  process.env.JWT_SECRET = secret;
+  process.env.IDENTITY_TEST_JWKS = JSON.stringify(keys.jwks);
 });
 
 test("case-insensitive API routing cannot skip current account authorization", async () => {

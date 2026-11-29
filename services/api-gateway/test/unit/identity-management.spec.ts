@@ -1,20 +1,19 @@
+import { jwksUrl, signUser } from "../../../../packages/auth-contracts/test/keys";
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { createApp } from "../helpers/test-app";
 const config = {
   coreUrl: "http://core",
   identityUrl: "http://identity",
-  jwtSecret: "gateway-unit-secret-at-least-32-characters",
+  identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
   origins: [],
   metricsToken: "monitor",
   timeout: 100,
 };
-const token = jwt.sign(
+const token = signUser(
   { authVersion: 0, role: "super_admin" },
-  config.jwtSecret,
   {
     subject: "ba0d0000-0000-4000-8000-000000000001",
     issuer: config.issuer,

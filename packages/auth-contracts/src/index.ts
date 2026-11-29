@@ -13,3 +13,13 @@ export {
   IdentityLookupError,
   type IdentityAccount,
 } from "./identity";
+export {
+  createUserJwtVerifier,
+  environmentJwtVerifier,
+  JwksUnavailable,
+  JWKS_PATH,
+  publicJwks,
+  validateJwksUrl,
+  type PublicJwk,
+  type VerifyUserJwt,
+} from "./jwt";

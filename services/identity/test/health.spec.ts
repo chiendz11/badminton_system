@@ -1,3 +1,4 @@
+import { keys, testKey } from "../../../packages/auth-contracts/test/keys";
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
@@ -26,7 +27,6 @@ describe("identity health", () => {
 });
 const env = {
   DATABASE_URL: "postgresql://identity:dev@localhost:5434/identity",
-  JWT_SECRET: "local-development-only-change-me-32-chars",
 };
 describe("identity configuration", () => {
   it("uses gateway-compatible defaults", () => {
@@ -42,7 +42,8 @@ describe("identity configuration", () => {
     const prodConfig = configuration({
       ...env,
       NODE_ENV: "production",
-      JWT_SECRET: "a-real-production-secret-key-at-least-32-chars",
+      JWT_PRIVATE_KEY: keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      JWT_KEY_ID: keys.kid,
       MAILPIT_URL: "http://mailpit:8025",
       EMAIL_VERIFICATION_PAGE_URL: "https://web.badminton.local/verify-email",
       COOKIE_SECURE: "false",
@@ -59,12 +60,40 @@ describe("identity configuration", () => {
     expect(() => configuration({ ...env, COOKIE_SECURE: "yes" })).toThrow();
     expect(() => configuration({ ...env, TRUST_PROXY: "invalid" })).toThrow();
   });
-  it("rejects incomplete/invalid config and production demo secrets", () => {
-    expect(() => configuration({ ...env, JWT_SECRET: "short" })).toThrow();
+  it("rejects incomplete/invalid config and missing production signing key", () => {
+    expect(() => configuration({ ...env, JWT_PRIVATE_KEY: "invalid", JWT_KEY_ID: keys.kid })).toThrow();
     expect(() =>
       configuration({ ...env, DATABASE_URL: "mongodb://localhost/db" }),
     ).toThrow();
     expect(() => configuration({ ...env, PORT: "invalid" })).toThrow();
     expect(() => configuration({ ...env, NODE_ENV: "production" })).toThrow();
+  });
+});
+
+describe("public JWKS and rotation", () => {
+  it("publishes only public material for current and overlap keys", async () => {
+    const old = testKey("kid-old");
+    const current = testKey("kid-new");
+    const cfg = configuration({
+      ...env, NODE_ENV: "production", JWT_KEY_ID: current.kid,
+      JWT_PRIVATE_KEY: Buffer.from(current.privateKey.export({ type: "pkcs8", format: "pem" })).toString("base64"),
+      JWT_ADDITIONAL_PUBLIC_JWKS: JSON.stringify(old.jwks),
+    });
+    const server = createApp(async () => {}, undefined, 1, undefined, undefined, cfg.signing.jwks);
+    const result = await request(server).get("/.well-known/jwks.json").expect(200);
+    expect(result.headers["cache-control"]).toBe("public, max-age=60");
+    expect(result.body).toEqual({ keys: [current.jwk, old.jwk] });
+  });
+
+  it("rejects duplicate kids or private material in the public overlap configuration", () => {
+    const prod = {
+      ...env, NODE_ENV: "production", JWT_KEY_ID: keys.kid,
+      JWT_PRIVATE_KEY: keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    };
+    expect(() => configuration({ ...prod, JWT_ADDITIONAL_PUBLIC_JWKS: JSON.stringify(keys.jwks) })).toThrow();
+    const privateJwk = keys.privateKey.export({ format: "jwk" });
+    expect(() => configuration({ ...prod, JWT_ADDITIONAL_PUBLIC_JWKS: JSON.stringify({
+      keys: [{ ...privateJwk, kid: "old", use: "sig", alg: "RS256" }],
+    }) })).toThrow();
   });
 });

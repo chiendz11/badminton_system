@@ -1,47 +1,37 @@
 import { createLogger, createMetrics } from "@badminton/observability";
-import jwt from "jsonwebtoken";
+import { keys, signUser, testKey } from "../../../../packages/auth-contracts/test/keys";
 import { Writable } from "node:stream";
-import { demoToken } from "../../src/modules/development/demo-session";
 import { verifyActor } from "../../src/common/auth/verify-actor";
 import { validateEnvironment } from "../../src/common/config/environment";
-const secret = "unit-test-secret-with-at-least-32-characters";
 beforeEach(() => {
-  process.env.JWT_SECRET = secret;
+  process.env.IDENTITY_TEST_JWKS = JSON.stringify(keys.jwks);
   process.env.NODE_ENV = "test";
   process.env.DATABASE_URL = "postgresql://unused/ci";
 });
-test("verifies identity issuer, audience and canonical role", () => {
-  const token = jwt.sign({ role: "user", authVersion: 0 }, secret, {
-    expiresIn: 900,
-    subject: "user-1",
-    issuer: "badminton-identity",
-    audience: "badminton-system",
+test("verifies identity issuer, audience and canonical role", async () => {
+  const token = signUser({ role: "user", authVersion: 0 }, {
+    expiresIn: 900, subject: "user-1",
   });
-  expect(verifyActor(token).userId).toBe("user-1");
-  expect(() =>
-    verifyActor(jwt.sign({ role: "super_admin" }, "wrong-secret")),
-  ).toThrow();
+  await expect(verifyActor(token)).resolves.toMatchObject({ userId: "user-1" });
+  const forged = signUser({ role: "user", authVersion: 0 }, {
+    expiresIn: 900, subject: "user-1",
+  }, testKey(keys.kid));
+  await expect(verifyActor(forged)).rejects.toThrow();
 });
-test("rejects an expired token, a missing role and unexpected issuer", () => {
-  for (const payload of [
-    { role: "user", exp: 1 },
-    { role: "unknown" },
-    { role: "user", iss: "evil" },
-  ])
-    expect(() => verifyActor(jwt.sign(payload, secret))).toThrow();
+test("rejects an expired token, a missing role and unexpected issuer", async () => {
+  for (const [payload, options] of [
+    [{ role: "user", exp: 1 }, {}],
+    [{}, { expiresIn: 900 }],
+    [{ role: "user" }, { expiresIn: 900, issuer: "other" }],
+  ] as const) {
+    const token = signUser({ authVersion: 0, ...payload }, { subject: "user-1", ...options });
+    await expect(verifyActor(token)).rejects.toThrow();
+  }
 });
-test("demo sessions cannot be enabled in production", () => {
+test("production rejects the committed local example metrics token", () => {
   process.env.NODE_ENV = "production";
-  process.env.ENABLE_DEMO_AUTH = "true";
-  expect(() => demoToken("admin")).toThrow();
-  expect(() => validateEnvironment()).toThrow("Demo");
-  delete process.env.ENABLE_DEMO_AUTH;
-});
-test("production rejects the committed local example secrets", () => {
-  process.env.NODE_ENV = "production";
-  process.env.JWT_SECRET = "local-development-only-change-me-32-chars";
   process.env.METRICS_TOKEN = "local-monitoring-only";
-  expect(() => validateEnvironment()).toThrow("example secrets");
+  expect(() => validateEnvironment()).toThrow("example metrics token");
   delete process.env.METRICS_TOKEN;
 });
 test("redacts credentials while retaining structured request correlation", () => {

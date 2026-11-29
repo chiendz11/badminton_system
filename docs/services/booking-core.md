@@ -31,9 +31,9 @@ Các endpoint nội bộ `/internal/booking/centers/:centerId/{ownership,custome
 
 ## Phân quyền và Identity
 
-Backend nhận JWT HS256: `sub`, `role` (`user`, `center_manager`, `super_admin`), `name` tùy chọn, `loyaltyPoints` tùy chọn; kiểm tra issuer/audience và thời hạn nếu có. Identity phải cấp token có `exp`, ký bằng secret cùng cấu hình. Không tin `x-user-id`/role headers. Khách hàng (`user`) chỉ xem được danh sách và chi tiết booking của chính mình, có quyền hủy giữ chỗ `HELD` (`DELETE /reservations/:id`); không có bất kỳ vai trò nào (kể cả quản lý cơ sở hay admin) có quyền hủy booking đã `CONFIRMED`; `center_manager` quản lý trung tâm được gán; `super_admin` tạo trung tâm và quản lý toàn bộ hệ thống.
+Backend nhận JWT RS256: `sub`, `role` (`user`, `center_manager`, `super_admin`), `name` tùy chọn, `loyaltyPoints` tùy chọn; kiểm tra chữ ký bằng JWKS của Identity và yêu cầu `exp`, `authVersion`, issuer, audience hợp lệ. Không tin `x-user-id`/role headers. Khách hàng (`user`) chỉ xem được danh sách và chi tiết booking của chính mình, có quyền hủy giữ chỗ `HELD` (`DELETE /reservations/:id`); không có bất kỳ vai trò nào (kể cả quản lý cơ sở hay admin) có quyền hủy booking đã `CONFIRMED`; `center_manager` quản lý trung tâm được gán; `super_admin` tạo trung tâm và quản lý toàn bộ hệ thống.
 
-`DevelopmentModule` chỉ đăng ký `POST /api/v1/dev/session` khi `NODE_ENV=development` và `ENABLE_DEMO_AUTH=true`; trả token demo có hạn 1 giờ. Production chặn demo và secret mẫu, yêu cầu METRICS_TOKEN. UI đã được lấy lại từ repo gốc và không còn auth UI. Host cung cấp session theo [LEGACY_UI.md](LEGACY_UI.md). Client gốc dùng gateway `/api/...`/`/graphql`; adapter đã nối với Booking Core v1 theo [API_GATEWAY.md](API_GATEWAY.md). `demo:tokens` là công cụ CLI phát triển backend, không phải luồng đăng nhập trên UI.
+Development đăng nhập bằng tài khoản demo đã seed qua Identity. Booking Core chỉ xác minh User JWT.
 
 ## Chạy bằng Node
 
@@ -74,6 +74,6 @@ Date là lịch VN thực sự tồn tại, body không chấp nhận field th�
 
 ## Triển khai tiếp
 
-Compose commit là local development. Để triển khai cần tạo PostgreSQL/secret riêng, chạy migration job, seed chỉ khi cần dữ liệu demo, tắt ENABLE_DEMO_AUTH, dùng NODE_ENV=production, JWT_SECRET mạnh khớp Identity, issuer/audience đúng, METRICS_TOKEN riêng và CORS_ORIGINS cụ thể. API runtime image chạy user `node`, chỉ mang Prisma Client đã generate; Prisma CLI/npm/yarn không nằm trong runtime image. Migration/seed dùng build target riêng; frontend/admin không có demo auth. Nginx template nhận `API_GATEWAY_URL` khi container start và proxy gateway adapter của workspace; cấu hình runtime upstream riêng theo môi trường.
+Compose commit là local development. Để triển khai cần tạo PostgreSQL/secret riêng, chạy migration job, seed chỉ khi cần dữ liệu demo, dùng NODE_ENV=production, đặt IDENTITY_JWKS_URL trỏ tới Identity, issuer/audience đúng, METRICS_TOKEN riêng và CORS_ORIGINS cụ thể. API runtime image chạy user `node`, chỉ mang Prisma Client đã generate; Prisma CLI/npm/yarn không nằm trong runtime image. Migration/seed dùng build target riêng; frontend/admin không có demo auth. Nginx template nhận `API_GATEWAY_URL` khi container start và proxy gateway adapter của workspace; cấu hình runtime upstream riêng theo môi trường.
 
 Không bật lại AI/Identity/Commerce CI cho đến khi có source, lockfile và test thật. Không có payment, pass, hoàn tiền, tích điểm sau thanh toán hoặc migration dữ liệu cũ trong phạm vi nhánh này.

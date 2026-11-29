@@ -1,3 +1,4 @@
+import { keys, testKey } from "../../../packages/auth-contracts/test/keys";
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
@@ -14,7 +15,7 @@ import { mailpitSender } from "../src/mailpit";
 const config = {
   port: 8084,
   databaseUrl: "postgresql://localhost/test",
-  jwtSecret: "test-secret-at-least-32-characters-long",
+  signing: keys,
   issuer: "badminton-identity",
   audience: "badminton-system",
   secureRefreshCookie: false,
@@ -72,7 +73,7 @@ describe("identity authentication", () => {
       expect(result.body.profile.role).toBe(role);
       const claims = jwt.verify(
         result.body.accessToken,
-        config.jwtSecret,
+        keys.publicKey,
       ) as jwt.JwtPayload;
       expect(claims.role).toBe(role);
       const me = await request(a)
@@ -95,12 +96,14 @@ describe("identity authentication", () => {
     const a = app();
     const response = await login(a);
     expect(response.status).toBe(200);
-    const payload = jwt.verify(response.body.accessToken, config.jwtSecret, {
-      algorithms: ["HS256"],
+    const payload = jwt.verify(response.body.accessToken, keys.publicKey, {
+      algorithms: ["RS256"],
       issuer: config.issuer,
       audience: config.audience,
     }) as jwt.JwtPayload;
+    expect(jwt.decode(response.body.accessToken, { complete: true })?.header).toMatchObject({ alg: "RS256", kid: keys.kid });
     expect(payload.sub).toBe(user.id);
+    expect(payload).toMatchObject({ authVersion: user.authVersion, jti: expect.any(String) });
     expect(payload.role).toBe("user");
     expect(payload.exp! - payload.iat!).toBe(900);
     expect(response.body.profile.passwordHash).toBeUndefined();
@@ -189,12 +192,13 @@ describe("identity authentication", () => {
     for (const overrides of [
       { expiresIn: -1 },
       { audience: "other" },
-      { algorithm: "HS384" as const },
     ]) {
       const token = jwt.sign(
         { authVersion: 0, role: "user" },
-        config.jwtSecret,
+        keys.privateKey,
         {
+          algorithm: "RS256",
+          keyid: keys.kid,
           subject: user.id,
           issuer: config.issuer,
           audience: config.audience,
@@ -210,7 +214,9 @@ describe("identity authentication", () => {
         ).status,
       ).toBe(401);
     }
-    const token = jwt.sign({ authVersion: 0, role: "user" }, "wrong-secret", {
+    const token = jwt.sign({ authVersion: 0, role: "user" }, testKey(keys.kid).privateKey, {
+      algorithm: "RS256",
+      keyid: keys.kid,
       subject: user.id,
       issuer: config.issuer,
       audience: config.audience,
@@ -282,7 +288,7 @@ describe("identity refresh", () => {
       role: "center_manager",
       name: "Current Name",
     });
-    expect(jwt.verify(result.body.accessToken, config.jwtSecret)).toMatchObject(
+    expect(jwt.verify(result.body.accessToken, keys.publicKey)).toMatchObject(
       {
         sub: user.id,
         role: "center_manager",

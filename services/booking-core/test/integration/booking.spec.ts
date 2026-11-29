@@ -13,7 +13,7 @@ import {
   PostgreSqlContainer,
   type StartedPostgreSqlContainer,
 } from "@testcontainers/postgresql";
-import jwt from "jsonwebtoken";
+import { keys, signUser } from "../../../../packages/auth-contracts/test/keys";
 import { execFileSync } from "node:child_process";
 import "reflect-metadata";
 import request from "supertest";
@@ -23,7 +23,6 @@ import { Clock, Telemetry } from "../../src/common/observability/telemetry";
 import { PrismaService } from "../../src/infrastructure/database/prisma.service";
 const centerId = "11111111-1111-4111-8111-111111111111",
   courtId = "22222222-2222-4222-8222-222222222221";
-const secret = "integration-test-secret-at-least-32-characters";
 let app: INestApplication,
   db: PrismaService,
   container: StartedPostgreSqlContainer | undefined;
@@ -35,7 +34,7 @@ const mockPublisher: OutboxPublisher = {
   },
 };
 function token(userId = "customer", role = "user") {
-  return jwt.sign({ authVersion: 0, role, name: userId }, secret, {
+  return signUser({ authVersion: 0, role, name: userId }, {
     subject: userId,
     issuer: "badminton-identity",
     audience: "badminton-system",
@@ -60,7 +59,7 @@ async function confirm(id: string, user = "customer") {
     .set("Authorization", `Bearer ${token(user)}`);
 }
 beforeAll(async () => {
-  process.env.JWT_SECRET = secret;
+  process.env.IDENTITY_TEST_JWKS = JSON.stringify(keys.jwks);
   process.env.RESERVATION_TTL_SECONDS = "60";
   process.env.METRICS_TOKEN = "integration-metrics";
   process.env.INTERNAL_SERVICE_TOKEN = "integration-internal-token";
@@ -533,14 +532,13 @@ test("holding a slot close to its start cannot extend beyond that start time", a
 });
 test("loyalty discounts come from signed claims and combined court reservations keep a consistent snapshot", async () => {
   const second = await db.court.create({ data: { centerId, name: "Court 2" } });
-  const signed = jwt.sign(
+  const signed = signUser(
     {
       role: "user",
       authVersion: 0,
       name: "Loyal customer",
       loyaltyPoints: 4000,
     },
-    secret,
     {
       subject: "loyal",
       expiresIn: 900,

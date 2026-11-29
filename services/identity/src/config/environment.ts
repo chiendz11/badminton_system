@@ -1,9 +1,10 @@
+import { signingKeys } from "../signing-keys";
 import type { MailpitConfig } from "../mailpit";
 
 export interface IdentityConfig {
   port: number;
   databaseUrl: string;
-  jwtSecret: string;
+  signing: ReturnType<typeof signingKeys>;
   issuer: string;
   audience: string;
   secureRefreshCookie: boolean;
@@ -65,18 +66,10 @@ export function configuration(
   }
   if (!["postgresql:", "postgres:"].includes(url.protocol))
     throw Error("DATABASE_URL must use PostgreSQL");
-  const jwtSecret = env.JWT_SECRET || "";
-  if (jwtSecret.length < 32)
-    throw Error("JWT_SECRET must have at least 32 characters");
-  if (
-    env.NODE_ENV === "production" &&
-    /local-development|change-me/.test(jwtSecret)
-  )
-    throw Error("Production needs a private JWT_SECRET");
   return {
     port,
     databaseUrl,
-    jwtSecret,
+    signing: signingKeys(env),
     issuer: env.JWT_ISSUER || "badminton-identity",
     audience: env.JWT_AUDIENCE || "badminton-system",
     secureRefreshCookie: parseCookieSecure(env),

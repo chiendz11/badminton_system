@@ -16,7 +16,7 @@
 `services/identity` là **Nguồn sự thật duy nhất (SSOT)** về tài khoản, mật khẩu, xác thực email, vai trò (`user`, `center_manager`, `super_admin`), phiên đăng nhập (`Session`) và chuỗi xoay vòng `RefreshToken`.
 
 - **Không ai được sửa DB `identity` trực tiếp ngoài `services/identity`.**
-- Các service khác (`api-gateway`, `booking-core`, `ai-service`, `content-service`, `commerce-service`, `social-service`, `notification-service`) chỉ xác minh JWT (`iss=badminton-identity`, `aud=badminton-system`, `HS256`) hoặc gọi `/internal/identity/...`.
+- Gateway, Booking Core, AI và Content xác minh User JWT `RS256` bằng public JWKS của Identity. Gateway và Core tiếp tục gọi `/internal/identity/...` để kiểm tra quyền hiện tại của tài khoản.
 - **Mô hình Prisma hiện có ([schema.prisma](../../services/identity/prisma/schema.prisma)):**
   - `User` (`id` UUID, `email` unique, `passwordHash`, `role` enum `user|center_manager|super_admin`, `isActive`, `isVerified`)
   - `Profile` (`userId` PK/FK, `name`, `phone`)
@@ -38,6 +38,7 @@
 | `POST /api/auth/refresh` | `POST /api/auth/refresh` | Xoay vòng refresh token 1-lần; phát hiện reuse → thu hồi toàn bộ `Session`. |
 | `POST /api/auth/logout` | `POST /api/auth/logout` | Thu hồi session & xóa cookie `refresh_token` (idempotent). |
 | `GET /api/auth/me` | `GET /api/auth/me` | Yêu cầu Bearer JWT hợp lệ. |
+| `GET /.well-known/jwks.json` | Trực tiếp tại Identity | Service công bố bộ khóa RSA public với `kid`, `alg`, `use`, `n` và `e`. |
 | `GET /health`, `GET /health/ready` | Internal only | `/health/ready` kiểm tra DB (`503` an toàn, không lộ DB URL). |
 
 ### Hồ sơ và quản trị tài khoản (`implemented`)
@@ -57,7 +58,10 @@
 | Biến môi trường | Yêu cầu đồng bộ với Hạ tầng (`k3d` / EKS) |
 | :--- | :--- |
 | `DATABASE_URL` | PostgreSQL URI tới DB `identity` (có `connect_timeout=3&pool_timeout=3`). |
-| `JWT_SECRET` | **>= 32 ký tự**, khi `NODE_ENV=production` **bắt buộc không chứa** `local-development` hoặc `change-me` (lấy từ ESO / `identity-service-secrets`). |
+| `JWT_PRIVATE_KEY` | Chỉ cấp cho Identity qua secret. RSA tối thiểu 2048 bit, PEM nguyên văn, PEM có `\n` hoặc PEM mã hóa base64. Bắt buộc ở production. |
+| `JWT_KEY_ID` | Bắt buộc cùng private key. Dùng ID mới cho mỗi cặp khóa, ví dụ `identity-2026-12`. |
+| `JWT_ADDITIONAL_PUBLIC_JWKS` | Tùy chọn tại Identity. JSON dạng `{"keys":[...]}` chứa khóa public cần giữ trong giai đoạn chuyển khóa. |
+| `IDENTITY_JWKS_URL` | Cấp cho Gateway, Booking Core, AI và Content. Trỏ đến `/.well-known/jwks.json` của Identity. Compose dùng `http://identity:8084/.well-known/jwks.json`. |
 | `JWT_ISSUER` / `JWT_AUDIENCE` | Cố định mặc định `badminton-identity` / `badminton-system` khớp toàn bộ verifier. |
 | `COOKIE_SECURE` & `TRUST_PROXY` | Khi sau TLS Ingress (`*.badminton.local` / ALB): **`COOKIE_SECURE=true`**, **`TRUST_PROXY=1`** để Express đọc `X-Forwarded-Proto` & `X-Forwarded-For`. |
 | `MAILPIT_URL` & `EMAIL_VERIFICATION_PAGE_URL` | Local trỏ tới `http://mailpit:8025` (hoặc SMTP) và `https://web.badminton.local/verify-email` (không nhúng credential trong URL). |
@@ -92,10 +96,23 @@ Hai migration chỉ thêm cột, giữ nguyên dữ liệu tài khoản/trung t�
 
 Trước khi nâng cấp môi trường có dữ liệu, sao lưu hai DB và dừng nhận thao tác quản trị trong lúc cập nhật. Chạy migration Identity và Core trước khi khởi động code mới. Với môi trường chạy trực tiếp, sau `pnpm.cmd install --frozen-lockfile`, đặt đúng `DATABASE_URL` của từng service rồi chạy `pnpm.cmd --filter @badminton/identity prisma:migrate:deploy` và `pnpm.cmd --filter @badminton/booking-core prisma:migrate:deploy`. Generate Prisma và build lại các service. Khi dùng Docker, build image migrate/runtime mới và dùng migration stage tương ứng; không xóa volume DB. Không triển khai lẫn các bản verifier cũ và mới khi mở lại thao tác quản trị.
 
-JWT cũ thiếu `authVersion` cần đăng nhập lại. Tất cả tài khoản thực tế chưa xác minh, kể cả tài khoản cũ, cần dùng gửi lại email xác minh rồi mở link trong Mailpit. Không chạy SQL đánh dấu toàn bộ tài khoản verified. Dev seed giữ nguyên trạng thái tài khoản đã có và chỉ xác minh sẵn demo account tạo mới. Các token giả từ demo script của Booking Core không thay thế đăng nhập Identity thật.
+JWT cũ thiếu `authVersion` cần đăng nhập lại. Tất cả tài khoản thực tế chưa xác minh, kể cả tài khoản cũ, cần dùng gửi lại email xác minh rồi mở link trong Mailpit. Không chạy SQL đánh dấu toàn bộ tài khoản verified. Dev seed giữ nguyên trạng thái tài khoản đã có và chỉ xác minh sẵn demo account tạo mới. Đăng nhập Identity bằng tài khoản demo đã seed để lấy token local.
 
 Chỉ `center_manager` đang hoạt động và đã xác minh được quản lý trung tâm. Khi khóa/hạ role, nền tảng (`super_admin`) xử lý tạm thời. Muốn bàn giao, admin cập nhật `managerId` qua API chỉnh sửa trung tâm của Booking Core; Core tự ghi phiên bản quyền hiện tại. Khôi phục role không tự hồi sinh quyền của phân công cũ. Trung tâm demo có `managerId` giả phải được bàn giao sang tài khoản quản lý thật. Không gán `super_admin` làm manager.
 
 Thông báo trước khi thu hồi role dùng Mailpit hiện tại. Lỗi gửi thư không chặn thu hồi, Admin được thông báo cần liên hệ lại. Cơ chế audit và RabbitMQ outbox vẫn ghi trong transaction của thay đổi tài khoản.
 
 Xem [báo cáo và lệnh chạy kiểm thử W10/W11](../security/identity-w10-w11.md). W12, nghiệm thu HTTPS/Ingress và chuyển nhà cung cấp email production được để lại cho đợt sau.
+
+
+## 7. Chuyển User JWT sang RS256 và xoay khóa
+
+Khi chuyển từ HS256, cài cấu hình khóa Identity và URL JWKS cho cả bốn verifier trước khi chuyển traffic. Cần rollout Identity và các verifier cùng đợt vì verifier RS256 từ chối token HS256 cũ. Phiên refresh hợp lệ có thể nhận access token mới từ Identity; người dùng cũng có thể đăng nhập lại. Gỡ `JWT_SECRET` khỏi config của năm service sau khi chuyển. Giữ nguyên `JWT_ISSUER`, `JWT_AUDIENCE`, biến dành cho tra cứu tài khoản và `INTERNAL_SERVICE_TOKEN`. Dev/test không có key sẽ sinh cặp RSA tạm khi Identity khởi động, nên token local có thể hết hiệu lực khi restart.
+
+Với những lần đổi khóa RS256 sau đó, dùng ba bước để JWT cũ còn hạn vẫn hoạt động:
+
+1. Công bố public key mới trong `JWT_ADDITIONAL_PUBLIC_JWKS` của mọi replica, trong khi vẫn ký bằng private key cũ. Giữ issuer, audience và URL JWKS ổn định. Chờ tối thiểu 6 phút để hết cache của consumer (5 phút) và HTTP cache (60 giây).
+2. Chuyển `JWT_PRIVATE_KEY` và `JWT_KEY_ID` sang khóa mới. Chuyển public key cũ vào danh sách bổ sung và bỏ public key mới khỏi danh sách đó vì Identity tự công bố public key của private key đang dùng. Trong lúc rolling update, cả replica cũ và mới đều phải công bố cả hai public key.
+3. Sau khi replica cuối dùng khóa cũ đã dừng ký ít nhất 15 phút (thời hạn tối đa của access token), bỏ public key cũ. Cache của verifier sẽ cập nhật trong chu kỳ tiếp theo.
+
+Consumer giữ cache public key 5 phút trong RAM. Gặp `kid` mới sẽ thử tải lại, với tối đa một lần tải trong 10 giây mỗi tiến trình. Cache còn hạn tiếp tục phục vụ token có khóa đã biết; nếu cần khóa mới hoặc cache hết hạn mà JWKS không tải được, API trả lỗi. Cache này chỉ dùng cho xác minh chữ ký. Việc khóa tài khoản, đổi role và kiểm tra `authVersion` vẫn dùng trạng thái tài khoản hiện tại theo PR #40.

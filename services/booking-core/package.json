@@ -14,8 +14,7 @@
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate",
     "prisma:migrate:deploy": "prisma migrate deploy",
-    "seed": "tsx prisma/seed.ts",
-    "demo:tokens": "tsx scripts/demo-tokens.ts"
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@badminton/auth-contracts": "workspace:*",

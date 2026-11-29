@@ -48,11 +48,10 @@ services:
       dockerfile: services/booking-core/Dockerfile
     environment:
       DATABASE_URL: postgresql://booking:booking_dev@postgres:5432/booking
-      JWT_SECRET: local-development-only-change-me-32-chars
+      IDENTITY_JWKS_URL: http://identity:8084/.well-known/jwks.json
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system
       NODE_ENV: development
-      ENABLE_DEMO_AUTH: "true"
       METRICS_TOKEN: ${BOOKING_METRICS_TOKEN:-local-monitoring-only}
       IDENTITY_INTERNAL_URL: http://identity:8084
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
@@ -103,7 +102,7 @@ services:
       NODE_ENV: development
       CONTENT_PORT: "3001"
       MONGODB_URI: mongodb://mongo:27017/badminton_content
-      JWT_SECRET: local-development-only-change-me-32-chars
+      IDENTITY_JWKS_URL: http://identity:8084/.well-known/jwks.json
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system
     ports:
@@ -144,7 +143,7 @@ services:
       AI_SERVICE_URL: http://ai:8000
       AI_UPSTREAM_TIMEOUT_MS: "45000"
 
-      JWT_SECRET: local-development-only-change-me-32-chars
+      IDENTITY_JWKS_URL: http://identity:8084/.well-known/jwks.json
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system
 
@@ -228,7 +227,9 @@ services:
       NODE_ENV: development
       PORT: "8084"
       DATABASE_URL: postgresql://identity:identity_dev@identity-db:5432/identity?connect_timeout=3&pool_timeout=3
-      JWT_SECRET: local-development-only-change-me-32-chars
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_KEY_ID: ${JWT_KEY_ID:-}
+      JWT_ADDITIONAL_PUBLIC_JWKS: ${JWT_ADDITIONAL_PUBLIC_JWKS:-}
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system
       MAILPIT_URL: http://mailpit:8025
@@ -324,7 +325,7 @@ services:
       AI_DATABASE_URL: postgresql+psycopg://ai:ai_dev@ai-postgres:5432/ai
       BOOKING_CORE_URL: http://api:3000
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
-      JWT_SECRET: local-development-only-change-me-32-chars
+      IDENTITY_JWKS_URL: http://identity:8084/.well-known/jwks.json
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system
       METRICS_TOKEN: ${AI_METRICS_TOKEN:-local-ai-monitoring-only}

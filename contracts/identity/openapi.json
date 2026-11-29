@@ -12,6 +12,44 @@
     }
   ],
   "paths": {
+    "/.well-known/jwks.json": {
+      "get": {
+        "operationId": "getUserJwtJwks",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Get public signing keys for user access tokens",
+        "description": "Public RSA signing keys. During rotation, the current and overlapping public keys are returned together. This endpoint is served directly by Identity.",
+        "servers": [
+          {
+            "url": "http://identity:8084"
+          }
+        ],
+        "security": [],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "responses": {
+          "200": {
+            "description": "Public JSON Web Key Set",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "public, max-age=60"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicJwks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/register": {
       "post": {
         "operationId": "register",
@@ -1330,6 +1368,60 @@
   },
   "components": {
     "schemas": {
+      "PublicJwks": {
+        "type": "object",
+        "required": [
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/PublicSigningJwk"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicSigningJwk": {
+        "type": "object",
+        "required": [
+          "kty",
+          "use",
+          "alg",
+          "kid",
+          "n",
+          "e"
+        ],
+        "properties": {
+          "kty": {
+            "const": "RSA"
+          },
+          "use": {
+            "const": "sig"
+          },
+          "alg": {
+            "const": "RS256"
+          },
+          "kid": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "n": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "maxLength": 1400
+          },
+          "e": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "maxLength": 16
+          }
+        },
+        "additionalProperties": false
+      },
       "Actor": {
         "type": "object",
         "properties": {
@@ -1884,7 +1976,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "HS256 JWT with sub, role, iss, aud, exp and authVersion. Protected APIs check current Identity role, active/verified state and authVersion for every request."
+        "description": "RS256 JWT with kid and sub, role, name, authVersion, iat, exp, jti, iss and aud. Verify with the public keys served by Identity at /.well-known/jwks.json. Protected APIs check current Identity role, active/verified state and authVersion for every request."
       },
       "ServiceBearer": {
         "type": "http",

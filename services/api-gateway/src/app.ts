@@ -1,6 +1,8 @@
 import express from "express";
 import {
   readIdentityAccount,
+  createUserJwtVerifier,
+  type VerifyUserJwt,
   type IdentityAccount,
 } from "@badminton/auth-contracts";
 import cors from "cors";
@@ -27,6 +29,9 @@ export function createApp(
   config: GatewayConfig = configuration(),
   transport: typeof fetch = fetch,
   lookup?: (id: string) => Promise<IdentityAccount>,
+  verify: VerifyUserJwt = createUserJwtVerifier({
+    url: config.identityJwksUrl, issuer: config.issuer, audience: config.audience, transport,
+  }),
 ) {
   const app = express(),
     core = new BookingCoreClient(config, transport),
@@ -78,7 +83,7 @@ export function createApp(
 
   app.use(
     authenticate(
-      config,
+      verify,
       lookup ??
         ((id) =>
           readIdentityAccount(

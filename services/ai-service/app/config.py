@@ -10,7 +10,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     ai_database_url: str = "postgresql+psycopg://ai:ai_dev@localhost:5433/ai"
     booking_core_url: str = "http://localhost:3000"
-    jwt_secret: SecretStr = SecretStr("")
+    identity_jwks_url: str = "http://localhost:8084/.well-known/jwks.json"
+    identity_test_jwks: dict | None = None
     jwt_issuer: str = "badminton-identity"
     jwt_audience: str = "badminton-system"
     metrics_token: SecretStr = SecretStr("")
@@ -41,8 +42,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def valid(self):
-        if len(self.jwt_secret.get_secret_value()) < 32:
-            raise ValueError("JWT_SECRET needs 32 characters")
+        if self.identity_test_jwks is not None and self.app_env != "test":
+            raise ValueError("Static test JWKS is only allowed with APP_ENV=test")
+        jwks = urlparse(self.identity_jwks_url)
+        if (
+            jwks.scheme not in {"http", "https"}
+            or not jwks.hostname
+            or jwks.username
+            or jwks.password
+            or jwks.path != "/.well-known/jwks.json"
+            or jwks.query
+            or jwks.fragment
+        ):
+            raise ValueError("IDENTITY_JWKS_URL must be an HTTP(S) JWKS endpoint without credentials")
         u = urlparse(self.booking_core_url)
         if (
             u.scheme not in {"http", "https"}
@@ -61,12 +73,11 @@ class Settings(BaseSettings):
             raise ValueError("Fake provider requires AI_OFFLINE=true; real provider requires false")
         if self.app_env == "production" and (
             self.ai_provider == "fake"
-            or "local-development" in self.jwt_secret.get_secret_value()
             or not self.metrics_token.get_secret_value()
             or not self.ai_database_url.startswith("postgresql+psycopg://")
         ):
             raise ValueError(
-                "Production needs real provider, PostgreSQL, private JWT/metrics secrets"
+                "Production needs real provider, PostgreSQL and a metrics secret"
             )
         if self.ai_provider != "fake" and not self.llm_api_key.get_secret_value():
             raise ValueError("LLM_API_KEY required")
