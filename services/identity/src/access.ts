@@ -23,6 +23,8 @@ export function requireUser(
 ): RequestHandler {
   return async (req, res, next) => {
     let userId: string;
+    let tokenRole: string;
+    let tokenVersion: number;
     try {
       const header = req.get("authorization");
       if (!header?.startsWith("Bearer ")) throw Error("Missing token");
@@ -36,27 +38,34 @@ export function requireUser(
         typeof payload.sub !== "string" ||
         !uuidPattern.test(payload.sub) ||
         !Number.isSafeInteger(payload.exp) ||
+        !Number.isSafeInteger(payload.authVersion) ||
+        payload.authVersion < 0 ||
         !["user", "center_manager", "super_admin"].includes(payload.role)
       ) {
         throw Error("Invalid claims");
       }
       userId = payload.sub;
+      tokenRole = payload.role;
+      tokenVersion = payload.authVersion;
     } catch {
       res.status(401).json({ message: "Cần đăng nhập" });
       return;
     }
     // Always authorize using the current database role, including for older JWTs.
     const user = await byId(userId);
-    if (!user?.isActive) {
+    if (
+      !user?.isActive ||
+      !user.isVerified ||
+      user.role !== tokenRole ||
+      user.authVersion !== tokenVersion
+    ) {
       res.status(401).json({ message: "Cần đăng nhập" });
       return;
     }
     if (adminOnly && user.role !== "super_admin") {
-      res
-        .status(403)
-        .json({
-          message: "Chỉ quản trị viên hệ thống được thực hiện thao tác này",
-        });
+      res.status(403).json({
+        message: "Chỉ quản trị viên hệ thống được thực hiện thao tác này",
+      });
       return;
     }
     res.locals.actor = user;

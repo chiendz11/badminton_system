@@ -1,4 +1,8 @@
 import express from "express";
+import {
+  readIdentityAccount,
+  type IdentityAccount,
+} from "@badminton/auth-contracts";
 import cors from "cors";
 import helmet from "helmet";
 import { timingSafeEqual } from "node:crypto";
@@ -14,11 +18,15 @@ import { bookingRoutes } from "./routes/booking.route";
 import { BookingAdapter } from "./modules/booking/booking-adapter";
 import { CenterAdapter } from "./modules/centers/center-adapter";
 import { graphqlMiddleware } from "./graphql.setup";
-import { identityRoutes, identityManagementRoutes } from "./routes/identity.route";
+import {
+  identityRoutes,
+  identityManagementRoutes,
+} from "./routes/identity.route";
 
 export function createApp(
   config: GatewayConfig = configuration(),
   transport: typeof fetch = fetch,
+  lookup?: (id: string) => Promise<IdentityAccount>,
 ) {
   const app = express(),
     core = new BookingCoreClient(config, transport),
@@ -68,13 +76,22 @@ export function createApp(
 
   app.use("/api/auth", identityRoutes(config, transport));
 
-  app.use(authenticate(config));
+  app.use(
+    authenticate(
+      config,
+      lookup ??
+        ((id) =>
+          readIdentityAccount(
+            id,
+            config.identityUrl,
+            config.internalServiceToken,
+            transport,
+          )),
+    ),
+  );
   app.use("/api/identity", identityManagementRoutes(config, transport));
 
-  app.post(
-    "/graphql",
-    graphqlMiddleware(new CenterAdapter(core)),
-  );
+  app.post("/graphql", graphqlMiddleware(new CenterAdapter(core)));
 
   app.use("/api", contentRoutes(config, transport));
   app.use("/api", aiRoutes(config, transport));

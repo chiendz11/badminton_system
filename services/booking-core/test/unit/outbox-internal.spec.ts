@@ -242,7 +242,9 @@ describe("InternalTokenGuard & IdentityClientService", () => {
     const client = new IdentityClientService(telemetry);
 
     delete process.env.IDENTITY_INTERNAL_URL;
-    await expect(client.assertManageableUser("m1")).resolves.toBeUndefined();
+    await expect(client.assertManageableUser("m1")).rejects.toThrow(
+      ServiceUnavailableException,
+    );
 
     process.env.IDENTITY_INTERNAL_URL = "http://identity:8084";
     process.env.INTERNAL_SERVICE_TOKEN = "internal-tok";
@@ -250,14 +252,30 @@ describe("InternalTokenGuard & IdentityClientService", () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ role: "center_manager", isActive: true }),
+      json: async () => ({
+        userId: "m1",
+        role: "center_manager",
+        isActive: true,
+        isVerified: true,
+        authVersion: 0,
+      }),
     }) as any;
-    await expect(client.assertManageableUser("m1")).resolves.toBeUndefined();
+    await expect(client.assertManageableUser("m1")).resolves.toMatchObject({
+      userId: "m1",
+      role: "center_manager",
+      authVersion: 0,
+    });
 
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ role: "user", isActive: true }),
+      json: async () => ({
+        userId: "u1",
+        role: "user",
+        isActive: true,
+        isVerified: true,
+        authVersion: 0,
+      }),
     }) as any;
     await expect(client.assertManageableUser("u1")).rejects.toThrow(
       BadRequestException,
@@ -271,7 +289,9 @@ describe("InternalTokenGuard & IdentityClientService", () => {
       BadRequestException,
     );
 
-    global.fetch = jest.fn().mockRejectedValue(new Error("ECONNREFUSED")) as any;
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error("ECONNREFUSED")) as any;
     await expect(client.assertManageableUser("m1")).rejects.toThrow(
       ServiceUnavailableException,
     );

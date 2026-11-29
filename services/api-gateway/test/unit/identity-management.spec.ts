@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import { createApp } from "../../src/app";
+import { createApp } from "../helpers/test-app";
 const config = {
   coreUrl: "http://core",
   identityUrl: "http://identity",
@@ -12,12 +12,16 @@ const config = {
   metricsToken: "monitor",
   timeout: 100,
 };
-const token = jwt.sign({ role: "super_admin" }, config.jwtSecret, {
-  subject: "ba0d0000-0000-4000-8000-000000000001",
-  issuer: config.issuer,
-  audience: config.audience,
-  expiresIn: 900,
-});
+const token = jwt.sign(
+  { authVersion: 0, role: "super_admin" },
+  config.jwtSecret,
+  {
+    subject: "ba0d0000-0000-4000-8000-000000000001",
+    issuer: config.issuer,
+    audience: config.audience,
+    expiresIn: 900,
+  },
+);
 describe("identity management proxy", () => {
   it.each([
     ["get", "/me", undefined],

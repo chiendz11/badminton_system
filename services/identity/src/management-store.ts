@@ -9,6 +9,7 @@ const selectUser = {
   isActive: true,
   isVerified: true,
   version: true,
+  authVersion: true,
   profile: { select: { name: true, phone: true } },
 } satisfies Prisma.UserSelect;
 type SelectedUser = Prisma.UserGetPayload<{ select: typeof selectUser }>;
@@ -20,6 +21,7 @@ function publicUser(user: SelectedUser): DirectoryUser {
     isActive: user.isActive,
     isVerified: user.isVerified,
     version: user.version,
+    authVersion: user.authVersion,
     name: user.profile?.name ?? user.email,
     phone: user.profile?.phone ?? null,
   };
@@ -97,13 +99,20 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
           where: { id: userId },
           select: selectUser,
         });
+        const securityChanged =
+          (patch.role !== undefined && patch.role !== before.role) ||
+          (patch.isActive !== undefined && patch.isActive !== before.isActive);
         const user = await tx.user.update({
           where: { id: userId },
-          data: { ...patch, version: { increment: 1 } },
+          data: {
+            ...patch,
+            version: { increment: 1 },
+            ...(securityChanged ? { authVersion: { increment: 1 } } : {}),
+          },
           select: selectUser,
         });
         const now = new Date();
-        if (patch.isActive === false || patch.role !== undefined) {
+        if (securityChanged) {
           await tx.session.updateMany({
             where: { userId, revokedAt: null, expiresAt: { gt: now } },
             data: { revokedAt: now },
@@ -155,7 +164,12 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
         const user = await tx.user.findUnique({
           where: { id: assignment.userId },
         });
-        if (!user?.isActive || user.role !== "center_manager") return false;
+        if (
+          !user?.isActive ||
+          !user.isVerified ||
+          user.role !== "center_manager"
+        )
+          return false;
         await tx.centerAssignment.upsert({
           where: { centerId: assignment.centerId },
           create: { ...assignment, assignedBy: actorId },

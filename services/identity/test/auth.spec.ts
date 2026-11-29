@@ -5,12 +5,34 @@ import { compare, hash } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { createApp } from "../src/app";
 import { authRouter, type AuthUser, type UserStore } from "../src/auth";
-import { registrationRouter, type PendingRegistration } from "../src/registration";
+import {
+  registrationRouter,
+  type PendingRegistration,
+} from "../src/registration";
 import { emailVerificationRouter } from "../src/email-verification";
 import { mailpitSender } from "../src/mailpit";
-const config = { port: 8084, databaseUrl: "postgresql://localhost/test", jwtSecret: "test-secret-at-least-32-characters-long", issuer: "badminton-identity", audience: "badminton-system", secureRefreshCookie: false, trustProxy: 1 };
+const config = {
+  port: 8084,
+  databaseUrl: "postgresql://localhost/test",
+  jwtSecret: "test-secret-at-least-32-characters-long",
+  issuer: "badminton-identity",
+  audience: "badminton-system",
+  secureRefreshCookie: false,
+  trustProxy: 1,
+};
 let user: AuthUser;
-beforeAll(async () => { user = { id: "ba0d0000-0000-4000-8000-000000000001", email: "dung@example.com", passwordHash: await hash("example-password", 4), role: "user", isActive: true, profile: { name: "Dung" } }; });
+beforeAll(async () => {
+  user = {
+    id: "ba0d0000-0000-4000-8000-000000000001",
+    email: "dung@example.com",
+    passwordHash: await hash("example-password", 4),
+    role: "user",
+    isActive: true,
+    isVerified: true,
+    authVersion: 0,
+    profile: { name: "Dung" },
+  };
+});
 function app(
   current: AuthUser | null = user,
   createSession: UserStore["createSession"] = async () => {},
@@ -18,27 +40,34 @@ function app(
   rotateSession: UserStore["rotateSession"] = async () => null,
   revokeSession: UserStore["revokeSession"] = async () => {},
 ) {
-  return createApp(async () => {}, authRouter({
-    byEmail: async (email) => email === current?.email ? current : null,
-    byId: async (id) => id === current?.id ? current : null,
-    createSession,
-    rotateSession,
-    revokeSession,
-  }, authConfig));
+  return createApp(
+    async () => {},
+    authRouter(
+      {
+        byEmail: async (email) => (email === current?.email ? current : null),
+        byId: async (id) => (id === current?.id ? current : null),
+        createSession,
+        rotateSession,
+        revokeSession,
+      },
+      authConfig,
+    ),
+  );
 }
-const login = (a: ReturnType<typeof app>, password = "example-password") => request(a).post("/api/auth/login").send({ email: "DUNG@example.com", password });
+const login = (a: ReturnType<typeof app>, password = "example-password") =>
+  request(a)
+    .post("/api/auth/login")
+    .send({ email: "DUNG@example.com", password });
 describe("identity authentication", () => {
   it.each(["super_admin", "center_manager"] as const)(
     "uses the stored %s role for login and me",
     async (role) => {
       const a = app({ ...user, role });
-      const result = await request(a)
-        .post("/api/auth/login")
-        .send({
-          email: user.email,
-          password: "example-password",
-          role: "user",
-        });
+      const result = await request(a).post("/api/auth/login").send({
+        email: user.email,
+        password: "example-password",
+        role: "user",
+      });
       expect(result.status).toBe(200);
       expect(result.body.profile.role).toBe(role);
       const claims = jwt.verify(
@@ -53,29 +82,42 @@ describe("identity authentication", () => {
     },
   );
   it("does not accept a client-supplied administrator role", async () => {
-    const result = await request(app())
-      .post("/api/auth/login")
-      .send({
-        email: user.email,
-        password: "example-password",
-        role: "super_admin",
-      });
+    const result = await request(app()).post("/api/auth/login").send({
+      email: user.email,
+      password: "example-password",
+      role: "super_admin",
+    });
     expect(result.status).toBe(200);
     expect(result.body.profile.role).toBe("user");
   });
 
   it("issues gateway-compatible claims and returns only public fields", async () => {
-    const a = app(); const response = await login(a); expect(response.status).toBe(200);
-    const payload = jwt.verify(response.body.accessToken, config.jwtSecret, { algorithms: ["HS256"], issuer: config.issuer, audience: config.audience }) as jwt.JwtPayload;
-    expect(payload.sub).toBe(user.id); expect(payload.role).toBe("user"); expect(payload.exp! - payload.iat!).toBe(900);
+    const a = app();
+    const response = await login(a);
+    expect(response.status).toBe(200);
+    const payload = jwt.verify(response.body.accessToken, config.jwtSecret, {
+      algorithms: ["HS256"],
+      issuer: config.issuer,
+      audience: config.audience,
+    }) as jwt.JwtPayload;
+    expect(payload.sub).toBe(user.id);
+    expect(payload.role).toBe("user");
+    expect(payload.exp! - payload.iat!).toBe(900);
     expect(response.body.profile.passwordHash).toBeUndefined();
-    const me = await request(a).get("/api/auth/me").set("Authorization", `Bearer ${response.body.accessToken}`);
-    expect(me.status).toBe(200); expect(me.body.profile.userId).toBe(user.id);
+    const me = await request(a)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${response.body.accessToken}`);
+    expect(me.status).toBe(200);
+    expect(me.body.profile.userId).toBe(user.id);
   });
   it("persists a hashed refresh token and issues the raw token only in a secure cookie", async () => {
-    const createSession = vi.fn<UserStore["createSession"]>().mockResolvedValue(undefined);
+    const createSession = vi
+      .fn<UserStore["createSession"]>()
+      .mockResolvedValue(undefined);
     const before = Date.now();
-    const result = await login(app(user, createSession, { ...config, secureRefreshCookie: true }));
+    const result = await login(
+      app(user, createSession, { ...config, secureRefreshCookie: true }),
+    );
     expect(result.status).toBe(200);
     const cookies: unknown = result.headers["set-cookie"];
     const [cookie] = Array.isArray(cookies) ? cookies : [];
@@ -100,7 +142,9 @@ describe("identity authentication", () => {
   });
 
   it("creates no session on invalid credentials and sets no cookie when persistence fails", async () => {
-    const createSession = vi.fn<UserStore["createSession"]>().mockRejectedValue(Error("database unavailable"));
+    const createSession = vi
+      .fn<UserStore["createSession"]>()
+      .mockRejectedValue(Error("database unavailable"));
     const server = app(user, createSession);
     const denied = await login(server, "wrong");
     expect(denied.status).toBe(401);
@@ -114,32 +158,91 @@ describe("identity authentication", () => {
   });
 
   it("rejects wrong password, unknown email, and inactive accounts uniformly", async () => {
-    const bad = await login(app(), "wrong"); const missing = await login(app(null)); const inactive = await login(app({ ...user, isActive: false }));
-    for (const response of [bad, missing, inactive]) { expect(response.status).toBe(401); expect(response.body).toEqual(bad.body); }
+    const bad = await login(app(), "wrong");
+    const missing = await login(app(null));
+    const inactive = await login(app({ ...user, isActive: false }));
+    for (const response of [bad, missing, inactive]) {
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual(bad.body);
+    }
   });
   it("rejects invalid input and malformed JSON", async () => {
-    expect((await request(app()).post("/api/auth/login").send({ email: {}, password: "x" })).status).toBe(400);
-    expect((await request(app()).post("/api/auth/login").set("Content-Type", "application/json").send('{')).status).toBe(400);
+    expect(
+      (
+        await request(app())
+          .post("/api/auth/login")
+          .send({ email: {}, password: "x" })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(app())
+          .post("/api/auth/login")
+          .set("Content-Type", "application/json")
+          .send("{")
+      ).status,
+    ).toBe(400);
   });
   it("rejects missing, expired, wrong audience and wrong signature tokens", async () => {
-    const a = app(); expect((await request(a).get("/api/auth/me")).status).toBe(401);
-    for (const overrides of [{ expiresIn: -1 }, { audience: "other" }, { algorithm: "HS384" as const }]) {
-      const token = jwt.sign({ role: "user" }, config.jwtSecret, { subject: user.id, issuer: config.issuer, audience: config.audience, expiresIn: 900, ...overrides });
-      expect((await request(a).get("/api/auth/me").set("Authorization", `Bearer ${token}`)).status).toBe(401);
+    const a = app();
+    expect((await request(a).get("/api/auth/me")).status).toBe(401);
+    for (const overrides of [
+      { expiresIn: -1 },
+      { audience: "other" },
+      { algorithm: "HS384" as const },
+    ]) {
+      const token = jwt.sign(
+        { authVersion: 0, role: "user" },
+        config.jwtSecret,
+        {
+          subject: user.id,
+          issuer: config.issuer,
+          audience: config.audience,
+          expiresIn: 900,
+          ...overrides,
+        },
+      );
+      expect(
+        (
+          await request(a)
+            .get("/api/auth/me")
+            .set("Authorization", `Bearer ${token}`)
+        ).status,
+      ).toBe(401);
     }
-    const token = jwt.sign({ role: "user" }, "wrong-secret", { subject: user.id, issuer: config.issuer, audience: config.audience, expiresIn: 900 });
-    expect((await request(a).get("/api/auth/me").set("Authorization", `Bearer ${token}`)).status).toBe(401);
+    const token = jwt.sign({ authVersion: 0, role: "user" }, "wrong-secret", {
+      subject: user.id,
+      issuer: config.issuer,
+      audience: config.audience,
+      expiresIn: 900,
+    });
+    expect(
+      (
+        await request(a)
+          .get("/api/auth/me")
+          .set("Authorization", `Bearer ${token}`)
+      ).status,
+    ).toBe(401);
   });
   it("checks current account status on me", async () => {
     const result = await login(app());
-    expect((await request(app({ ...user, isActive: false })).get("/api/auth/me").set("Authorization", `Bearer ${result.body.accessToken}`)).status).toBe(401);
+    expect(
+      (
+        await request(app({ ...user, isActive: false }))
+          .get("/api/auth/me")
+          .set("Authorization", `Bearer ${result.body.accessToken}`)
+      ).status,
+    ).toBe(401);
   });
   it("limits repeated login attempts", async () => {
-    const a = app(); for (let i=0;i<20;i++) await request(a).post("/api/auth/login").send({});
-    expect((await request(a).post("/api/auth/login").send({})).status).toBe(429);
+    const a = app();
+    for (let i = 0; i < 20; i++)
+      await request(a).post("/api/auth/login").send({});
+    expect((await request(a).post("/api/auth/login").send({})).status).toBe(
+      429,
+    );
   });
 });
-
 
 describe("identity refresh", () => {
   const refreshToken = Buffer.alloc(32, 4).toString("base64url");
@@ -147,7 +250,13 @@ describe("identity refresh", () => {
   it("rotates the cookie and issues an access token using the current profile", async () => {
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
     const rotate = vi.fn<UserStore["rotateSession"]>().mockResolvedValue({
-      user: { id: user.id, email: user.email, role: "center_manager", profile: { name: "Current Name" } },
+      user: {
+        id: user.id,
+        email: user.email,
+        role: "center_manager",
+        authVersion: 0,
+        profile: { name: "Current Name" },
+      },
       expiresAt,
     });
     const result = await request(app(user, undefined, config, rotate))
@@ -169,28 +278,38 @@ describe("identity refresh", () => {
       createHash("sha256").update(replacement!).digest("hex"),
     );
     expect(result.body.expiresIn).toBe(900);
-    expect(result.body.profile).toMatchObject({ role: "center_manager", name: "Current Name" });
-    expect(jwt.verify(result.body.accessToken, config.jwtSecret)).toMatchObject({
-      sub: user.id,
+    expect(result.body.profile).toMatchObject({
       role: "center_manager",
       name: "Current Name",
     });
+    expect(jwt.verify(result.body.accessToken, config.jwtSecret)).toMatchObject(
+      {
+        sub: user.id,
+        role: "center_manager",
+        name: "Current Name",
+      },
+    );
   });
 
   it.each([
     "unrelated=value",
     "refresh_token=short",
     "refresh_token=" + refreshToken + "; refresh_token=" + refreshToken,
-  ])("rejects missing, malformed, and ambiguous refresh cookies", async (cookies) => {
-    const rotate = vi.fn<UserStore["rotateSession"]>();
-    const result = await request(app(user, undefined, config, rotate))
-      .post("/api/auth/refresh")
-      .set("Cookie", cookies)
-      .expect(401);
-    expect(rotate).not.toHaveBeenCalled();
-    expect(result.headers["set-cookie"]).toBeUndefined();
-    expect(result.body).toEqual({ message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" });
-  });
+  ])(
+    "rejects missing, malformed, and ambiguous refresh cookies",
+    async (cookies) => {
+      const rotate = vi.fn<UserStore["rotateSession"]>();
+      const result = await request(app(user, undefined, config, rotate))
+        .post("/api/auth/refresh")
+        .set("Cookie", cookies)
+        .expect(401);
+      expect(rotate).not.toHaveBeenCalled();
+      expect(result.headers["set-cookie"]).toBeUndefined();
+      expect(result.body).toEqual({
+        message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+      });
+    },
+  );
 
   it("returns the same error when the store rejects a token", async () => {
     const rotate = vi.fn<UserStore["rotateSession"]>().mockResolvedValue(null);
@@ -200,7 +319,9 @@ describe("identity refresh", () => {
       .expect(401);
     expect(rotate).toHaveBeenCalledTimes(1);
     expect(result.headers["set-cookie"]).toBeUndefined();
-    expect(result.body).toEqual({ message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" });
+    expect(result.body).toEqual({
+      message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+    });
   });
 });
 
@@ -208,14 +329,26 @@ describe("identity logout", () => {
   const token = Buffer.alloc(32, 5).toString("base64url");
 
   it("revokes the session by hash and expires the scoped cookie", async () => {
-    const revoke = vi.fn<UserStore["revokeSession"]>().mockResolvedValue(undefined);
-    const result = await request(app(user, undefined, { ...config, secureRefreshCookie: true }, undefined, revoke))
+    const revoke = vi
+      .fn<UserStore["revokeSession"]>()
+      .mockResolvedValue(undefined);
+    const result = await request(
+      app(
+        user,
+        undefined,
+        { ...config, secureRefreshCookie: true },
+        undefined,
+        revoke,
+      ),
+    )
       .post("/api/auth/logout")
       .set("Cookie", "refresh_token=" + token)
       .expect(204)
       .expect("Cache-Control", "no-store");
     expect(result.text).toBe("");
-    expect(revoke).toHaveBeenCalledExactlyOnceWith(createHash("sha256").update(token).digest("hex"));
+    expect(revoke).toHaveBeenCalledExactlyOnceWith(
+      createHash("sha256").update(token).digest("hex"),
+    );
     const cookies: unknown = result.headers["set-cookie"];
     const [cookie] = Array.isArray(cookies) ? cookies : [];
     expect(cookie).toMatch(/^refresh_token=;/);
@@ -227,7 +360,9 @@ describe("identity logout", () => {
   });
 
   it("returns the same 204 and clears the cookie for an absent or unknown token", async () => {
-    const revoke = vi.fn<UserStore["revokeSession"]>().mockResolvedValue(undefined);
+    const revoke = vi
+      .fn<UserStore["revokeSession"]>()
+      .mockResolvedValue(undefined);
     const server = app(user, undefined, config, undefined, revoke);
     const missing = await request(server).post("/api/auth/logout").expect(204);
     expect(revoke).not.toHaveBeenCalled();
@@ -236,13 +371,19 @@ describe("identity logout", () => {
       .set("Cookie", "refresh_token=" + token)
       .expect(204);
     expect(revoke).toHaveBeenCalledTimes(1);
-    expect(missing.headers["set-cookie"]).toEqual(unknown.headers["set-cookie"]);
+    expect(missing.headers["set-cookie"]).toEqual(
+      unknown.headers["set-cookie"],
+    );
     expect(unknown.text).toBe("");
   });
 
   it("keeps the cookie available for retry if revocation fails", async () => {
-    const revoke = vi.fn<UserStore["revokeSession"]>().mockRejectedValue(Error("database unavailable"));
-    const result = await request(app(user, undefined, config, undefined, revoke))
+    const revoke = vi
+      .fn<UserStore["revokeSession"]>()
+      .mockRejectedValue(Error("database unavailable"));
+    const result = await request(
+      app(user, undefined, config, undefined, revoke),
+    )
       .post("/api/auth/logout")
       .set("Cookie", "refresh_token=" + token)
       .expect(500);
@@ -262,7 +403,9 @@ describe("identity registration", () => {
   }
 
   it("passes only hashed credentials and normalized fields to storage", async () => {
-    const register = vi.fn(async (_registration: PendingRegistration) => ({ id: "new-user" }));
+    const register = vi.fn(async (_registration: PendingRegistration) => ({
+      id: "new-user",
+    }));
     const send = vi.fn(async (_email: string, _token: string) => true);
     const response = await request(registrationApp(register, send))
       .post("/api/auth/register")
@@ -278,14 +421,18 @@ describe("identity registration", () => {
     const [registration] = register.mock.calls[0];
     expect(registration.email).toBe("new@example.com");
     expect(registration.name).toBe("New User");
-    expect(await compare(details.password, registration.passwordHash)).toBe(true);
+    expect(await compare(details.password, registration.passwordHash)).toBe(
+      true,
+    );
     expect(registration.tokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(registration.expiresAt.getTime()).toBeGreaterThan(Date.now());
     expect(registration).not.toHaveProperty("token");
     expect(send).toHaveBeenCalledTimes(1);
     const [recipient, token] = send.mock.calls[0];
     expect(recipient).toBe(registration.email);
-    expect(createHash("sha256").update(token).digest("hex")).toBe(registration.tokenHash);
+    expect(createHash("sha256").update(token).digest("hex")).toBe(
+      registration.tokenHash,
+    );
     expect(response.text).not.toContain(token);
   });
 
@@ -295,7 +442,10 @@ describe("identity registration", () => {
     ["email with embedded whitespace", { email: "NEW USER@example.com" }],
     ["password with whitespace", { password: "Local pass1word!" }],
     ["short password", { password: "Aa1!" }],
-    ["short password with supplementary Unicode characters", { password: "Aa1!" + "🙂".repeat(4) }],
+    [
+      "short password with supplementary Unicode characters",
+      { password: "Aa1!" + "🙂".repeat(4) },
+    ],
     ["password without uppercase", { password: "local-password1!" }],
     ["password without lowercase", { password: "LOCAL-PASSWORD1!" }],
     ["password without a digit", { password: "Local-password!" }],
@@ -323,7 +473,9 @@ describe("identity registration", () => {
 
   it("keeps the pending account when the inbox is unavailable", async () => {
     const send = vi.fn(async () => false);
-    const response = await request(registrationApp(async () => ({ id: "pending-user" }), send))
+    const response = await request(
+      registrationApp(async () => ({ id: "pending-user" }), send),
+    )
       .post("/api/auth/register")
       .send(details);
 
@@ -341,14 +493,22 @@ describe("identity registration", () => {
 describe("identity email verification", () => {
   const token = Buffer.alloc(32, 1).toString("base64url");
 
-  function verificationApp(verifyEmail: Parameters<typeof emailVerificationRouter>[0]) {
-    return createApp(async () => {}, authRouter({
-      byEmail: async () => null,
-      byId: async () => null,
-      createSession: async () => {},
-      rotateSession: async () => null,
-      revokeSession: async () => {},
-    }, config).use(emailVerificationRouter(verifyEmail)));
+  function verificationApp(
+    verifyEmail: Parameters<typeof emailVerificationRouter>[0],
+  ) {
+    return createApp(
+      async () => {},
+      authRouter(
+        {
+          byEmail: async () => null,
+          byId: async () => null,
+          createSession: async () => {},
+          rotateSession: async () => null,
+          revokeSession: async () => {},
+        },
+        config,
+      ).use(emailVerificationRouter(verifyEmail)),
+    );
   }
 
   it("verifies by hash and returns no credentials", async () => {
@@ -384,7 +544,9 @@ describe("identity email verification", () => {
       .send({ token });
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ message: "Link xác minh không hợp lệ hoặc đã hết hạn" });
+    expect(response.body).toEqual({
+      message: "Link xác minh không hợp lệ hoặc đã hết hạn",
+    });
   });
 });
 
@@ -393,13 +555,19 @@ describe("identity resend email verification", () => {
   const token = Buffer.alloc(32, 3).toString("base64url");
 
   function resendApp(resend?: Parameters<typeof emailVerificationRouter>[1]) {
-    return createApp(async () => {}, authRouter({
-      byEmail: async () => null,
-      byId: async () => null,
-      createSession: async () => {},
-      rotateSession: async () => null,
-      revokeSession: async () => {},
-    }, config).use(emailVerificationRouter(async () => false, resend)));
+    return createApp(
+      async () => {},
+      authRouter(
+        {
+          byEmail: async () => null,
+          byId: async () => null,
+          createSession: async () => {},
+          rotateSession: async () => null,
+          revokeSession: async () => {},
+        },
+        config,
+      ).use(emailVerificationRouter(async () => false, resend)),
+    );
   }
 
   it("normalizes email and sends a fresh link without returning the token", async () => {
@@ -411,10 +579,14 @@ describe("identity resend email verification", () => {
 
     expect(response.status).toBe(202);
     expect(response.headers["cache-control"]).toBe("no-store");
-    expect(response.body).toEqual({ message: "Nếu tài khoản đang chờ xác minh, hãy kiểm tra hộp thư." });
+    expect(response.body).toEqual({
+      message: "Nếu tài khoản đang chờ xác minh, hãy kiểm tra hộp thư.",
+    });
     expect(response.text).not.toContain(token);
     expect(reissue).toHaveBeenCalledExactlyOnceWith(email);
-    await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith(email, token));
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledExactlyOnceWith(email, token),
+    );
   });
 
   it("returns the same response when no token is issued or mail is unavailable", async () => {
@@ -453,7 +625,9 @@ describe("Mailpit verification email", () => {
   };
 
   it("sends the verification link to the inbox API", async () => {
-    const sendRequest = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const sendRequest = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response("{}"));
     const send = mailpitSender(config, sendRequest);
     const token = Buffer.alloc(32, 2).toString("base64url");
 
@@ -464,18 +638,25 @@ describe("Mailpit verification email", () => {
     expect(JSON.parse(String(options?.body))).toMatchObject({
       From: { Email: "noreply@badminton.local" },
       To: [{ Email: "customer@example.test" }],
-      Text: expect.stringContaining("http://localhost:8082/verify-email#token=" + token),
+      Text: expect.stringContaining(
+        "http://localhost:8082/verify-email#token=" + token,
+      ),
     });
   });
 
   it("reports network errors and rejected messages as undelivered", async () => {
-    const sendRequest = vi.fn<typeof fetch>()
+    const sendRequest = vi
+      .fn<typeof fetch>()
       .mockRejectedValueOnce(new Error("network error"))
       .mockResolvedValueOnce(new Response("unavailable", { status: 503 }));
     const send = mailpitSender(config, sendRequest);
 
-    await expect(send("customer@example.test", "test-token")).resolves.toBe(false);
-    await expect(send("customer@example.test", "test-token")).resolves.toBe(false);
+    await expect(send("customer@example.test", "test-token")).resolves.toBe(
+      false,
+    );
+    await expect(send("customer@example.test", "test-token")).resolves.toBe(
+      false,
+    );
   });
 });
 
@@ -500,5 +681,15 @@ describe("identity proxy rate limiting", () => {
       .set("X-Forwarded-For", "198.51.100.2")
       .send({});
     expect(otherClient.status).toBe(400);
+  });
+});
+
+describe("strict email verification", () => {
+  it("rejects legacy unverified credentials even when the password matches", async () => {
+    const before = { ...user, isVerified: false };
+    await request(app(before))
+      .post("/api/auth/login")
+      .send({ email: before.email, password: "example-password" })
+      .expect(401);
   });
 });

@@ -28,6 +28,7 @@ model User {
   verificationTokens EmailVerificationToken[]
   sessions           Session[]
   version            Int                     @default(1)
+  authVersion        Int                     @default(0)
   centerAssignments  CenterAssignment[]
 }
 

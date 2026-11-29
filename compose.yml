@@ -54,6 +54,8 @@ services:
       NODE_ENV: development
       ENABLE_DEMO_AUTH: "true"
       METRICS_TOKEN: ${BOOKING_METRICS_TOKEN:-local-monitoring-only}
+      IDENTITY_INTERNAL_URL: http://identity:8084
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
       CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:8082,http://localhost:8083,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:8082,http://127.0.0.1:8083
     ports:
       - "127.0.0.1:3000:3000"
@@ -133,6 +135,7 @@ services:
       PORT: "8081"
 
       BOOKING_CORE_URL: http://api:3000
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
       IDENTITY_SERVICE_URL: http://identity:8084
 
       CONTENT_SERVICE_URL: http://content:3001
@@ -320,6 +323,7 @@ services:
       APP_ENV: development
       AI_DATABASE_URL: postgresql+psycopg://ai:ai_dev@ai-postgres:5432/ai
       BOOKING_CORE_URL: http://api:3000
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-service-only}
       JWT_SECRET: local-development-only-change-me-32-chars
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system

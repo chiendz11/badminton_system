@@ -45,7 +45,12 @@ export class BookingsQueryService {
         ...(!admin && !centerId
           ? { userId: actor.userId }
           : actor.role === "center_manager"
-            ? { center: { managerId: actor.userId } }
+            ? {
+                center: {
+                  managerId: actor.userId,
+                  managerAuthVersion: actor.authVersion ?? 0,
+                },
+              }
             : {}),
         ...(selectedCenter ? { centerId: selectedCenter } : {}),
         ...(query.date

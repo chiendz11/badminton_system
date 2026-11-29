@@ -5,4 +5,11 @@ export interface Actor {
   role: Role;
   name: string;
   loyaltyPoints?: number;
+  authVersion?: number;
 }
+export {
+  readIdentityAccount,
+  assertCurrentAccount,
+  IdentityLookupError,
+  type IdentityAccount,
+} from "./identity";

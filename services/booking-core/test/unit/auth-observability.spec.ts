@@ -11,7 +11,8 @@ beforeEach(() => {
   process.env.DATABASE_URL = "postgresql://unused/ci";
 });
 test("verifies identity issuer, audience and canonical role", () => {
-  const token = jwt.sign({ role: "user" }, secret, {
+  const token = jwt.sign({ role: "user", authVersion: 0 }, secret, {
+    expiresIn: 900,
     subject: "user-1",
     issuer: "badminton-identity",
     audience: "badminton-system",

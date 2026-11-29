@@ -13,6 +13,7 @@ export interface DirectoryUser {
   isActive: boolean;
   isVerified: boolean;
   version: number;
+  authVersion: number;
 }
 export interface UserFilter {
   role?: UserRole;
@@ -63,6 +64,11 @@ function validReason(reason: unknown): reason is string {
 export function managementRouter(
   store: ManagementStore,
   config: IdentityConfig,
+  notifyDemotion?: (
+    email: string,
+    role: UserRole,
+    reason: string,
+  ) => Promise<boolean>,
 ) {
   const router = Router();
   const userAccess = requireUser(config, store.byId);
@@ -175,6 +181,21 @@ export function managementRouter(
       res.status(403).json({ message: "Không thể tự thay đổi vai trò" });
       return;
     }
+    const before = await store.profile(req.params.userId);
+    if (!before) {
+      res.status(404).json({ message: "Không tìm thấy tài khoản" });
+      return;
+    }
+    // Announce the pending withdrawal before committing it, without requiring receipt/read confirmation.
+    const noticeRequired =
+      before.role === "center_manager" && req.body.role !== "center_manager";
+    const notificationEmailSent = noticeRequired
+      ? ((await notifyDemotion?.(
+          before.email,
+          req.body.role,
+          req.body.reason.trim(),
+        ).catch(() => false)) ?? false)
+      : undefined;
     const user = await store.changeUser(
       res.locals.actor.id,
       req.params.userId,
@@ -186,7 +207,7 @@ export function managementRouter(
       res.status(404).json({ message: "Không tìm thấy tài khoản" });
       return;
     }
-    res.json(user);
+    res.json({ ...user, ...(noticeRequired ? { notificationEmailSent } : {}) });
   });
   router.put("/api/v1/center-assignments", adminAccess, async (req, res) => {
     const body = req.body;
@@ -233,6 +254,8 @@ export function managementRouter(
       role: user.role,
       isActive: user.isActive,
       version: user.version,
+      isVerified: user.isVerified,
+      authVersion: user.authVersion,
     });
   });
   return router;

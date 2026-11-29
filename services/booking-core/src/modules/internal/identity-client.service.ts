@@ -3,69 +3,50 @@ import {
   Inject,
   Injectable,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from "@nestjs/common";
+import {
+  readIdentityAccount,
+  IdentityLookupError,
+  type IdentityAccount,
+} from "@badminton/auth-contracts";
 import { Telemetry } from "../../common/observability/telemetry";
-
-type IdentityUserResponse = {
-  userId?: string;
-  id?: string;
-  role?: string;
-  isActive?: boolean;
-};
 
 @Injectable()
 export class IdentityClientService {
   constructor(@Inject(Telemetry) private readonly telemetry: Telemetry) {}
 
-  async assertManageableUser(managerId: string): Promise<void> {
-    const baseUrl = process.env.IDENTITY_INTERNAL_URL?.trim();
-    if (!baseUrl) return;
-
-    const url = `${baseUrl.replace(/\/+$/, "")}/internal/identity/users/${encodeURIComponent(managerId)}`;
-    const headers: Record<string, string> = {};
-    const internalToken = process.env.INTERNAL_SERVICE_TOKEN?.trim();
-    if (internalToken) {
-      headers["x-internal-token"] = internalToken;
-    }
-
-    let response: Response;
+  async account(userId: string): Promise<IdentityAccount> {
     try {
-      response = await fetch(url, {
-        method: "GET",
-        headers,
-        signal: AbortSignal.timeout(3000),
-      });
-    } catch (err) {
-      this.telemetry.logger.warn(
-        { err, managerId },
-        "identity.internal_lookup.network_error",
+      return await readIdentityAccount(
+        userId,
+        process.env.IDENTITY_INTERNAL_URL,
+        process.env.INTERNAL_SERVICE_TOKEN,
       );
+    } catch (error) {
+      if (error instanceof IdentityLookupError && error.status === 401)
+        throw new UnauthorizedException("Tài khoản không tồn tại");
+      this.telemetry.logger.warn("identity.internal_lookup.unavailable");
       throw new ServiceUnavailableException(
-        "Không thể kết nối Identity để xác minh quản lý trung tâm",
+        "Không thể xác minh tài khoản với Identity",
       );
     }
+  }
 
-    if (response.status === 404) {
-      throw new BadRequestException("Tài khoản quản lý trung tâm không tồn tại");
+  async assertManageableUser(managerId: string): Promise<IdentityAccount> {
+    let user: IdentityAccount;
+    try {
+      user = await this.account(managerId);
+    } catch (error) {
+      if (error instanceof UnauthorizedException)
+        throw new BadRequestException("Tài khoản quản lý không tồn tại");
+      throw error;
     }
-    if (!response.ok) {
-      this.telemetry.logger.warn(
-        { status: response.status, managerId },
-        "identity.internal_lookup.unexpected_status",
-      );
-      throw new ServiceUnavailableException(
-        "Không thể xác minh tài khoản quản lý trung tâm với Identity",
-      );
-    }
-
-    const user = (await response.json()) as IdentityUserResponse;
-    if (user.isActive === false) {
-      throw new BadRequestException("Tài khoản quản lý trung tâm đang bị khóa");
-    }
-    if (user.role !== "center_manager" && user.role !== "super_admin") {
+    if (!user.isActive || !user.isVerified || user.role !== "center_manager") {
       throw new BadRequestException(
-        "Người được phân công phải có vai trò center_manager hoặc super_admin",
+        "Quản lý phải là center_manager đang hoạt động và đã xác minh email",
       );
     }
+    return user;
   }
 }

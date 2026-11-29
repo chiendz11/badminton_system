@@ -46,7 +46,10 @@ export class CentersService {
       ...(query.managed === "true"
         ? actor?.role === "super_admin"
           ? {}
-          : { managerId: actor?.userId }
+          : {
+              managerId: actor?.userId,
+              managerAuthVersion: actor?.authVersion ?? 0,
+            }
         : { isActive: true }),
       ...(query.search
         ? {
@@ -85,11 +88,14 @@ export class CentersService {
         pricePerHour,
       }));
     validateBands(bands, data.openMinute, data.closeMinute);
-    await this.identityClient.assertManageableUser(data.managerId);
+    const manager = await this.identityClient.assertManageableUser(
+      data.managerId,
+    );
     const center = await this.prisma.$transaction(async (tx) => {
       const created = await tx.center.create({
         data: {
           ...fields,
+          managerAuthVersion: manager.authVersion,
           pricing: { create: bands },
           courts: {
             create: Array.from({ length: totalCourts }, (_, index) => ({
@@ -114,9 +120,10 @@ export class CentersService {
     return center;
   }
   async updateCenter(actor: Actor, id: string, data: UpdateCenterDto) {
-    if (data.managerId !== undefined && actor.role === "super_admin") {
-      await this.identityClient.assertManageableUser(data.managerId);
-    }
+    const assignedManager =
+      data.managerId !== undefined && actor.role === "super_admin"
+        ? await this.identityClient.assertManageableUser(data.managerId)
+        : undefined;
     const result = await this.transactions.run("center_update", async (tx) => {
       await this.transactions.lock(tx, id);
       const center = await this.getInTransaction(tx, id);
@@ -186,7 +193,9 @@ export class CentersService {
         where: { id },
         data: {
           ...fields,
-          ...(managerId !== undefined ? { managerId } : {}),
+          ...(assignedManager
+            ? { managerId, managerAuthVersion: assignedManager.authVersion }
+            : {}),
           ...(pricingBands
             ? { pricing: { deleteMany: {}, create: pricingBands } }
             : {}),
@@ -195,6 +204,7 @@ export class CentersService {
       });
       if (
         updated.managerId !== center.managerId ||
+        updated.managerAuthVersion !== center.managerAuthVersion ||
         updated.isActive !== center.isActive
       ) {
         await this.outbox.recordCenterAssigned(tx, {

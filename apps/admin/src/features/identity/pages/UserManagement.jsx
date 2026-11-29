@@ -88,10 +88,7 @@ export default function UserManagement() {
     const params = { offset: filter.offset, limit: 20 };
     for (const key of ["search", "role", "isActive"])
       if (filter[key]) params[key] = filter[key];
-    Promise.all([
-      listUsers(params),
-      listManagers(),
-    ])
+    Promise.all([listUsers(params), listManagers()])
       .then(([users, candidates]) => {
         if (active) {
           setResult(users);
@@ -114,8 +111,12 @@ export default function UserManagement() {
     setError("");
     setMessage("");
     try {
-      await operation();
-      setMessage("Đã lưu thay đổi.");
+      const result = await operation();
+      setMessage(
+        result?.notificationEmailSent === false
+          ? "Đã thu hồi quyền. Thư thông báo chưa gửi được, cần thông báo bổ sung cho người quản lý."
+          : "Đã lưu thay đổi.",
+      );
       setRevision((value) => value + 1);
     } catch (failure) {
       setError(failure.response?.data?.message || "Không lưu được thay đổi.");

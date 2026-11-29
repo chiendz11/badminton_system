@@ -1,0 +1,1 @@
+ALTER TABLE "Center" ADD COLUMN "managerAuthVersion" INTEGER NOT NULL DEFAULT 0;
