@@ -5,7 +5,9 @@ import { GatewayError } from "../middleware/http-errors";
 const refreshCookiePrefix = "refresh_token=";
 
 function forwardRefreshCookie(res: Response, headers: Headers) {
-  const cookie = headers.getSetCookie().find((value) => value.startsWith(refreshCookiePrefix));
+  const cookie = headers
+    .getSetCookie()
+    .find((value) => value.startsWith(refreshCookiePrefix));
   if (cookie) res.append("Set-Cookie", cookie);
 }
 
@@ -27,10 +29,11 @@ export function identityRoutes(
       "Content-Type": "application/json",
     };
 
-    
     if (path === "/api/auth/refresh" || path === "/api/auth/logout") {
       // Preserve duplicates so Identity can reject ambiguous refresh cookies.
-      const cookie = req.get("cookie")?.split(";")
+      const cookie = req
+        .get("cookie")
+        ?.split(";")
         .map((value) => value.trim())
         .filter((value) => value.startsWith(refreshCookiePrefix))
         .join("; ");
@@ -54,17 +57,17 @@ export function identityRoutes(
         {
           method: req.method,
           headers,
-          body:
-            ["POST", "PATCH", "PUT"].includes(req.method)
-              ? JSON.stringify(req.body ?? {})
-              : undefined,
+          body: ["POST", "PATCH", "PUT"].includes(req.method)
+            ? JSON.stringify(req.body ?? {})
+            : undefined,
           signal: AbortSignal.timeout(timeoutMs),
           redirect: "error",
         },
       );
 
       if (response.status === 204) {
-        if (path === "/api/auth/logout") forwardRefreshCookie(res, response.headers);
+        if (path === "/api/auth/logout")
+          forwardRefreshCookie(res, response.headers);
         res.status(204).end();
         return;
       }
@@ -81,10 +84,7 @@ export function identityRoutes(
           throw error;
         }
 
-        throw new GatewayError(
-          502,
-          "Identity trả dữ liệu không hợp lệ",
-        );
+        throw new GatewayError(502, "Identity trả dữ liệu không hợp lệ");
       }
 
       const retryAfter = response.headers.get("retry-after");
@@ -93,7 +93,10 @@ export function identityRoutes(
         res.set("Retry-After", retryAfter);
       }
 
-      if (response.status === 200 && (path === "/api/auth/login" || path === "/api/auth/refresh")) {
+      if (
+        response.status === 200 &&
+        (path === "/api/auth/login" || path === "/api/auth/refresh")
+      ) {
         forwardRefreshCookie(res, response.headers);
       }
       res.status(response.status).json(data);
@@ -115,17 +118,11 @@ export function identityRoutes(
     }
   }
 
-  router.post("/login", (req, res) =>
-    forward(req, res, "/api/auth/login"),
-  );
+  router.post("/login", (req, res) => forward(req, res, "/api/auth/login"));
 
-  router.post("/refresh", (req, res) =>
-    forward(req, res, "/api/auth/refresh"),
-  );
+  router.post("/refresh", (req, res) => forward(req, res, "/api/auth/refresh"));
 
-  router.post("/logout", (req, res) =>
-    forward(req, res, "/api/auth/logout"),
-  );
+  router.post("/logout", (req, res) => forward(req, res, "/api/auth/logout"));
 
   // Identity may wait up to five seconds for email delivery after creating the user.
   router.post("/register", (req, res) =>
@@ -140,14 +137,15 @@ export function identityRoutes(
     forward(req, res, "/api/auth/resend-verification"),
   );
 
-  router.get("/me", (req, res) =>
-    forward(req, res, "/api/auth/me"),
-  );
+  router.get("/me", (req, res) => forward(req, res, "/api/auth/me"));
 
   return router;
 }
 
-export function identityManagementRoutes(config: GatewayConfig, transport: typeof fetch = fetch) {
+export function identityManagementRoutes(
+  config: GatewayConfig,
+  transport: typeof fetch = fetch,
+) {
   const router = Router();
   const allowed = [
     { method: "GET", pattern: /^\/me$/ },
@@ -158,27 +156,52 @@ export function identityManagementRoutes(config: GatewayConfig, transport: typeo
     { method: "PUT", pattern: /^\/center-assignments$/ },
   ];
   router.use(async (req, res, next) => {
-    if (!allowed.some((route) => route.method === req.method && route.pattern.test(req.path))) {
+    if (
+      !allowed.some(
+        (route) => route.method === req.method && route.pattern.test(req.path),
+      )
+    ) {
       next();
       return;
     }
     if (!req.actor) throw new GatewayError(401, "Cần đăng nhập");
     res.set("Cache-Control", "no-store");
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
     const authorization = req.get("authorization");
     if (authorization) headers.Authorization = authorization;
     if (req.requestId) headers["X-Request-Id"] = req.requestId;
     try {
-      const response = await transport(`${config.identityUrl || "http://localhost:8084"}/api/v1${req.url}`, {
-        method: req.method, headers,
-        body: ["PATCH", "PUT"].includes(req.method) ? JSON.stringify(req.body ?? {}) : undefined,
-        signal: AbortSignal.timeout(config.timeout), redirect: "error",
-      });
-      if (response.status === 204) { res.status(204).end(); return; }
+      const response = await transport(
+        `${config.identityUrl || "http://localhost:8084"}/api/v1${req.url}`,
+        {
+          method: req.method,
+          headers,
+          body: ["PATCH", "PUT"].includes(req.method)
+            ? JSON.stringify(req.body ?? {})
+            : undefined,
+          signal: AbortSignal.timeout(
+            req.method === "PUT" && /\/role$/.test(req.path)
+              ? Math.max(config.timeout, 10000)
+              : config.timeout,
+          ),
+          redirect: "error",
+        },
+      );
+      if (response.status === 204) {
+        res.status(204).end();
+        return;
+      }
       res.status(response.status).json(await response.json());
     } catch (error) {
-      const timeout = error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name);
-      throw new GatewayError(timeout ? 504 : 502, "Không thể hoàn thành yêu cầu Identity");
+      const timeout =
+        error instanceof Error &&
+        ["TimeoutError", "AbortError"].includes(error.name);
+      throw new GatewayError(
+        timeout ? 504 : 502,
+        "Không thể hoàn thành yêu cầu Identity",
+      );
     }
   });
   return router;

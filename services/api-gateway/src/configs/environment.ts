@@ -1,7 +1,7 @@
-
 export interface GatewayConfig {
   coreUrl: string;
   identityUrl?: string;
+  internalServiceToken?: string;
   aiUrl?: string;
   aiTimeout?: number;
   contentUrl?: string;
@@ -26,10 +26,7 @@ function parseTrustProxy(rawValue: string | undefined): number | false {
   return hops;
 }
 
-function validateHttpOrigin(
-  value: string,
-  name: string,
-): string {
+function validateHttpOrigin(value: string, name: string): string {
   const url = new URL(value);
 
   if (
@@ -67,14 +64,8 @@ export function configuration(): GatewayConfig {
     "CONTENT_SERVICE_URL",
   );
 
-  const aiTimeout = Number(
-    process.env.AI_UPSTREAM_TIMEOUT_MS || 45000,
-  );
-  if (
-    !Number.isInteger(aiTimeout) ||
-    aiTimeout < 100 ||
-    aiTimeout > 60000
-  ) {
+  const aiTimeout = Number(process.env.AI_UPSTREAM_TIMEOUT_MS || 45000);
+  if (!Number.isInteger(aiTimeout) || aiTimeout < 100 || aiTimeout > 60000) {
     throw Error("Invalid AI timeout");
   }
 
@@ -100,29 +91,21 @@ export function configuration(): GatewayConfig {
 
   if (
     process.env.NODE_ENV === "production" &&
-    (!metricsToken ||
-      /local-development|change-me/.test(jwtSecret))
+    (!metricsToken || /local-development|change-me/.test(jwtSecret))
   ) {
-    throw Error(
-      "Production needs private JWT_SECRET and METRICS_TOKEN",
-    );
+    throw Error("Production needs private JWT_SECRET and METRICS_TOKEN");
   }
 
-  const timeout = Number(
-    process.env.UPSTREAM_TIMEOUT_MS || 5000,
-  );
+  const timeout = Number(process.env.UPSTREAM_TIMEOUT_MS || 5000);
 
-  if (
-    !Number.isInteger(timeout) ||
-    timeout < 100 ||
-    timeout > 30000
-  ) {
+  if (!Number.isInteger(timeout) || timeout < 100 || timeout > 30000) {
     throw Error("Invalid upstream timeout");
   }
 
   return {
     coreUrl,
     identityUrl,
+    internalServiceToken: process.env.INTERNAL_SERVICE_TOKEN,
     aiUrl,
     aiTimeout,
     contentUrl,
@@ -133,8 +116,6 @@ export function configuration(): GatewayConfig {
     trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     issuer: process.env.JWT_ISSUER || "badminton-identity",
     audience: process.env.JWT_AUDIENCE || "badminton-system",
-    origins: (process.env.CORS_ORIGINS || "")
-      .split(",")
-      .filter(Boolean),
+    origins: (process.env.CORS_ORIGINS || "").split(",").filter(Boolean),
   };
 }

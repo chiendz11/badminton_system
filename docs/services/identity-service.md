@@ -80,3 +80,22 @@ Worker outbox dùng `RABBITMQ_URL` và `RABBITMQ_EXCHANGE` (mặc định `badmi
 `GET /health/live` và `GET /metrics` gọi trực tiếp Identity. Metrics dùng `METRICS_TOKEN`, service lookup dùng `INTERNAL_SERVICE_TOKEN`, hỗ trợ `x-internal-token` để tương thích Booking Core hoặc Bearer service token. Các route nội bộ và probe không được proxy qua `/api/identity`.
 
 Web có trang `/profile`. Admin có trang `/users`, kiểm tra quyền `super_admin`, lọc danh sách, đổi role/trạng thái với lý do và chọn manager để phân công theo UUID trung tâm.
+
+## 6. Nâng cấp W10-N3 / W11-N3
+
+Gateway và Booking Core kiểm tra tài khoản hiện tại qua Identity trên mỗi yêu cầu xác thực. Cả hai cần URL Identity và cùng `INTERNAL_SERVICE_TOKEN` với Identity. Gateway dùng `IDENTITY_SERVICE_URL`, Core dùng `IDENTITY_INTERNAL_URL`. Compose đã nối các biến này. Khi chạy service trực tiếp trên máy, đặt URL theo cổng Identity thực tế (thường `http://127.0.0.1:8084`), không dùng hostname container. Thiếu cấu hình hoặc Identity không khả dụng thì yêu cầu cần xác minh trả 503.
+
+Hai migration chỉ thêm cột, giữ nguyên dữ liệu tài khoản/trung tâm:
+
+- Identity `20261129090000_identity_current_authorization`: `User.authVersion`, mặc định 0.
+- Core `20261129091000_center_manager_authorization`: `Center.managerAuthVersion`, mặc định 0.
+
+Trước khi nâng cấp môi trường có dữ liệu, sao lưu hai DB và dừng nhận thao tác quản trị trong lúc cập nhật. Chạy migration Identity và Core trước khi khởi động code mới. Với môi trường chạy trực tiếp, sau `pnpm.cmd install --frozen-lockfile`, đặt đúng `DATABASE_URL` của từng service rồi chạy `pnpm.cmd --filter @badminton/identity prisma:migrate:deploy` và `pnpm.cmd --filter @badminton/booking-core prisma:migrate:deploy`. Generate Prisma và build lại các service. Khi dùng Docker, build image migrate/runtime mới và dùng migration stage tương ứng; không xóa volume DB. Không triển khai lẫn các bản verifier cũ và mới khi mở lại thao tác quản trị.
+
+JWT cũ thiếu `authVersion` cần đăng nhập lại. Tất cả tài khoản thực tế chưa xác minh, kể cả tài khoản cũ, cần dùng gửi lại email xác minh rồi mở link trong Mailpit. Không chạy SQL đánh dấu toàn bộ tài khoản verified. Dev seed giữ nguyên trạng thái tài khoản đã có và chỉ xác minh sẵn demo account tạo mới. Các token giả từ demo script của Booking Core không thay thế đăng nhập Identity thật.
+
+Chỉ `center_manager` đang hoạt động và đã xác minh được quản lý trung tâm. Khi khóa/hạ role, nền tảng (`super_admin`) xử lý tạm thời. Muốn bàn giao, admin cập nhật `managerId` qua API chỉnh sửa trung tâm của Booking Core; Core tự ghi phiên bản quyền hiện tại. Khôi phục role không tự hồi sinh quyền của phân công cũ. Trung tâm demo có `managerId` giả phải được bàn giao sang tài khoản quản lý thật. Không gán `super_admin` làm manager.
+
+Thông báo trước khi thu hồi role dùng Mailpit hiện tại. Lỗi gửi thư không chặn thu hồi, Admin được thông báo cần liên hệ lại. Cơ chế audit và RabbitMQ outbox vẫn ghi trong transaction của thay đổi tài khoản.
+
+Xem [báo cáo và lệnh chạy kiểm thử W10/W11](../security/identity-w10-w11.md). W12, nghiệm thu HTTPS/Ingress và chuyển nhà cung cấp email production được để lại cho đợt sau.

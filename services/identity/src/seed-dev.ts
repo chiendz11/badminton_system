@@ -30,7 +30,10 @@ async function main() {
     throw Error("Development seed disabled in production");
 
   const defaultPassword = process.env.IDENTITY_SEED_PASSWORD || "Password123!";
-  if (defaultPassword.length < 12 || Buffer.byteLength(defaultPassword, "utf8") > 72)
+  if (
+    defaultPassword.length < 12 ||
+    Buffer.byteLength(defaultPassword, "utf8") > 72
+  )
     throw Error(
       "Set IDENTITY_SEED_PASSWORD to 12+ characters, at most 72 UTF-8 bytes",
     );
@@ -42,10 +45,15 @@ async function main() {
     // If explicit custom account is requested via environment
     if (process.env.IDENTITY_SEED_EMAIL) {
       const email = process.env.IDENTITY_SEED_EMAIL.trim().toLowerCase();
-      const role = (process.env.IDENTITY_SEED_ROLE || "user") as "user" | "center_manager" | "super_admin";
+      const role = (process.env.IDENTITY_SEED_ROLE || "user") as
+        "user" | "center_manager" | "super_admin";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
         throw Error("Invalid seed email");
-      if (role !== "user" && role !== "center_manager" && role !== "super_admin")
+      if (
+        role !== "user" &&
+        role !== "center_manager" &&
+        role !== "super_admin"
+      )
         throw Error("Invalid seed role");
 
       const existing = await prisma.user.findUnique({ where: { email } });
@@ -54,10 +62,14 @@ async function main() {
           data: {
             email,
             passwordHash,
+            isVerified: true,
             role,
             profile: {
               create: {
-                name: role === "user" ? "Khách Hàng Thử Nghiệm" : "Quản Trị Thử Nghiệm",
+                name:
+                  role === "user"
+                    ? "Khách Hàng Thử Nghiệm"
+                    : "Quản Trị Thử Nghiệm",
               },
             },
           },
@@ -68,12 +80,15 @@ async function main() {
 
     // Always seed standard demo accounts if they don't exist
     for (const acc of DEFAULT_ACCOUNTS) {
-      const existing = await prisma.user.findUnique({ where: { email: acc.email } });
+      const existing = await prisma.user.findUnique({
+        where: { email: acc.email },
+      });
       if (!existing) {
         await prisma.user.create({
           data: {
             email: acc.email,
             passwordHash,
+            isVerified: true,
             role: acc.role,
             profile: {
               create: {

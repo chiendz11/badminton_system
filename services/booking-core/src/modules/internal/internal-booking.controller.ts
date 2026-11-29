@@ -8,11 +8,13 @@ import {
   ParseUUIDPipe,
   Query,
   UseGuards,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { InternalTokenGuard } from "../../common/auth/internal-token.guard";
 import { calendarDate, vietnamDate } from "../../common/domain/calendar";
 import { Clock } from "../../common/observability/telemetry";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { IdentityClientService } from "./identity-client.service";
 
 const uuid = new ParseUUIDPipe({ version: "4" });
 
@@ -22,6 +24,8 @@ export class InternalBookingController {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(IdentityClientService)
+    private readonly identity: IdentityClientService,
   ) {}
 
   @Get("centers/:centerId/ownership")
@@ -31,16 +35,34 @@ export class InternalBookingController {
   ) {
     const center = await this.prisma.center.findUnique({
       where: { id: centerId },
-      select: { id: true, name: true, managerId: true, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        managerId: true,
+        managerAuthVersion: true,
+        isActive: true,
+      },
     });
     if (!center) throw new NotFoundException("Không tìm thấy trung tâm");
+    let manager;
+    try {
+      manager = await this.identity.account(center.managerId);
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) throw error;
+    }
+    const assigned =
+      manager?.role === "center_manager" &&
+      manager.isActive &&
+      manager.isVerified &&
+      manager.authVersion === center.managerAuthVersion;
     return {
       centerId: center.id,
       name: center.name,
-      managerId: center.managerId,
+      managerId: assigned ? center.managerId : null,
+      managementMode: assigned ? "CENTER_MANAGER" : "PLATFORM",
       isActive: center.isActive,
       ...(managerId !== undefined
-        ? { isManager: center.managerId === managerId }
+        ? { isManager: Boolean(assigned && center.managerId === managerId) }
         : {}),
     };
   }

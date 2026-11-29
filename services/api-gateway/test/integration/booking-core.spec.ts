@@ -7,7 +7,7 @@ import { Test } from "@nestjs/testing";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { createApp } from "../../src/app";
+import { createApp } from "../helpers/test-app";
 const coreDir = path.resolve(process.cwd(), "../booking-core"),
   coreRequire = createRequire(coreDir + "/package.json");
 const secret = "gateway-integration-private-key-at-least-32",
@@ -17,7 +17,7 @@ const secret = "gateway-integration-private-key-at-least-32",
 let container: any, api: any, db: any, gateway: any, coreUrl: string;
 const clock = new Date("2030-01-07T00:00:00Z");
 const token = (subject = "customer", role = "user") =>
-  jwt.sign({ role, name: subject }, secret, {
+  jwt.sign({ authVersion: 0, role, name: subject }, secret, {
     subject,
     issuer: "badminton-identity",
     audience: "badminton-system",
@@ -69,6 +69,30 @@ beforeAll(async () => {
     ),
     { configureHttp } = coreRequire(coreDir + "/dist/bootstrap/http.js");
   const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(
+      coreRequire(coreDir + "/dist/modules/internal/identity-client.service.js")
+        .IdentityClientService,
+    )
+    .useValue({
+      account: async (userId: string) => ({
+        userId,
+        role: userId.includes("admin")
+          ? "super_admin"
+          : userId.includes("manager") || userId === "stranger"
+            ? "center_manager"
+            : "user",
+        isActive: true,
+        isVerified: true,
+        authVersion: 0,
+      }),
+      assertManageableUser: async (userId: string) => ({
+        userId,
+        role: "center_manager",
+        isActive: true,
+        isVerified: true,
+        authVersion: 0,
+      }),
+    })
     .overrideProvider(Clock)
     .useValue({ now: () => clock })
     .compile();

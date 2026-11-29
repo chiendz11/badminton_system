@@ -206,7 +206,7 @@
           "Identity"
         ],
         "summary": "Login",
-        "description": "Implemented at /api/auth/login.",
+        "description": "An active account with verified email is required, including pre-existing accounts. Development demo accounts are explicitly seeded as verified.",
         "x-delivery-status": "implemented",
         "x-owner-policy": "Public; set HttpOnly Secure SameSite refresh cookie; brute-force limits.",
         "responses": {
@@ -713,7 +713,8 @@
             }
           }
         ],
-        "x-gateway-path": "/api/identity/users/{userId}/role"
+        "x-gateway-path": "/api/identity/users/{userId}/role",
+        "description": "Only super_admin may change another account role. Center-manager demotion announces the pending change through Mailpit before committing; failed mail delivery is reported without delaying permission withdrawal. The platform handles the center until reassignment."
       }
     },
     "/center-assignments": {
@@ -813,7 +814,8 @@
             }
           }
         },
-        "x-gateway-path": "/api/identity/center-assignments"
+        "x-gateway-path": "/api/identity/center-assignments",
+        "description": "The assigned account must be an active, verified center_manager. super_admin retains platform authority and cannot be assigned as center_manager."
       }
     },
     "/internal/identity/users/{userId}": {
@@ -1610,6 +1612,15 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "authVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Changes on status or role mutation; JWT must match the current value."
+          },
+          "notificationEmailSent": {
+            "type": "boolean",
+            "description": "Present on manager demotion. False means revocation succeeded and the administrator needs to deliver the notice manually."
           }
         },
         "required": [
@@ -1620,7 +1631,8 @@
           "role",
           "isActive",
           "isVerified",
-          "version"
+          "version",
+          "authVersion"
         ],
         "additionalProperties": false
       },
@@ -1677,13 +1689,23 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "authVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Changes on status or role mutation; JWT must match the current value."
+          },
+          "isVerified": {
+            "type": "boolean"
           }
         },
         "required": [
           "userId",
           "role",
           "isActive",
-          "version"
+          "version",
+          "authVersion",
+          "isVerified"
         ],
         "additionalProperties": false
       },
@@ -1862,7 +1884,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Current claim profile sub/role/iss/aud/exp; issuer/algorithm rollout per ADR-006."
+        "description": "HS256 JWT with sub, role, iss, aud, exp and authVersion. Protected APIs check current Identity role, active/verified state and authVersion for every request."
       },
       "ServiceBearer": {
         "type": "http",

@@ -1,6 +1,9 @@
 """Live Core/real PostgreSQL tests. CI builds Core in an isolated Docker network.
 
-For a local non-Docker run, provide all AI_LIVE_* variables for test-owned DBs.
+For a local non-Docker run, provide all AI_LIVE_* variables for test-owned DBs and
+migrate Core before starting it. Use the test JWT SECRET and configure Core with
+IDENTITY_INTERNAL_URL and INTERNAL_SERVICE_TOKEN. That endpoint must know the
+UUIDs/roles in ACCOUNT_ROLES as active, verified accounts at DEFAULT_AUTH_VERSION.
 Never point these tests at an application database.
 """
 
@@ -24,9 +27,23 @@ from app.db.store import Store
 from app.main import create_app
 from app.providers import FakeParser
 from app.service import ConversationService
-from tests.conftest import SECRET, token
+from tests.conftest import DEFAULT_AUTH_VERSION, SECRET, token
 
 ROOT = Path(__file__).resolve().parents[4]
+IDENTITY_STUB = Path(__file__).resolve().parents[1] / "fixtures" / "identity_stub.py"
+INTERNAL_TOKEN = "ai-live-identity-test-only"
+CUSTOMER = "00000000-0000-4000-8000-000000000001"
+COMPETITOR_A = "00000000-0000-4000-8000-000000000002"
+COMPETITOR_B = "00000000-0000-4000-8000-000000000003"
+ASSISTANCE_CUSTOMER = "00000000-0000-4000-8000-000000000004"
+MANAGER = "00000000-0000-4000-8000-000000000005"
+ACCOUNT_ROLES = {
+    CUSTOMER: "user",
+    COMPETITOR_A: "user",
+    COMPETITOR_B: "user",
+    ASSISTANCE_CUSTOMER: "user",
+    MANAGER: "center_manager",
+}
 
 
 @pytest.fixture(scope="module")
@@ -34,14 +51,17 @@ def live_urls():
     core = os.environ.get("AI_LIVE_CORE_URL")
     core_db = os.environ.get("AI_LIVE_CORE_DATABASE_URL")
     ai_db = os.environ.get("AI_LIVE_DATABASE_URL")
-    if core:
+    if any((core, core_db, ai_db)):
         if (
-            not core_db
+            not core
+            or not core_db
             or not ai_db
             or not urlparse(core_db).path.endswith("_test")
             or not urlparse(ai_db).path.endswith("_test")
         ):
-            raise ValueError("Live URLs require separate test-owned *_test databases")
+            raise ValueError(
+                "Set all three AI_LIVE_* URLs with separate test-owned *_test databases"
+            )
         yield core, core_db, ai_db
         return
     import docker
@@ -55,6 +75,7 @@ def live_urls():
         pytest.skip("Docker unavailable; use AI_LIVE_* with isolated test databases")
     from testcontainers.core.container import DockerContainer
     from testcontainers.core.network import Network
+    from testcontainers.core.wait_strategies import LogMessageWaitStrategy
     from testcontainers.postgres import PostgresContainer
 
     with Network() as network:
@@ -92,6 +113,8 @@ def live_urls():
                         "postgresql://booking:booking_test@core-db:5432/booking_test",
                     )
                     .with_env("JWT_SECRET", SECRET)
+                    .with_env("IDENTITY_INTERNAL_URL", "http://identity-stub:8084")
+                    .with_env("INTERNAL_SERVICE_TOKEN", INTERNAL_TOKEN)
                     .with_env("METRICS_TOKEN", "test-monitor")
                     .with_env("NODE_ENV", "test")
                     .with_env("ENABLE_DEMO_AUTH", "false")
@@ -99,23 +122,31 @@ def live_urls():
                         "sh -c 'pnpm --filter @badminton/booking-core prisma:migrate:deploy && node services/booking-core/dist/main.js'"
                     )
                 )
-                with service:
-                    core = (
-                        "http://"
-                        + service.get_container_host_ip()
-                        + ":"
-                        + str(service.get_exposed_port(3000))
-                    )
-                    for attempt in range(100):
-                        try:
-                            if httpx.get(core + "/health/ready", timeout=1).status_code == 200:
-                                break
-                        except httpx.HTTPError:
-                            pass
-                        time.sleep(0.3)
-                    else:
-                        raise RuntimeError("Live Core never became ready")
-                    yield core, core_db, ai_db
+                identity = (
+                    DockerContainer("python:3.12-alpine")
+                    .with_network(network)
+                    .with_network_aliases("identity-stub")
+                    .with_env("INTERNAL_SERVICE_TOKEN", INTERNAL_TOKEN)
+                    .with_env("IDENTITY_TEST_ACCOUNT_ROLES", json.dumps(ACCOUNT_ROLES))
+                    .with_env("IDENTITY_TEST_AUTH_VERSION", str(DEFAULT_AUTH_VERSION))
+                    .with_volume_mapping(str(IDENTITY_STUB), "/identity_stub.py", mode="ro")
+                    .with_command("python /identity_stub.py")
+                    .waiting_for(LogMessageWaitStrategy("Identity test stub ready"))
+                )
+                with identity, service:
+                    yield wait_for_core(service), core_db, ai_db
+
+
+def wait_for_core(service):
+    core = f"http://{service.get_container_host_ip()}:{service.get_exposed_port(3000)}"
+    for _ in range(100):
+        try:
+            if httpx.get(core + "/health/ready", timeout=1).status_code == 200:
+                return core
+        except httpx.HTTPError:
+            pass
+        time.sleep(0.3)
+    raise RuntimeError("Live Core never became ready")
 
 
 @pytest.fixture
@@ -124,8 +155,17 @@ async def live(live_urls):
     center, court = str(uuid4()), str(uuid4())
     with psycopg.connect(core_db, autocommit=True) as conn:
         conn.execute(
-            'INSERT INTO "Center" (id,"managerId",name,address,phone,facilities,"updatedAt") VALUES (%s,%s,%s,%s,%s,%s,NOW())',
-            (center, "manager", "AA AI live " + center, "Cầu Giấy", "0901234567", []),
+            'INSERT INTO "Center" (id,"managerId","managerAuthVersion",name,address,phone,'
+            'facilities,"updatedAt") VALUES (%s,%s,%s,%s,%s,%s,%s,NOW())',
+            (
+                center,
+                MANAGER,
+                DEFAULT_AUTH_VERSION,
+                "AA AI live " + center,
+                "Cầu Giấy",
+                "0901234567",
+                [],
+            ),
         )
         conn.execute(
             'INSERT INTO "Court" (id,"centerId",name) VALUES (%s,%s,%s)',
@@ -176,7 +216,7 @@ async def live(live_urls):
         conn.execute('DELETE FROM "Center" WHERE id=%s', (center,))
 
 
-async def pick(client, center, sub="customer"):
+async def pick(client, center, sub=CUSTOMER):
     headers = {"Authorization": "Bearer " + token(sub)}
     id = (await client.post("/api/conversations", headers=headers)).json()["conversation_id"]
 
@@ -190,6 +230,7 @@ async def pick(client, center, sub="customer"):
             json=body("Mai lúc 19:00 chơi 2 tiếng, dưới 200k, gần Cầu Giấy"),
         )
     ).json()
+    assert result["action"] == "SEARCH_RESULTS", result
     option = next(option for option in result["options"] if option["center_id"] == center)
     result = (
         await client.post(
@@ -247,7 +288,7 @@ async def test_live_booking_commits_two_slots_and_pg_checkpoint(live):
 
 async def test_live_price_proposal_revalidates_before_any_core_write(live):
     client, center, _, db, *_ = live
-    headers = {"Authorization": "Bearer " + token()}
+    headers = {"Authorization": "Bearer " + token(CUSTOMER)}
     conversation = (await client.post("/api/conversations", headers=headers)).json()[
         "conversation_id"
     ]
@@ -285,7 +326,7 @@ async def test_live_price_proposal_revalidates_before_any_core_write(live):
 
 async def test_two_chat_clients_compete_only_one_booking_commits(live):
     client, center, court, db, *_ = live
-    a, b = await pick(client, center, "a"), await pick(client, center, "b")
+    a, b = await pick(client, center, COMPETITOR_A), await pick(client, center, COMPETITOR_B)
     results = await asyncio.gather(
         *[
             client.post("/api/conversations/" + id + "/messages", headers=h, json=body)
@@ -311,7 +352,7 @@ async def test_two_chat_clients_compete_only_one_booking_commits(live):
 
 async def test_postgres_lock_covers_independent_service_connection_pools(live):
     client, _, _, _, store, saver, service = live
-    headers = {"Authorization": "Bearer " + token()}
+    headers = {"Authorization": "Bearer " + token(CUSTOMER)}
     id = (await client.post("/api/conversations", headers=headers)).json()["conversation_id"]
     other_store = Store(service.config.ai_database_url)
     other_service = ConversationService(
@@ -334,8 +375,8 @@ async def test_postgres_lock_covers_independent_service_connection_pools(live):
 
 
 async def test_live_self_service_history_stats_centers_and_confirmed_cancellation(live):
-    client, center, court, db, *_ = live
-    conversation, headers, body = await pick(client, center, sub="assistance-customer")
+    client, center, court, db, _, _, service = live
+    conversation, headers, body = await pick(client, center, sub=ASSISTANCE_CUSTOMER)
     url = f"/api/conversations/{conversation}/messages"
     booked = (await client.post(url, headers=headers, json=body)).json()["booking"]
 
@@ -354,6 +395,14 @@ async def test_live_self_service_history_stats_centers_and_confirmed_cancellatio
 
     history = await message("Xem lịch sắp tới")
     assert booked["id"] in [b["booking_id"] for b in history["assistance"]["bookings"]]
+    stale = await service.core_http.get(
+        "/api/v1/bookings/me",
+        headers={
+            "Authorization": "Bearer "
+            + token(ASSISTANCE_CUSTOMER, auth_version=DEFAULT_AUTH_VERSION - 1),
+        },
+    )
+    assert stale.status_code == 401, stale.text
     stats = await message("Thống kê ngày " + booked["date"])
     assert stats["assistance"]["statistics"]["confirmed"] >= 1
     centers = await message(f'Thông tin trung tâm "AA AI live {center}"')

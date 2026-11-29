@@ -1,3 +1,4 @@
+import { IdentityClientService } from "../../src/modules/internal/identity-client.service";
 import { ReservationExpiryWorker } from "../../src/modules/reservations/reservation-expiry.worker";
 import { BookingReminderWorker } from "../../src/modules/bookings/booking-reminder.worker";
 import {
@@ -34,7 +35,7 @@ const mockPublisher: OutboxPublisher = {
   },
 };
 function token(userId = "customer", role = "user") {
-  return jwt.sign({ role, name: userId }, secret, {
+  return jwt.sign({ authVersion: 0, role, name: userId }, secret, {
     subject: userId,
     issuer: "badminton-identity",
     audience: "badminton-system",
@@ -81,6 +82,27 @@ beforeAll(async () => {
     { env: process.env, stdio: "pipe" },
   );
   const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(IdentityClientService)
+    .useValue({
+      account: async (userId: string) => ({
+        userId,
+        role: userId.includes("admin")
+          ? "super_admin"
+          : userId.includes("manager")
+            ? "center_manager"
+            : "user",
+        isActive: true,
+        isVerified: true,
+        authVersion: 0,
+      }),
+      assertManageableUser: async (userId: string) => ({
+        userId,
+        role: "center_manager",
+        isActive: true,
+        isVerified: true,
+        authVersion: 0,
+      }),
+    })
     .overrideProvider(Clock)
     .useValue({ now: () => now })
     .overrideProvider(OUTBOX_PUBLISHER)
@@ -512,10 +534,16 @@ test("holding a slot close to its start cannot extend beyond that start time", a
 test("loyalty discounts come from signed claims and combined court reservations keep a consistent snapshot", async () => {
   const second = await db.court.create({ data: { centerId, name: "Court 2" } });
   const signed = jwt.sign(
-    { role: "user", name: "Loyal customer", loyaltyPoints: 4000 },
+    {
+      role: "user",
+      authVersion: 0,
+      name: "Loyal customer",
+      loyaltyPoints: 4000,
+    },
     secret,
     {
       subject: "loyal",
+      expiresIn: 900,
       issuer: "badminton-identity",
       audience: "badminton-system",
     },
@@ -573,7 +601,9 @@ test("outbox relay, center assignment, reminder worker and internal APIs operate
   const ajv = new Ajv2020({ allErrors: true });
   formats(ajv);
   const validateDomain = ajv.compile(
-    JSON.parse(readFileSync("../../contracts/events/domain-event.schema.json", "utf8")),
+    JSON.parse(
+      readFileSync("../../contracts/events/domain-event.schema.json", "utf8"),
+    ),
   );
 
   // 1. Center creation & manager/status updates emit booking.center-assigned.v1
@@ -601,9 +631,12 @@ test("outbox relay, center assignment, reminder worker and internal APIs operate
   ).toBe(2);
 
   // 2. Reminder worker emits T-24h once, then T-2h once (no duplicates)
-  const held = await hold("reminder-hold-key", "reminder-user", "2030-01-08", [
-    1020,
-  ]).expect(201); // 17:00 VN = 10:00Z on 2030-01-08 (24h from now)
+  const held = await hold(
+    "reminder-hold-key",
+    "reminder-user",
+    "2030-01-08",
+    [1020],
+  ).expect(201); // 17:00 VN = 10:00Z on 2030-01-08 (24h from now)
   const confirmed = await confirm(held.body.id, "reminder-user");
   expect(confirmed.status).toBe(200);
 
@@ -653,7 +686,9 @@ test("outbox relay, center assignment, reminder worker and internal APIs operate
   expect(customers.body.userIds).toEqual(["reminder-user"]);
 
   const eligible = await request(app.getHttpServer())
-    .get(`/internal/booking/centers/${centerId}/eligibility?userId=reminder-user`)
+    .get(
+      `/internal/booking/centers/${centerId}/eligibility?userId=reminder-user`,
+    )
     .set("x-internal-token", "integration-internal-token")
     .expect(200);
   expect(eligible.body.hasConfirmedBooking).toBe(true);

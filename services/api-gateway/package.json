@@ -10,7 +10,8 @@
     "lint": "eslint src test",
     "test:unit": "vitest run test/unit",
     "test:contract": "vitest run test/contract",
-    "test:integration": "pnpm --filter @badminton/booking-core prisma:generate && pnpm --filter @badminton/booking-core build && vitest run test/integration"
+    "test:integration": "pnpm --filter @badminton/auth-contracts build && pnpm build && pnpm --filter @badminton/identity prisma:generate && pnpm --filter @badminton/identity build && pnpm --filter @badminton/booking-core prisma:generate && pnpm --filter @badminton/booking-core build && vitest run test/integration && node test/system/current-authorization.mjs",
+    "test:system": "pnpm --filter @badminton/auth-contracts build && pnpm build && pnpm --filter @badminton/identity prisma:generate && pnpm --filter @badminton/identity build && pnpm --filter @badminton/booking-core prisma:generate && pnpm --filter @badminton/booking-core build && node test/system/current-authorization.mjs"
   },
   "dependencies": {
     "@badminton/auth-contracts": "workspace:*",

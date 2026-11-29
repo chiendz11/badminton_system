@@ -26,8 +26,12 @@ const config = {
   internalServiceToken: "private-internal",
   metricsToken: "private-metrics",
 };
-function token(id: string, role = "user", expiresIn = 900) {
-  return jwt.sign({ role }, config.jwtSecret, {
+function token(
+  id: string,
+  role = id === adminId ? "super_admin" : "user",
+  expiresIn = 900,
+) {
+  return jwt.sign({ authVersion: 0, role }, config.jwtSecret, {
     algorithm: "HS256",
     subject: id,
     issuer: config.issuer,
@@ -46,6 +50,7 @@ beforeEach(() => {
     role: "user",
     isActive: true,
     isVerified: true,
+    authVersion: 0,
     version: 1,
   };
   store = {
@@ -55,6 +60,8 @@ beforeEach(() => {
       passwordHash: null,
       role: id === adminId ? "super_admin" : "user",
       isActive: true,
+      isVerified: true,
+      authVersion: 0,
       profile: { name: "Actor" },
     })),
     profile: vi.fn(async () => account),
@@ -83,6 +90,7 @@ describe("profile and account administration", () => {
       id: userId,
       email: account.email,
       role: "user" as const,
+      authVersion: 0,
       profile: { name: account.name },
     };
     const authentication: UserStore = {
@@ -91,6 +99,8 @@ describe("profile and account administration", () => {
         ...currentUser,
         role: "super_admin",
         isActive: true,
+        isVerified: true,
+        authVersion: 0,
         passwordHash,
       }),
       createSession: async () => currentUser,
@@ -117,7 +127,7 @@ describe("profile and account administration", () => {
     await request(app())
       .get("/api/v1/users")
       .auth(token(userId, "super_admin"), { type: "bearer" })
-      .expect(403);
+      .expect(401);
     expect(store.list).not.toHaveBeenCalled();
   });
   it.each(["role", "isActive", "isVerified", "email", "userId"])(
@@ -247,6 +257,8 @@ describe("profile and account administration", () => {
       userId,
       role: "user",
       isActive: true,
+      isVerified: true,
+      authVersion: 0,
       version: 1,
     });
     expect(response.body.email).toBeUndefined();
@@ -280,6 +292,8 @@ describe("profile and account administration", () => {
         passwordHash,
         role: "user",
         isActive: account.isActive,
+        isVerified: true,
+        authVersion: 0,
         profile: { name: account.name },
       }),
       createSession: vi.fn(async () => {}),
@@ -290,6 +304,7 @@ describe("profile and account administration", () => {
                 id: userId,
                 email: account.email,
                 role: "user",
+                authVersion: 0,
                 profile: { name: account.name },
               },
               expiresAt: new Date(Date.now() + 600000),
@@ -343,6 +358,8 @@ describe("transactional user changes", () => {
         findUniqueOrThrow: vi.fn(async () => ({
           ...updated,
           isActive: true,
+          isVerified: true,
+          authVersion: 0,
           version: 1,
         })),
         update: vi.fn(async () => updated),
@@ -394,5 +411,115 @@ describe("transactional user changes", () => {
         "Approved",
       ),
     ).rejects.toThrow("outbox unavailable");
+  });
+});
+
+describe("strict current authorization", () => {
+  it.each([
+    ["get", "/api/v1/users", undefined],
+    [
+      "patch",
+      `/api/v1/users/${userId}/status`,
+      { isActive: false, reason: "Forged" },
+    ],
+    [
+      "put",
+      `/api/v1/users/${userId}/role`,
+      { role: "super_admin", reason: "Forged" },
+    ],
+    ["put", "/api/v1/center-assignments", { userId, centerId, active: true }],
+  ] as const)(
+    "ordinary users cannot invoke %s %s",
+    async (method, path, body) => {
+      let call = request(app())
+        [method](path)
+        .auth(token(userId), { type: "bearer" });
+      if (body) call = call.send(body);
+      await call.expect(403);
+      expect(store.changeUser).not.toHaveBeenCalled();
+      expect(store.assign).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
+    { isVerified: false },
+    { authVersion: 1 },
+    { role: "center_manager" as const },
+  ])("old credentials are denied for %o", async (patch) => {
+    const actor = await store.byId(adminId);
+    vi.mocked(store.byId).mockResolvedValueOnce({ ...actor!, ...patch });
+    await request(app())
+      .get("/api/v1/users")
+      .auth(token(adminId, "super_admin"), { type: "bearer" })
+      .expect(401);
+    expect(store.list).not.toHaveBeenCalled();
+  });
+  it.each([true, false])(
+    "sends a pre-demotion notice before mutation; mail outcome %s is visible",
+    async (sent) => {
+      const order: string[] = [];
+      account.role = "center_manager";
+      const notice = vi.fn(async () => {
+        order.push("notice");
+        return sent;
+      });
+      store.changeUser = vi.fn(async (_actor, _id, patch) => {
+        order.push("change");
+        return { ...account, ...patch };
+      });
+      const server = createApp(
+        async () => {},
+        undefined,
+        1,
+        config.metricsToken,
+        managementRouter(store, config, notice),
+      );
+      const response = await request(server)
+        .put(`/api/v1/users/${userId}/role`)
+        .auth(token(adminId, "super_admin"), { type: "bearer" })
+        .send({ role: "user", reason: "Violation" })
+        .expect(200);
+      expect(order).toEqual(["notice", "change"]);
+      expect(response.body.notificationEmailSent).toBe(sent);
+      expect(notice).toHaveBeenCalledWith(account.email, "user", "Violation");
+    },
+  );
+});
+
+it("a repeated unchanged status or role does not revoke a newly established session", async () => {
+  const unchanged = {
+    id: userId,
+    email: "manager@example.test",
+    role: "center_manager",
+    isActive: true,
+    isVerified: true,
+    authVersion: 3,
+    version: 7,
+    profile: { name: "Manager", phone: null },
+  };
+  const tx = {
+    $queryRaw: vi.fn(async () => [{ id: userId }]),
+    user: {
+      findUniqueOrThrow: vi.fn(async () => unchanged),
+      update: vi.fn(async () => unchanged),
+    },
+    session: { updateMany: vi.fn() },
+    centerAssignment: { updateMany: vi.fn() },
+    identityAudit: { create: vi.fn(async () => ({})) },
+    identityOutbox: { create: vi.fn(async () => ({})) },
+  };
+  const prisma = {
+    $transaction: vi.fn(async (run) => run(tx)),
+  } as unknown as PrismaClient;
+  await createManagementStore(prisma).changeUser(
+    adminId,
+    userId,
+    { role: "center_manager" },
+    "Retry",
+  );
+  expect(tx.session.updateMany).not.toHaveBeenCalled();
+  expect(tx.user.update).toHaveBeenCalledWith({
+    where: { id: userId },
+    data: { role: "center_manager", version: { increment: 1 } },
+    select: expect.any(Object),
   });
 });

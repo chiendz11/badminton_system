@@ -6,8 +6,11 @@ import { registrationRouter } from "./registration";
 import { emailVerificationRouter } from "./email-verification";
 import { createEmailVerificationStore } from "./email-verification-store";
 import { createApp } from "./app";
-import { mailpitSender } from "./mailpit";
-import { createSessionStore, emailVerificationEligibility } from "./session-store";
+import { mailpitSender, mailpitRoleNotice } from "./mailpit";
+import {
+  createSessionStore,
+  emailVerificationEligibility,
+} from "./session-store";
 
 import { managementRouter } from "./management";
 import { createManagementStore } from "./management-store";
@@ -20,47 +23,78 @@ const prisma = new PrismaClient({
 const verification = createEmailVerificationStore(prisma);
 const sessions = createSessionStore(prisma);
 const sendVerificationEmail = config.mailpit && mailpitSender(config.mailpit);
-const app = createApp(async () => {
-  await prisma.$queryRaw`SELECT 1`;
-}, authRouter({
-  byEmail: (email) => prisma.user.findUnique({
-    where: {
-      email,
-      ...emailVerificationEligibility,
+const app = createApp(
+  async () => {
+    await prisma.$queryRaw`SELECT 1`;
+  },
+  authRouter(
+    {
+      byEmail: (email) =>
+        prisma.user.findUnique({
+          where: {
+            email,
+            ...emailVerificationEligibility,
+          },
+          include: { profile: true },
+        }),
+      byId: (id) =>
+        prisma.user.findUnique({ where: { id }, include: { profile: true } }),
+      ...sessions,
     },
-    include: { profile: true },
-  }),
-  byId: (id) => prisma.user.findUnique({ where: { id }, include: { profile: true } }),
-  ...sessions,
-}, config).use(registrationRouter(async ({ email, name, passwordHash, tokenHash, expiresAt }) => {
-  try {
-    // Prisma runs this nested write in one transaction.
-    return await prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        role: "user",
-        isVerified: false,
-        profile: { create: { name } },
-        verificationTokens: { create: { tokenHash, expiresAt } },
-      },
-      select: { id: true },
-    });
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002" &&
-      Array.isArray(error.meta?.target) &&
-      error.meta.target.includes("email")
-    ) return null;
-    throw error;
-  }
-}, sendVerificationEmail)).use(emailVerificationRouter(
-  verification.verify,
-  sendVerificationEmail && { reissue: verification.reissue, send: sendVerificationEmail },
-)), config.trustProxy, config.metricsToken, managementRouter(createManagementStore(prisma), config));
+    config,
+  )
+    .use(
+      registrationRouter(
+        async ({ email, name, passwordHash, tokenHash, expiresAt }) => {
+          try {
+            // Prisma runs this nested write in one transaction.
+            return await prisma.user.create({
+              data: {
+                email,
+                passwordHash,
+                role: "user",
+                isVerified: false,
+                profile: { create: { name } },
+                verificationTokens: { create: { tokenHash, expiresAt } },
+              },
+              select: { id: true },
+            });
+          } catch (error) {
+            if (
+              error instanceof Prisma.PrismaClientKnownRequestError &&
+              error.code === "P2002" &&
+              Array.isArray(error.meta?.target) &&
+              error.meta.target.includes("email")
+            )
+              return null;
+            throw error;
+          }
+        },
+        sendVerificationEmail,
+      ),
+    )
+    .use(
+      emailVerificationRouter(
+        verification.verify,
+        sendVerificationEmail && {
+          reissue: verification.reissue,
+          send: sendVerificationEmail,
+        },
+      ),
+    ),
+  config.trustProxy,
+  config.metricsToken,
+  managementRouter(
+    createManagementStore(prisma),
+    config,
+    config.mailpit && mailpitRoleNotice(config.mailpit),
+  ),
+);
 const stopOutbox = config.rabbitmqUrl
-  ? startOutbox(prisma, rabbitPublisher(config.rabbitmqUrl, config.rabbitmqExchange))
+  ? startOutbox(
+      prisma,
+      rabbitPublisher(config.rabbitmqUrl, config.rabbitmqExchange),
+    )
   : async () => {};
 const server = app.listen(config.port, "0.0.0.0", () => {
   console.log(JSON.stringify({ event: "identity_started", port: config.port }));
@@ -72,10 +106,12 @@ function shutdown() {
   const timer = setTimeout(() => process.exit(1), 10000);
   timer.unref();
   server.close(() => {
-    void stopOutbox().then(() => prisma.$disconnect()).then(
-      () => process.exit(0),
-      () => process.exit(1),
-    );
+    void stopOutbox()
+      .then(() => prisma.$disconnect())
+      .then(
+        () => process.exit(0),
+        () => process.exit(1),
+      );
   });
 }
 process.on("SIGTERM", shutdown);

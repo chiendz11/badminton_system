@@ -1708,7 +1708,7 @@
           "Internal"
         ],
         "summary": "Verify center ownership and active status",
-        "description": "Service-only internal endpoint protected by INTERNAL_SERVICE_TOKEN (x-internal-token or Authorization Bearer). Excluded from API Gateway.",
+        "description": "Service-only internal endpoint protected by INTERNAL_SERVICE_TOKEN (x-internal-token or Authorization Bearer). Excluded from API Gateway. Returns PLATFORM and null effective manager when the old assignment was revoked; historical ownership is retained in Core until explicit handover.",
         "parameters": [
           {
             "name": "centerId",
@@ -1750,13 +1750,23 @@
                       "type": "string"
                     },
                     "managerId": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "isActive": {
                       "type": "boolean"
                     },
                     "isManager": {
                       "type": "boolean"
+                    },
+                    "managementMode": {
+                      "type": "string",
+                      "enum": [
+                        "CENTER_MANAGER",
+                        "PLATFORM"
+                      ]
                     }
                   }
                 }
