@@ -89,6 +89,7 @@ const app = createApp(
     config,
     config.mailpit && mailpitRoleNotice(config.mailpit),
   ),
+  config.signing.jwks,
 );
 const stopOutbox = config.rabbitmqUrl
   ? startOutbox(

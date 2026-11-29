@@ -11,7 +11,7 @@ import { verifyActor } from './verify-actor';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-    canActivate(context: ExecutionContext): boolean {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
         const request =
             context.switchToHttp().getRequest<AuthRequest>();
 
@@ -23,7 +23,7 @@ export class AuthGuard implements CanActivate {
             );
         }
 
-        request.actor = verifyActor(header.slice(7));
+        request.actor = await verifyActor(header.slice(7));
 
         return true;
     }

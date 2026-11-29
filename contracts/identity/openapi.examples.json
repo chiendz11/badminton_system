@@ -1,6 +1,21 @@
 {
   "valid": [
     {
+      "schema": "PublicJwks",
+      "value": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "xQDyM0Kq2kCOyMFhxv3UlZDr1Nvt6Nb669axOqvPOxN97V4uKy4MMcd9ioiBIBpI0BPF4AU_yxezprG19mGa40ifMc87TAh24pl6_UQE6xbxfZ2sNBQIEHM8G6u9O8rr0A5ioAyP3mzhw_0AbVfcLNqnvy8m3BQ29fEbHUf1byYDSn8ZYrZpcIMPfkveoMxktJ0Mtq5QaJF6uXYu87HgvDTr9oDDt53iiZr5osBQJDb1c3mQog94bJ3-dy5UJSrdV5VghdW_HPJQYwTNBcOtjcy3o_07B-kQ0yErhJjxBpEpX_PA4qN6ZFFAIuYoTvADcCXUlAgPgAnLn40SDYCiaw",
+            "e": "AQAB",
+            "kid": "example-rotation-key",
+            "use": "sig",
+            "alg": "RS256"
+          }
+        ]
+      }
+    },
+    {
       "schema": "LoginRequest",
       "value": {
         "email": "demo@example.invalid",
@@ -34,6 +49,22 @@
     }
   ],
   "invalid": [
+    {
+      "schema": "PublicJwks",
+      "value": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "xQDyM0Kq2kCOyMFhxv3UlZDr1Nvt6Nb669axOqvPOxN97V4uKy4MMcd9ioiBIBpI0BPF4AU_yxezprG19mGa40ifMc87TAh24pl6_UQE6xbxfZ2sNBQIEHM8G6u9O8rr0A5ioAyP3mzhw_0AbVfcLNqnvy8m3BQ29fEbHUf1byYDSn8ZYrZpcIMPfkveoMxktJ0Mtq5QaJF6uXYu87HgvDTr9oDDt53iiZr5osBQJDb1c3mQog94bJ3-dy5UJSrdV5VghdW_HPJQYwTNBcOtjcy3o_07B-kQ0yErhJjxBpEpX_PA4qN6ZFFAIuYoTvADcCXUlAgPgAnLn40SDYCiaw",
+            "e": "AQAB",
+            "kid": "example-rotation-key",
+            "use": "sig",
+            "alg": "RS256",
+            "d": "private-field-for-negative-test"
+          }
+        ]
+      }
+    },
     {
       "schema": "LoginRequest",
       "value": {

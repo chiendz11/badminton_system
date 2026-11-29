@@ -7,8 +7,6 @@ from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
-from pydantic import SecretStr
-
 from app.config import Settings
 from app.recommendation.constraints import evaluate_candidate
 from app.recommendation.ranking import make_proposal, ranked_proposals
@@ -22,7 +20,6 @@ def evaluate():
         app_env="test",
         ai_provider="fake",
         ai_offline=True,
-        jwt_secret=SecretStr("offline-policy-evaluation-private-test-key"),
         near_miss_time_minutes=60,
         near_miss_price_ratio=0.2,
         near_miss_weights={"time": 0.4, "price": 0.4, "area": 0.2},

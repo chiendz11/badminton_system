@@ -14,7 +14,7 @@ docker compose -f services/identity/compose.dev.yml ps -a
 Để chạy Web với Compose riêng của Identity, cài dependency bằng pnpm 10.25.0 với `pnpm install --frozen-lockfile`. Mở hai cửa sổ PowerShell tại gốc repo. Cửa sổ thứ nhất chạy Gateway.
 
 ```powershell
-$env:JWT_SECRET = 'local-development-only-change-me-32-chars'
+$env:NODE_ENV = 'development' # Identity generates an ephemeral RSA key for local use
 $env:IDENTITY_SERVICE_URL = 'http://127.0.0.1:8084'
 $env:CORS_ORIGINS = 'http://localhost:8082,http://127.0.0.1:8082,http://localhost:5174,http://127.0.0.1:5174'
 pnpm dev:gateway

@@ -7,7 +7,7 @@ import jwt
 import pytest
 
 from app.schemas import ParsedMessage
-from tests.conftest import CENTER, COURT, NOW, SECRET, create, send, token
+from tests.conftest import CENTER, COURT, NOW, TEST_KEY, create, send, token
 
 
 def booking(day="2030-01-11", owner="customer", status="CONFIRMED"):
@@ -40,8 +40,8 @@ async def assistance(env):
         path, params = request.url.path, request.url.params
         subject = jwt.decode(
             request.headers["authorization"][7:],
-            SECRET,
-            algorithms=["HS256"],
+            TEST_KEY.public_key(),
+            algorithms=["RS256"],
             audience="badminton-system",
         )["sub"]
         if path == "/api/v1/bookings/me":

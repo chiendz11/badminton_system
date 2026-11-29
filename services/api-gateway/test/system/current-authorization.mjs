@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
 import { spawn, execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import os from "node:os";
 import { createRequire } from "node:module";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +18,8 @@ const identityRequire = createRequire(
 const { PrismaClient } = identityRequire("./generated/client");
 const { hash } = identityRequire("bcryptjs");
 const jwt = identityRequire("jsonwebtoken");
+const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const signingKid = "system-test-key";
 const children = [];
 const checks = [];
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,7 +40,10 @@ async function start(service, number, env) {
       ...process.env,
       NODE_ENV: "development",
       PORT: String(number),
-      JWT_SECRET: "isolated-integration-secret-at-least-32-characters",
+      ...(service === "identity" ? {
+        JWT_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }),
+        JWT_KEY_ID: signingKid,
+      } : {}),
       INTERNAL_SERVICE_TOKEN: "isolated-internal",
       RABBITMQ_URL: "",
       ...env,
@@ -187,9 +192,11 @@ async function main() {
   await start("booking-core", cp, {
     DATABASE_URL: database + "/booking_w10_test",
     IDENTITY_INTERNAL_URL: identity,
+    IDENTITY_JWKS_URL: identity + "/.well-known/jwks.json",
   });
   await start("api-gateway", gp, {
     IDENTITY_SERVICE_URL: identity,
+    IDENTITY_JWKS_URL: identity + "/.well-known/jwks.json",
     BOOKING_CORE_URL: core,
   });
   const password = "Isolated-live-test1!";
@@ -306,7 +313,7 @@ async function main() {
   );
   const forged = jwt.sign(
     { role: "super_admin", authVersion: 0 },
-    "isolated-integration-secret-at-least-32-characters",
+    "legacy-test-secret",
     {
       subject: customer.id,
       issuer: "badminton-identity",
@@ -325,8 +332,10 @@ async function main() {
   );
   const noExpiry = jwt.sign(
     { role: "user", authVersion: 0 },
-    "isolated-integration-secret-at-least-32-characters",
+    privateKey,
     {
+      algorithm: "RS256",
+      keyid: signingKid,
       subject: customer.id,
       issuer: "badminton-identity",
       audience: "badminton-system",

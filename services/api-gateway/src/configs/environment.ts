@@ -1,3 +1,5 @@
+import { JWKS_PATH, validateJwksUrl } from "@badminton/auth-contracts";
+
 export interface GatewayConfig {
   coreUrl: string;
   identityUrl?: string;
@@ -6,7 +8,7 @@ export interface GatewayConfig {
   aiTimeout?: number;
   contentUrl?: string;
   contentTimeout?: number;
-  jwtSecret: string;
+  identityJwksUrl: string;
   issuer: string;
   audience: string;
   origins: string[];
@@ -81,20 +83,10 @@ export function configuration(): GatewayConfig {
     throw Error("Invalid Content timeout");
   }
 
-  const jwtSecret = process.env.JWT_SECRET || "";
-
-  if (jwtSecret.length < 32) {
-    throw Error("JWT_SECRET must have at least 32 characters");
-  }
-
+  const identityJwksUrl = validateJwksUrl(process.env.IDENTITY_JWKS_URL || identityUrl + JWKS_PATH);
   const metricsToken = process.env.METRICS_TOKEN || "";
-
-  if (
-    process.env.NODE_ENV === "production" &&
-    (!metricsToken || /local-development|change-me/.test(jwtSecret))
-  ) {
-    throw Error("Production needs private JWT_SECRET and METRICS_TOKEN");
-  }
+  if (process.env.NODE_ENV === "production" && !metricsToken)
+    throw Error("Production needs METRICS_TOKEN");
 
   const timeout = Number(process.env.UPSTREAM_TIMEOUT_MS || 5000);
 
@@ -110,7 +102,7 @@ export function configuration(): GatewayConfig {
     aiTimeout,
     contentUrl,
     contentTimeout,
-    jwtSecret,
+    identityJwksUrl,
     metricsToken,
     timeout,
     trustProxy: parseTrustProxy(process.env.TRUST_PROXY),

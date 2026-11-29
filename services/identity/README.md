@@ -87,7 +87,7 @@ npm run build
 
 User.id là UUID dự kiến. Role giữ `user`, `center_manager`, `super_admin` theo auth-contracts. Chưa chuyển ID/dữ liệu thật từ repo cũ và chưa seed tài khoản; cần chốt mapping trước.
 
-JWT dùng JWT_SECRET (tối thiểu 32 ký tự), JWT_ISSUER mặc định `badminton-identity`, JWT_AUDIENCE mặc định `badminton-system`. Khi thêm login, phải chốt cùng Gateway/Core/AI. Cấu hình này chưa thay thế kiểm tra quyền nghiệp vụ tại Core.
+Identity ký access token bằng RS256 và công bố public key qua `GET /.well-known/jwks.json`. Cấu hình production và quy trình đổi khóa nằm trong [hướng dẫn Identity](../../docs/services/identity-service.md).
 
 ## Trạng thái kiểm tra bản đầu
 

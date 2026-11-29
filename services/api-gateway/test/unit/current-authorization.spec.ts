@@ -1,7 +1,9 @@
+import type { GatewayConfig } from "../../src/configs/environment";
+import { jwksUrl, keys, signUser } from "../../../../packages/auth-contracts/test/keys";
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import jwt from "jsonwebtoken";
-import { createApp } from "../../src/app";
+import { createApp as runtimeApp } from "../../src/app";
+import { createUserJwtVerifier } from "@badminton/auth-contracts";
 import {
   type IdentityAccount,
   readIdentityAccount,
@@ -13,18 +15,21 @@ const config = {
   coreUrl: "http://core",
   identityUrl: "http://identity",
   internalServiceToken: "internal-only-test",
-  jwtSecret: "gateway-current-authorization-private-secret",
+  identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
   metricsToken: "monitor",
   origins: [],
   timeout: 100,
 };
+const createApp = (config: GatewayConfig, transport: typeof fetch) =>
+  runtimeApp(config, transport, undefined, createUserJwtVerifier({
+    issuer: config.issuer, audience: config.audience, jwks: keys.jwks,
+  }));
 const token = (payload: object = {}) =>
-  jwt.sign(
+  signUser(
     { authVersion: 0, role: "super_admin", ...payload },
-    config.jwtSecret,
-    {
+      {
       subject: userId,
       issuer: config.issuer,
       audience: config.audience,

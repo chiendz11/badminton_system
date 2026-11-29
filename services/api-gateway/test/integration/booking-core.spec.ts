@@ -1,3 +1,4 @@
+import { jwksUrl, keys, signUser } from "../../../../packages/auth-contracts/test/keys";
 import "reflect-metadata";
 import { beforeAll, afterAll, beforeEach, describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
@@ -5,19 +6,17 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { Test } from "@nestjs/testing";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
-import jwt from "jsonwebtoken";
 import request from "supertest";
 import { createApp } from "../helpers/test-app";
 const coreDir = path.resolve(process.cwd(), "../booking-core"),
   coreRequire = createRequire(coreDir + "/package.json");
-const secret = "gateway-integration-private-key-at-least-32",
-  centerId = "11111111-1111-4111-8111-111111111111",
+const centerId = "11111111-1111-4111-8111-111111111111",
   courtId = "22222222-2222-4222-8222-222222222221",
   otherCourt = "22222222-2222-4222-8222-222222222222";
 let container: any, api: any, db: any, gateway: any, coreUrl: string;
 const clock = new Date("2030-01-07T00:00:00Z");
 const token = (subject = "customer", role = "user") =>
-  jwt.sign({ authVersion: 0, role, name: subject }, secret, {
+  signUser({ authVersion: 0, role, name: subject }, {
     subject,
     issuer: "badminton-identity",
     audience: "badminton-system",
@@ -52,9 +51,9 @@ beforeAll(async () => {
       .start();
     process.env.DATABASE_URL = container.getConnectionUri();
   }
-  process.env.JWT_SECRET = secret;
+  process.env.IDENTITY_TEST_JWKS = JSON.stringify(keys.jwks);
+  process.env.NODE_ENV = "test";
   process.env.METRICS_TOKEN = "integration-monitor";
-  process.env.ENABLE_DEMO_AUTH = "false";
   execFileSync(
     process.execPath,
     [coreRequire.resolve("prisma/build/index.js"), "migrate", "deploy"],
@@ -104,7 +103,7 @@ beforeAll(async () => {
   coreUrl = await api.getUrl();
   gateway = createApp({
     coreUrl,
-    jwtSecret: secret,
+    identityJwksUrl: jwksUrl,
     issuer: "badminton-identity",
     audience: "badminton-system",
     metricsToken: "gateway-monitor",

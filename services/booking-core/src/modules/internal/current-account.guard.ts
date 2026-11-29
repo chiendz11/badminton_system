@@ -30,7 +30,7 @@ export class CurrentAccountGuard implements CanActivate {
       return true;
     if (!req.headers.authorization.startsWith("Bearer "))
       throw new UnauthorizedException();
-    const actor = verifyActor(req.headers.authorization.slice(7));
+    const actor = await verifyActor(req.headers.authorization.slice(7));
     const user = await this.identity.account(actor.userId);
     try {
       assertCurrentAccount(user, actor.role, actor.authVersion);

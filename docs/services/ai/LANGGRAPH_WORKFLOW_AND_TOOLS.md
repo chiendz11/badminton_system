@@ -262,7 +262,7 @@ Pod `ai-service` (2 replicas: `ai-service-58d4ccb56-2btgq`, `ai-service-58d4ccb5
 
 2. **Secret `ai-service-secrets` (Đồng bộ từ LocalStack Secrets Manager qua ExternalSecrets):**
    - `LLM_API_KEY`: Đã mount thành công vào biến môi trường của container (`LLM_API_KEY=gsk_localmockdemo`).
-   - `JWT_SECRET`: `local-development-only-change-me-32-chars`
+   - `IDENTITY_JWKS_URL`: `http://identity:8084/.well-known/jwks.json`
    - `AI_DATABASE_URL`: `postgresql+psycopg://ai:ai_dev@postgres:5432/ai`
 
 > **Kết luận 1:** Pod `ai-service` **ĐÃ MOUNT ĐƯỢC API KEY SECRET THÀNH CÔNG** vào biến môi trường runtime.

@@ -53,7 +53,9 @@ services:
       NODE_ENV: development
       PORT: "8084"
       DATABASE_URL: postgresql://identity:identity_dev@identity-db:5432/identity?connect_timeout=3&pool_timeout=3
-      JWT_SECRET: local-development-only-change-me-32-chars
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_KEY_ID: ${JWT_KEY_ID:-}
+      JWT_ADDITIONAL_PUBLIC_JWKS: ${JWT_ADDITIONAL_PUBLIC_JWKS:-}
       JWT_ISSUER: badminton-identity
       JWT_AUDIENCE: badminton-system
       MAILPIT_URL: http://mailpit:8025

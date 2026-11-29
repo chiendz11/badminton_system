@@ -13,7 +13,6 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "../../common/auth/auth.guard";
 import { AuthRequest } from "../../common/auth/auth.types";
-import { verifyActor } from "../../common/auth/verify-actor";
 import { ListDto } from "../../common/http/list.dto";
 import { CentersService } from "./centers.service";
 import { CenterDto, UpdateCenterDto } from "./dto/center.dto";
@@ -24,10 +23,7 @@ export class CentersController {
     @Inject(CentersService) private readonly service: CentersService,
   ) {}
   @Get() list(@Query() query: ListDto, @Req() req: AuthRequest) {
-    const actor = req.headers.authorization?.startsWith("Bearer ")
-      ? verifyActor(req.headers.authorization.slice(7))
-      : undefined;
-    return this.service.listCenters(query, actor);
+    return this.service.listCenters(query, req.actor);
   }
   @Get(":id") get(@Param("id", uuid) id: string) {
     return this.service.center(id);

@@ -1,3 +1,4 @@
+import { JWKS_PATH, type PublicJwk } from "@badminton/auth-contracts";
 import express, { type ErrorRequestHandler, type Router } from "express";
 import helmet from "helmet";
 import { Counter, Histogram, Registry, collectDefaultMetrics } from "prom-client";
@@ -9,6 +10,7 @@ export function createApp(
   trustProxy: number | false = 1,
   metricsToken?: string,
   management?: Router,
+  jwks?: { keys: PublicJwk[] },
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -58,6 +60,9 @@ export function createApp(
           database: "unavailable",
         });
     }
+  });
+  if (jwks) app.get(JWKS_PATH, (_req, res) => {
+    res.set("Cache-Control", "public, max-age=60").json(jwks);
   });
   if (auth) app.use("/api/auth", auth);
   if (management) app.use(management);

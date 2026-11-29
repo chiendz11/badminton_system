@@ -1,12 +1,12 @@
+import { jwksUrl, signUser } from "../../../../packages/auth-contracts/test/keys";
 import { describe, it, expect, vi } from "vitest";
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { createApp } from "../helpers/test-app";
 
 const config = {
   coreUrl: "http://core",
   aiUrl: "http://ai",
-  jwtSecret: "gateway-ai-unit-private-jwt-key-at-least-32",
+  identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
   origins: [],
@@ -16,11 +16,10 @@ const config = {
 };
 const id = "11111111-1111-4111-8111-111111111111";
 function token(role = "user") {
-  return jwt.sign({ authVersion: 0, sub: "customer", role }, config.jwtSecret, {
+  return signUser({ authVersion: 0, sub: "customer", role }, {
     issuer: config.issuer,
     audience: config.audience,
     expiresIn: "1h",
-    algorithm: "HS256",
   });
 }
 describe("AI gateway boundary", () => {

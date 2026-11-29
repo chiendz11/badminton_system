@@ -115,7 +115,7 @@ uv run python -m app.migrate
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Migration conversation bằng Alembic và migration checkpoint qua `AsyncPostgresSaver.setup` chạy riêng trước runtime. Secret/issuer/audience của gateway, AI và Core phải khớp. Dockerfile mặc định production chặn fake provider và secret development; Compose override môi trường development để demo. Host/Identity phải cấp session theo [LEGACY_UI.md](LEGACY_UI.md); không thêm màn hình đăng nhập. Production cần secret riêng, TLS/ingress, cấu hình provider và backup/access/retention cho transcript.
+Migration conversation bằng Alembic và migration checkpoint qua `AsyncPostgresSaver.setup` chạy riêng trước runtime. Gateway, AI và Core dùng JWKS của Identity và cùng issuer/audience. Dockerfile mặc định production yêu cầu provider thật và metrics token; Compose override môi trường development để demo. Host/Identity phải cấp session theo [LEGACY_UI.md](LEGACY_UI.md); không thêm màn hình đăng nhập. Production cần secret riêng, TLS/ingress, cấu hình provider và backup/access/retention cho transcript.
 
 ## Kiểm tra và đánh giá
 
@@ -137,7 +137,7 @@ Các kiểm tra tương ứng nhóm kịch bản của kế hoạch: đầy đ�
 
 ## Auth và monitoring
 
-Gateway dùng **JWT Bearer HS256 stateless**: kiểm tra chữ ký `JWT_SECRET`, `iss`, `aud`, `exp`, signed `sub`/`role`; `loyaltyPoints` phải là số nguyên không âm. `authenticate` cho request không token đi tiếp để route public hoạt động; `authorize` tại route protected trả 401 nếu thiếu actor, 403 nếu role không được phép. Roles hiện có: `user`, `center_manager`, `super_admin`.
+Gateway dùng **JWT Bearer RS256**: kiểm tra chữ ký qua JWKS của Identity, `iss`, `aud`, `exp`, signed `sub`/`role` và `authVersion`; `loyaltyPoints` phải là số nguyên không âm. `authenticate` cho request không token đi tiếp để route public hoạt động; `authorize` tại route protected trả 401 nếu thiếu actor, 403 nếu role không được phép. Roles hiện có: `user`, `center_manager`, `super_admin`.
 
 Phân quyền tài nguyên vẫn ở Core: user chỉ booking của mình, manager chỉ centre được quản lý, admin theo policy Core. Client không thể sửa `X-User-ID`/`X-User-Role` để tự cấp quyền. Catalogue/availability public; đặt/hủy/history/quản lý được bảo vệ. AI xác minh JWT lại và chỉ owner được đọc/ghi hội thoại, kể cả token admin cũng không đọc chat người khác. Không có Identity/login/refresh/revocation trong gateway; JWT hợp lệ còn hạn là nguồn danh tính hiện tại. [API_GATEWAY.md](API_GATEWAY.md) mô tả routes và cấu hình.
 

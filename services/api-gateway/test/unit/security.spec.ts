@@ -1,3 +1,4 @@
+import { jwksUrl } from "../../../../packages/auth-contracts/test/keys";
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -5,7 +6,7 @@ import { createApp } from "../../src/app";
 import { BookingCoreClient } from "../../src/clients/booking-core.client";
 const config = {
   coreUrl: "http://core",
-  jwtSecret: "gateway-unit-private-jwt-key-at-least-32",
+  identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
   origins: ["http://allowed"],
@@ -264,7 +265,7 @@ describe("gateway boundaries", () => {
   });
 
   it("requires issuer/audience/expiry on business tokens", async () => {
-    const token = jwt.sign({ sub: "customer", role: "user" }, config.jwtSecret);
+    const token = jwt.sign({ sub: "customer", role: "user" }, "legacy-test-secret");
     await request(app())
       .get("/api/user/me/statistics")
       .set("Authorization", "Bearer " + token)

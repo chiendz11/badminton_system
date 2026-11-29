@@ -1,4 +1,3 @@
-import { DevelopmentModule } from "./modules/development/development.module";
 import { Module } from "@nestjs/common";
 import { AuthModule } from "./common/auth/auth.module";
 import { ObservabilityModule } from "./common/observability/observability.module";
@@ -24,10 +23,6 @@ import { ReservationsModule } from "./modules/reservations/reservations.module";
     BookingsModule,
     ReservationsModule,
     HealthModule,
-    ...(process.env.NODE_ENV === "development" &&
-    process.env.ENABLE_DEMO_AUTH === "true"
-      ? [DevelopmentModule]
-      : []),
   ],
   providers: [],
   controllers: [],

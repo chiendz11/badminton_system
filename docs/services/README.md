@@ -47,7 +47,7 @@ Chi tiết thuật toán và mã nguồn của `services/ai-service` xem tại [
 1. **Vị trí & Quy ước Tên Monorepo:**
    - Đặt code trong đúng thư mục kebab-case `services/<ten-service>/` thuộc [pnpm-workspace.yaml](../../pnpm-workspace.yaml). Không tạo service ở root monorepo và không tạo `pnpm-lock.yaml` riêng bên trong từng service.
 2. **Bảo mật & Phân quyền Fail-Closed (`@badminton/auth-contracts`):**
-   - Mọi backend service tự verify Bearer JWT (`HS256`, `iss=badminton-identity`, `aud=badminton-system`, check `exp`). Tuyệt đối không tin header `x-user-id`, `x-role` hay fallback `'test-user'` nếu thiếu token.
+   - Mọi backend service tự verify Bearer JWT (`RS256`, `iss=badminton-identity`, `aud=badminton-system`, check `exp`). Tuyệt đối không tin header `x-user-id`, `x-role` hay fallback `'test-user'` nếu thiếu token.
    - Các mutation ghi quan trọng bắt buộc hỗ trợ `Idempotency-Key` và lan truyền `X-Request-Id`.
 3. **Sở hữu Dữ liệu Độc lập (Database-per-Service):**
    - Dữ liệu giao dịch cần ACID chặt (`booking`, `identity`, `commerce`, `ai`) dùng **PostgreSQL 16 + Prisma**; dữ liệu tài liệu/nhật ký (`content`, `social`, `notification`, `storage` metadata) dùng **MongoDB 8**. Không truy vấn SQL/Mongo chéo sang DB của service khác.
