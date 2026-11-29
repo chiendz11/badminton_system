@@ -31,6 +31,14 @@ async def test_rs256_only_with_trusted_keys():
         assert error.value.status_code == 401
 
 
+@pytest.mark.parametrize("audience", ["badminton-identity-api", "badminton-system"])
+async def test_user_verifier_rejects_m2m_token(audience):
+    verifier = JwtVerifier(config("sqlite+aiosqlite://"))
+    with pytest.raises(HTTPException) as error:
+        await verifier.verify(token(token_use="m2m", aud=audience))
+    assert error.value.status_code == 401
+
+
 async def test_cache_refreshes_unknown_kid_and_retires_old_keys():
     new_key, new_jwk = key_and_jwk("kid-new")
     settings = config("sqlite+aiosqlite://").model_copy(update={"identity_test_jwks": None})

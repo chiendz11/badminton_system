@@ -49,7 +49,8 @@
 | `PATCH /api/v1/users/{userId}/status` | Chỉ **`super_admin`**: khóa/mở khóa tài khoản vi phạm/bot (`isActive: false`, `AD-11`). Khi khóa bắt buộc **revoke tất cả `Session` chưa hết hạn** của user đó và phát `identity.user-updated.v1`. |
 | `PUT /api/v1/users/{userId}/role` | Chỉ **`super_admin`**: đổi vai trò kèm audit lý do, chặn tự nâng quyền hoặc hạ quyền chính mình (`self privilege escalation`). |
 | `PUT /api/v1/center-assignments` | Chỉ **`super_admin`**: xác minh user tồn tại + đúng role `center_manager`, ghi nhận phân công trung tâm trong `CenterAssignment` (mỗi center một phân công hiện tại). Booking Core tiếp tục sở hữu `Center.managerId`. |
-| `GET /internal/identity/users/{userId}` | **Internal only** (không expose qua public ingress): bảo vệ bằng `INTERNAL_SERVICE_TOKEN` hoặc service credential cho Gateway/Core/Social/AI tra cứu. |
+| `POST /oauth/token` | **Internal only**: OAuth 2.0 Client Credentials. Chấp nhận HTTP Basic hoặc credentials trong body form/JSON. |
+| `GET /internal/identity/users/{userId}` | **Internal only** (không expose qua public ingress): yêu cầu M2M JWT với audience `badminton-identity-api` và scope `identity:users:read`. Caller hiện có là Gateway và Booking Core. |
 
 ---
 
@@ -63,6 +64,7 @@
 | `JWT_ADDITIONAL_PUBLIC_JWKS` | Tùy chọn tại Identity. JSON dạng `{"keys":[...]}` chứa khóa public cần giữ trong giai đoạn chuyển khóa. |
 | `IDENTITY_JWKS_URL` | Cấp cho Gateway, Booking Core, AI và Content. Trỏ đến `/.well-known/jwks.json` của Identity. Compose dùng `http://identity:8084/.well-known/jwks.json`. |
 | `JWT_ISSUER` / `JWT_AUDIENCE` | Cố định mặc định `badminton-identity` / `badminton-system` khớp toàn bộ verifier. |
+| `M2M_CLIENTS_JSON` | Chỉ cấp cho Identity qua secret. Registry client, audience và scope được phép. Identity chạy production cần registry hợp lệ và tối thiểu một client. |
 | `COOKIE_SECURE` & `TRUST_PROXY` | Khi sau TLS Ingress (`*.badminton.local` / ALB): **`COOKIE_SECURE=true`**, **`TRUST_PROXY=1`** để Express đọc `X-Forwarded-Proto` & `X-Forwarded-For`. |
 | `MAILPIT_URL` & `EMAIL_VERIFICATION_PAGE_URL` | Local trỏ tới `http://mailpit:8025` (hoặc SMTP) và `https://web.badminton.local/verify-email` (không nhúng credential trong URL). |
 | `METRICS_TOKEN` | Bắt buộc dùng constant-time check (`timingSafeEqual`) cho `/metrics`. |
@@ -81,13 +83,13 @@
 
 Worker outbox dùng `RABBITMQ_URL` và `RABBITMQ_EXCHANGE` (mặc định `badminton.events`), publisher confirms, retry và row locking. `identity.user-updated.v1` dùng event id cố định để consumer loại trùng. Khi không có URL RabbitMQ, sự kiện vẫn nằm trong outbox. Notification-service cần bind queue vào routing key này. Compose local có RabbitMQ riêng và volume bền vững.
 
-`GET /health/live` và `GET /metrics` gọi trực tiếp Identity. Metrics dùng `METRICS_TOKEN`, service lookup dùng `INTERNAL_SERVICE_TOKEN`, hỗ trợ `x-internal-token` để tương thích Booking Core hoặc Bearer service token. Các route nội bộ và probe không được proxy qua `/api/identity`.
+`GET /health/live` và `GET /metrics` gọi trực tiếp Identity. Metrics dùng `METRICS_TOKEN`. API tra cứu nội bộ dùng M2M Bearer JWT. Gateway không proxy endpoint token, route nội bộ hoặc probe qua `/api/identity`.
 
 Web có trang `/profile`. Admin có trang `/users`, kiểm tra quyền `super_admin`, lọc danh sách, đổi role/trạng thái với lý do và chọn manager để phân công theo UUID trung tâm.
 
 ## 6. Nâng cấp W10-N3 / W11-N3
 
-Gateway và Booking Core kiểm tra tài khoản hiện tại qua Identity trên mỗi yêu cầu xác thực. Cả hai cần URL Identity và cùng `INTERNAL_SERVICE_TOKEN` với Identity. Gateway dùng `IDENTITY_SERVICE_URL`, Core dùng `IDENTITY_INTERNAL_URL`. Compose đã nối các biến này. Khi chạy service trực tiếp trên máy, đặt URL theo cổng Identity thực tế (thường `http://127.0.0.1:8084`), không dùng hostname container. Thiếu cấu hình hoặc Identity không khả dụng thì yêu cầu cần xác minh trả 503.
+Gateway và Booking Core kiểm tra tài khoản hiện tại qua Identity trên mỗi yêu cầu xác thực. Gateway dùng `IDENTITY_SERVICE_URL`, Core dùng `IDENTITY_INTERNAL_URL`. Mỗi service lấy M2M JWT bằng credential riêng. Cách khai báo nằm ở phần OAuth 2.0 bên dưới. Thiếu cấu hình hoặc Identity không khả dụng thì yêu cầu cần xác minh trả 503.
 
 Hai migration chỉ thêm cột, giữ nguyên dữ liệu tài khoản/trung tâm:
 
@@ -107,7 +109,7 @@ Xem [báo cáo và lệnh chạy kiểm thử W10/W11](../security/identity-w10-
 
 ## 7. Chuyển User JWT sang RS256 và xoay khóa
 
-Khi chuyển từ HS256, cài cấu hình khóa Identity và URL JWKS cho cả bốn verifier trước khi chuyển traffic. Cần rollout Identity và các verifier cùng đợt vì verifier RS256 từ chối token HS256 cũ. Phiên refresh hợp lệ có thể nhận access token mới từ Identity; người dùng cũng có thể đăng nhập lại. Gỡ `JWT_SECRET` khỏi config của năm service sau khi chuyển. Giữ nguyên `JWT_ISSUER`, `JWT_AUDIENCE`, biến dành cho tra cứu tài khoản và `INTERNAL_SERVICE_TOKEN`. Dev/test không có key sẽ sinh cặp RSA tạm khi Identity khởi động, nên token local có thể hết hiệu lực khi restart.
+Khi chuyển từ HS256, cài cấu hình khóa Identity và URL JWKS cho cả bốn verifier trước khi chuyển traffic. Cần rollout Identity và các verifier cùng đợt vì verifier RS256 từ chối token HS256 cũ. Phiên refresh hợp lệ có thể nhận access token mới từ Identity; người dùng cũng có thể đăng nhập lại. Gỡ `JWT_SECRET` khỏi config của năm service sau khi chuyển. Giữ nguyên `JWT_ISSUER` và `JWT_AUDIENCE` của User JWT. Dev/test không có key sẽ sinh cặp RSA tạm khi Identity khởi động, nên token local có thể hết hiệu lực khi restart.
 
 Với những lần đổi khóa RS256 sau đó, dùng ba bước để JWT cũ còn hạn vẫn hoạt động:
 
@@ -116,3 +118,21 @@ Với những lần đổi khóa RS256 sau đó, dùng ba bước để JWT cũ 
 3. Sau khi replica cuối dùng khóa cũ đã dừng ký ít nhất 15 phút (thời hạn tối đa của access token), bỏ public key cũ. Cache của verifier sẽ cập nhật trong chu kỳ tiếp theo.
 
 Consumer giữ cache public key 5 phút trong RAM. Gặp `kid` mới sẽ thử tải lại, với tối đa một lần tải trong 10 giây mỗi tiến trình. Cache còn hạn tiếp tục phục vụ token có khóa đã biết; nếu cần khóa mới hoặc cache hết hạn mà JWKS không tải được, API trả lỗi. Cache này chỉ dùng cho xác minh chữ ký. Việc khóa tài khoản, đổi role và kiểm tra `authVersion` vẫn dùng trạng thái tài khoản hiện tại theo PR #40.
+
+
+## 8. OAuth 2.0 cho giao tiếp nội bộ
+
+Gateway và Booking Core là hai caller của `GET /internal/identity/users/{userId}`. Mỗi caller đổi một cặp client ID/secret riêng tại `POST /oauth/token`, rồi gửi `Authorization: Bearer <access_token>`. Cache trong RAM giữ token tối đa khoảng 270 giây với TTL mặc định 300 giây. Các yêu cầu đồng thời dùng chung lần trao đổi token. Gateway và Core vẫn kiểm tra trạng thái tài khoản hiện tại trên từng request cần xác thực.
+
+| Bên nhận | Audience của M2M JWT | Scope | Caller đang chạy |
+| --- | --- | --- | --- |
+| Identity tra cứu tài khoản | `badminton-identity-api` | `identity:users:read` | API Gateway, Booking Core |
+| Booking Core kiểm tra chủ sở hữu | `badminton-booking-core-api` | `booking:centers:ownership:read` | Chưa có caller runtime |
+| Booking Core tra cứu người nhận thông báo | `badminton-booking-core-api` | `booking:centers:customers:read` | Chưa có caller runtime |
+| Booking Core kiểm tra quyền đánh giá | `badminton-booking-core-api` | `booking:reviews:eligibility:read` | Chưa có caller runtime |
+
+- Identity nhận `M2M_CLIENTS_JSON`, mảng các mục gồm `clientId`, `clientSecret`, `allowedAudiences` và `allowedScopes`. Cấp secret ngẫu nhiên từ secret manager cho từng caller. Với Gateway và Core, allowlist hiện tại chỉ cần `["badminton-identity-api"]` và `["identity:users:read"]`.
+- Mỗi caller nhận `IDENTITY_TOKEN_URL`, `M2M_CLIENT_ID`, `M2M_CLIENT_SECRET` và URL tra cứu phù hợp. Chạy ngoài Docker có thể trỏ token URL đến `http://127.0.0.1:8084/oauth/token`. Compose dùng `http://identity:8084/oauth/token` và secret riêng dành cho local. Dùng `GATEWAY_M2M_CLIENT_SECRET` hoặc `BOOKING_M2M_CLIENT_SECRET` để đổi từng giá trị local bằng chuỗi base64url dài tối thiểu 32 ký tự. AI và Content tiếp tục dùng JWKS để xác minh User JWT và chưa cần client credential.
+- Body token request cần `grant_type=client_credentials`, `audience` đích và `scope` phân cách bằng dấu cách. Dùng Basic hoặc gửi `client_id`/`client_secret` trong body form/JSON. Trao đổi qua kênh được bảo vệ bằng TLS trong triển khai thực tế. Endpoint giữ trong mạng riêng, áp dụng giới hạn 60 yêu cầu/phút/IP trên mỗi replica và trả `Cache-Control: no-store`. Cấu hình `TRUST_PROXY` theo số proxy thực tế để giới hạn IP chính xác.
+- JWT nội bộ mang `token_use=m2m`, `sub=client_id`, một audience đích và `scope`. Identity ký bằng cùng cặp RSA và `kid` đã công bố qua JWKS. Receiver trả `401` khi token sai loại, sai chữ ký hoặc sai audience, và `403` khi token thiếu quyền. User API chỉ nhận User JWT của `badminton-system` theo mặc định. User JWT RS256 trước rollout vẫn dùng được tới khi hết hạn nếu có đủ claim cũ.
+- Khi triển khai, chuẩn bị registry và secret cho từng caller trước, rồi chuyển các bên gọi và bên nhận cùng đợt. Kiểm tra trao đổi token, tra cứu tài khoản và health trước khi mở traffic. Không có fallback dùng credential tĩnh. Sau khi xoay hoặc thu hồi client secret, token đã phát hành vẫn có thể dùng tới khi hết hạn, tối đa 300 giây.

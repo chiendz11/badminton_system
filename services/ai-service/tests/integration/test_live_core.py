@@ -2,7 +2,8 @@
 
 For a local non-Docker run, provide all AI_LIVE_* variables for test-owned DBs and
 migrate Core before starting it. Set AI_LIVE_IDENTITY_JWKS_URL and configure Core
-with the same JWKS and its existing IDENTITY_INTERNAL_URL / INTERNAL_SERVICE_TOKEN.
+with the same JWKS, IDENTITY_INTERNAL_URL, IDENTITY_TOKEN_URL and Booking Core's
+M2M client credentials. The client needs identity:users:read for badminton-identity-api.
 Supply the isolated issuer's test-only PEM key via AI_LIVE_JWT_PRIVATE_KEY (base64)
 and its kid via AI_LIVE_JWT_KEY_ID. The Identity account endpoint must know the
 UUIDs/roles in ACCOUNT_ROLES as active, verified accounts at DEFAULT_AUTH_VERSION.
@@ -21,6 +22,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 import pytest
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import SecretStr
 
@@ -30,12 +32,12 @@ from app.db.store import Store
 from app.main import create_app
 from app.providers import FakeParser
 from app.service import ConversationService
-from tests.conftest import DEFAULT_AUTH_VERSION, TEST_JWKS
+from tests.conftest import DEFAULT_AUTH_VERSION, TEST_JWKS, TEST_KEY
 from tests.conftest import token as sign_test_token
 
 ROOT = Path(__file__).resolve().parents[4]
 IDENTITY_STUB = Path(__file__).resolve().parents[1] / "fixtures" / "identity_stub.py"
-INTERNAL_TOKEN = "ai-live-identity-test-only"
+M2M_SECRET = "isolated-ai-live-booking-core-test-only"
 CUSTOMER = "00000000-0000-4000-8000-000000000001"
 COMPETITOR_A = "00000000-0000-4000-8000-000000000002"
 COMPETITOR_B = "00000000-0000-4000-8000-000000000003"
@@ -114,6 +116,13 @@ def live_urls():
                     tag=tag,
                     rm=True,
                 )
+                stub_tag = "badminton-ai-live-identity-stub:local"
+                client.images.build(
+                    path=str(ROOT),
+                    dockerfile="services/ai-service/Dockerfile",
+                    tag=stub_tag,
+                    rm=True,
+                )
                 service = (
                     DockerContainer(tag)
                     .with_network(network)
@@ -124,7 +133,9 @@ def live_urls():
                     )
                     .with_env("IDENTITY_JWKS_URL", "http://identity-stub:8084/.well-known/jwks.json")
                     .with_env("IDENTITY_INTERNAL_URL", "http://identity-stub:8084")
-                    .with_env("INTERNAL_SERVICE_TOKEN", INTERNAL_TOKEN)
+                    .with_env("IDENTITY_TOKEN_URL", "http://identity-stub:8084/oauth/token")
+                    .with_env("M2M_CLIENT_ID", "booking-core")
+                    .with_env("M2M_CLIENT_SECRET", M2M_SECRET)
                     .with_env("METRICS_TOKEN", "test-monitor")
                     .with_env("NODE_ENV", "test")
                     .with_command(
@@ -132,12 +143,16 @@ def live_urls():
                     )
                 )
                 identity = (
-                    DockerContainer("python:3.12-alpine")
+                    DockerContainer(stub_tag)
                     .with_network(network)
                     .with_network_aliases("identity-stub")
                     .with_exposed_ports(8084)
                     .with_env("IDENTITY_TEST_PUBLIC_JWKS", json.dumps(TEST_JWKS))
-                    .with_env("INTERNAL_SERVICE_TOKEN", INTERNAL_TOKEN)
+                    .with_env("M2M_CLIENT_SECRET", M2M_SECRET)
+                    .with_env(
+                        "IDENTITY_TEST_PRIVATE_KEY",
+                        TEST_KEY.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode(),
+                    )
                     .with_env("IDENTITY_TEST_ACCOUNT_ROLES", json.dumps(ACCOUNT_ROLES))
                     .with_env("IDENTITY_TEST_AUTH_VERSION", str(DEFAULT_AUTH_VERSION))
                     .with_volume_mapping(str(IDENTITY_STUB), "/identity_stub.py", mode="ro")

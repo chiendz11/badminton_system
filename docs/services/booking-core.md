@@ -27,13 +27,13 @@ Reservation đi từ `HELD` sang `CONFIRMED`, `CANCELLED` hoặc `EXPIRED`. Conf
 
 `booking.confirmed.v1` (đơn đặt sân thường), `booking.series-confirmed.v1` (chuỗi lịch cố định 1–60 ngày), `booking.center-assigned.v1` (gán/đổi quản lý hoặc trạng thái hoạt động cơ sở) và `booking.reminder.v1` (nhắc lịch `T-24h` / `T-2h` ghi nhận qua `BookingReminder` chống trùng) được ghi vào `OutboxEvent` cùng transaction. `OutboxRelayWorker` đọc các dòng chưa publish khi có `RABBITMQ_URL` và đẩy qua RabbitMQ topic exchange `badminton.events` (mặc định) với publisher confirm, giữ nguyên `event.id` qua retry; `booking.cancelled.v1` vẫn giữ trong schema baseline nhưng đã deprecated do khóa hủy booking đã xác nhận.
 
-Các endpoint nội bộ `/internal/booking/centers/:centerId/{ownership,customers,eligibility}` được bảo vệ bằng `INTERNAL_SERVICE_TOKEN` (`x-internal-token` hoặc `Authorization: Bearer ...`, không đi qua API Gateway) phục vụ `notification-service` và `content-service`; khi cấu hình `IDENTITY_INTERNAL_URL`, `CentersService` cũng xác minh `managerId` với `identity`.
+Các endpoint nội bộ `/internal/booking/centers/:centerId/{ownership,customers,eligibility}` chỉ nhận M2M Bearer JWT với audience `badminton-booking-core-api` và scope riêng theo route. Chúng không đi qua API Gateway. Booking Core dùng client credential riêng để gọi Identity, kiểm tra tài khoản hiện tại và xác minh `managerId`. Xem [scope và cấu hình OAuth 2.0](identity-service.md#8-oauth-20-cho-giao-tiếp-nội-bộ).
 
 ## Phân quyền và Identity
 
 Backend nhận JWT RS256: `sub`, `role` (`user`, `center_manager`, `super_admin`), `name` tùy chọn, `loyaltyPoints` tùy chọn; kiểm tra chữ ký bằng JWKS của Identity và yêu cầu `exp`, `authVersion`, issuer, audience hợp lệ. Không tin `x-user-id`/role headers. Khách hàng (`user`) chỉ xem được danh sách và chi tiết booking của chính mình, có quyền hủy giữ chỗ `HELD` (`DELETE /reservations/:id`); không có bất kỳ vai trò nào (kể cả quản lý cơ sở hay admin) có quyền hủy booking đã `CONFIRMED`; `center_manager` quản lý trung tâm được gán; `super_admin` tạo trung tâm và quản lý toàn bộ hệ thống.
 
-Development đăng nhập bằng tài khoản demo đã seed qua Identity. Booking Core chỉ xác minh User JWT.
+Ở môi trường development, đăng nhập bằng tài khoản demo đã seed qua Identity. Các route nghiệp vụ xác minh User JWT và kiểm tra quyền tài khoản hiện tại. Các route nội bộ xác minh M2M JWT riêng.
 
 ## Chạy bằng Node
 

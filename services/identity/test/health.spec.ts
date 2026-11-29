@@ -1,4 +1,4 @@
-import { keys, testKey } from "../../../packages/auth-contracts/test/keys";
+import { keys, testKey, fixtureM2mClient } from "../../../packages/auth-contracts/test/keys";
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
@@ -27,6 +27,7 @@ describe("identity health", () => {
 });
 const env = {
   DATABASE_URL: "postgresql://identity:dev@localhost:5434/identity",
+  M2M_CLIENTS_JSON: JSON.stringify([fixtureM2mClient]),
 };
 describe("identity configuration", () => {
   it("uses gateway-compatible defaults", () => {

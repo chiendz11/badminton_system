@@ -44,7 +44,6 @@ async function start(service, number, env) {
         JWT_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }),
         JWT_KEY_ID: signingKid,
       } : {}),
-      INTERNAL_SERVICE_TOKEN: "isolated-internal",
       RABBITMQ_URL: "",
       ...env,
     },
@@ -183,18 +182,39 @@ async function main() {
   const identity = `http://127.0.0.1:${ip}`,
     core = `http://127.0.0.1:${cp}`,
     gateway = `http://127.0.0.1:${gp}`;
+  const clients = ["booking-core", "api-gateway"].map((clientId) => ({
+    clientId,
+    clientSecret: `isolated-test-${clientId}-secret00000000`,
+    allowedScopes: ["identity:users:read"],
+    allowedAudiences: ["badminton-identity-api"],
+  }));
+  const bookingReader = {
+    clientId: "system-test-booking-reader",
+    clientSecret: "isolated-system-test-booking-reader-secret",
+    allowedScopes: ["booking:centers:ownership:read"],
+    allowedAudiences: ["badminton-booking-core-api"],
+  };
+  clients.push(bookingReader);
+  const clientEnv = (id) => ({
+    IDENTITY_TOKEN_URL: identity + "/oauth/token",
+    M2M_CLIENT_ID: id,
+    M2M_CLIENT_SECRET: clients.find((client) => client.clientId === id).clientSecret,
+  });
   const identityEnv = {
+    M2M_CLIENTS_JSON: JSON.stringify(clients),
     DATABASE_URL: database + "/identity_w10_test",
     MAILPIT_URL: "http://" + state.mailPort,
     COOKIE_SECURE: "true",
   };
   let identityProcess = await start("identity", ip, identityEnv);
   await start("booking-core", cp, {
+    ...clientEnv("booking-core"),
     DATABASE_URL: database + "/booking_w10_test",
     IDENTITY_INTERNAL_URL: identity,
     IDENTITY_JWKS_URL: identity + "/.well-known/jwks.json",
   });
   await start("api-gateway", gp, {
+    ...clientEnv("api-gateway"),
     IDENTITY_SERVICE_URL: identity,
     IDENTITY_JWKS_URL: identity + "/.well-known/jwks.json",
     BOOKING_CORE_URL: core,
@@ -229,7 +249,7 @@ async function main() {
     customerToken = await login(customer),
     replacementToken = await login(replacement);
   pass(
-    "Identity, Gateway and Core boot with shared internal credentials and real DB-backed login",
+    "Identity, Gateway and Core boot with distinct OAuth clients and real DB-backed login",
   );
   const centerData = {
     name: "Isolated integration center",
@@ -273,6 +293,24 @@ async function main() {
   pass(
     "Only verified active center_manager can be assigned; manager operates the assigned center",
   );
+  const serviceToken = (await request(identity, "POST", "/oauth/token", {
+    grant_type: "client_credentials",
+    client_id: bookingReader.clientId,
+    client_secret: bookingReader.clientSecret,
+    scope: bookingReader.allowedScopes[0],
+    audience: bookingReader.allowedAudiences[0],
+  })).access_token;
+  const lookup = await request(core, "GET", `/internal/booking/centers/${center.id}/ownership`,
+    undefined, serviceToken);
+  assert.equal(lookup.managerId, manager.id);
+  await request(core, "GET", `/internal/booking/centers/${center.id}/customers?date=2030-01-08`,
+    undefined, serviceToken, 403);
+  await request(identity, "GET", `/internal/identity/users/${manager.id}`,
+    undefined, serviceToken, 401);
+  await request(identity, "GET", "/api/v1/me", undefined, serviceToken, 401);
+  await request(core, "GET", "/api/v1/bookings/me", undefined, serviceToken, 401);
+  await request(gateway, "GET", "/api/identity/me", undefined, serviceToken, 401);
+  pass("A real Identity-issued M2M JWT is accepted by Booking Core only for its audience and route scope");
   const otherToken = await login(otherCustomer);
   const otherCenter = await request(
     core,

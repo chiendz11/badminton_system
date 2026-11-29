@@ -89,6 +89,7 @@ function respondWithSession(
   const profile = publicUser(user);
   const accessToken = jwt.sign(
     {
+      token_use: "user",
       role: user.role,
       authVersion: user.authVersion,
       name: profile.name,

@@ -1,3 +1,4 @@
+import { oauthRouter } from "./oauth";
 import "dotenv/config";
 import { Prisma, PrismaClient } from "../generated/client";
 import { configuration } from "./config/environment";
@@ -90,6 +91,7 @@ const app = createApp(
     config.mailpit && mailpitRoleNotice(config.mailpit),
   ),
   config.signing.jwks,
+  oauthRouter(config),
 );
 const stopOutbox = config.rabbitmqUrl
   ? startOutbox(

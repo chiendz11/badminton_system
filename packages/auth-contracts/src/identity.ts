@@ -21,10 +21,10 @@ export class IdentityLookupError extends Error {
 export async function readIdentityAccount(
   userId: string,
   origin: string | undefined,
-  serviceToken: string | undefined,
+  getToken: (() => Promise<string>) | undefined,
   transport: typeof fetch = fetch,
 ): Promise<IdentityAccount> {
-  if (!origin || !serviceToken) throw new IdentityLookupError(503);
+  if (!origin || !getToken) throw new IdentityLookupError(503);
   try {
     const base = new URL(origin);
     if (
@@ -41,7 +41,7 @@ export async function readIdentityAccount(
         .href,
       {
         headers: {
-          "x-internal-token": serviceToken,
+          Authorization: "Bearer " + await getToken(),
           "Cache-Control": "no-store",
         },
         redirect: "error",
