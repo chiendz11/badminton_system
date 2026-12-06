@@ -13,6 +13,7 @@ import helmet from "helmet";
 import { timingSafeEqual } from "node:crypto";
 import { ZodError } from "zod";
 import { contentRoutes } from "./routes/content.route";
+import { commerceRoutes } from "./routes/commerce.route";
 import { configuration, type GatewayConfig } from "./configs/environment";
 import { BookingCoreClient } from "./clients/booking-core.client";
 import { authenticate } from "./middleware/authenticate.middleware";
@@ -107,6 +108,7 @@ export function createApp(
   app.use("/api", contentRoutes(config, transport));
   app.use("/api", aiRoutes(config, transport));
   app.use("/api", bookingRoutes(new BookingAdapter(core)));
+  app.use("/api", commerceRoutes(config, transport));
   app.use((_req, _res, next) =>
     next(new GatewayError(404, "Route không thuộc Booking Core gateway")),
   );

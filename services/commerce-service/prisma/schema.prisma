@@ -1,0 +1,205 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StockMovementType {
+  IMPORT
+  SALE
+  ADJUSTMENT
+}
+
+enum PaymentMethod {
+  CASH
+  EXTERNAL_REFERENCE
+}
+
+enum SaleStatus {
+  COMPLETED
+}
+
+enum ContractPackageType {
+  MONTHLY_3
+  MONTHLY_6
+  YEARLY_1
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+}
+
+model Product {
+  id                 String             @id @default(uuid()) @db.Uuid
+  name               String             @db.VarChar(200)
+  barcode            String?            @unique @db.VarChar(128)
+  price              Int
+  currency           String             @default("VND") @db.VarChar(3)
+  unitSell           String             @db.VarChar(40)
+  unitImportQuantity Int                @default(1)
+  active             Boolean            @default(true)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @db.Timestamptz(3)
+
+  balances           InventoryBalance[]
+  movements          StockMovement[]
+  saleItems          SaleItem[]
+  receiptItems       StockReceiptItem[]
+
+  @@map("products")
+}
+
+model InventoryBalance {
+  id        String   @id @default(uuid()) @db.Uuid
+  centerId  String   @db.Uuid
+  productId String   @db.Uuid
+  quantity  Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([centerId, productId])
+  @@index([centerId])
+  @@map("inventory_balances")
+}
+
+model StockReceipt {
+  id        String             @id @default(uuid()) @db.Uuid
+  centerId  String             @db.Uuid
+  supplier  String?            @db.VarChar(200)
+  totalCost Int
+  currency  String             @default("VND") @db.VarChar(3)
+  actorId   String             @db.VarChar(128)
+  createdAt DateTime           @default(now()) @db.Timestamptz(3)
+
+  items     StockReceiptItem[]
+
+  @@index([centerId, createdAt])
+  @@map("stock_receipts")
+}
+
+model StockReceiptItem {
+  id                 String       @id @default(uuid()) @db.Uuid
+  receiptId          String       @db.Uuid
+  productId          String       @db.Uuid
+  quantityImport     Int
+  unitImportQuantity Int
+  importPrice        Int
+  addedSellUnits     Int
+
+  receipt            StockReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  product            Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("stock_receipt_items")
+}
+
+model StockMovement {
+  id           String            @id @default(uuid()) @db.Uuid
+  centerId     String            @db.Uuid
+  productId    String            @db.Uuid
+  type         StockMovementType
+  delta        Int
+  balanceAfter Int
+  actorId      String            @db.VarChar(128)
+  referenceId  String            @db.Uuid
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+
+  product      Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([centerId, productId, createdAt])
+  @@map("stock_movements")
+}
+
+model Sale {
+  id            String        @id @default(uuid()) @db.Uuid
+  centerId      String        @db.Uuid
+  cashierUserId String        @db.VarChar(128)
+  totalAmount   Int
+  currency      String        @default("VND") @db.VarChar(3)
+  paymentMethod PaymentMethod
+  status        SaleStatus    @default(COMPLETED)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+
+  items         SaleItem[]
+  invoice       Invoice?
+
+  @@index([centerId, createdAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id         String  @id @default(uuid()) @db.Uuid
+  saleId     String  @db.Uuid
+  productId  String  @db.Uuid
+  quantity   Int
+  unitPrice  Int
+  totalPrice Int
+
+  sale       Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product    Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("sale_items")
+}
+
+model Invoice {
+  id            String   @id @default(uuid()) @db.Uuid
+  saleId        String   @unique @db.Uuid
+  invoiceNumber String   @unique @db.VarChar(64)
+  totalAmount   Int
+  currency      String   @default("VND") @db.VarChar(3)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  sale          Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@map("invoices")
+}
+
+model PartnerContract {
+  id          String              @id @default(uuid()) @db.Uuid
+  centerId    String              @db.Uuid
+  managerId   String              @db.VarChar(128)
+  packageType ContractPackageType
+  startDate   String              @db.VarChar(10)
+  endDate     String              @db.VarChar(10)
+  monthlyFee  Int
+  status      ContractStatus      @default(ACTIVE)
+  statusNote  String?             @db.VarChar(1000)
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@index([centerId, status])
+  @@map("partner_contracts")
+}
+
+model IdempotencyRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorId        String   @db.VarChar(128)
+  operation      String   @db.VarChar(64)
+  idempotencyKey String   @db.VarChar(128)
+  requestHash    String   @db.VarChar(64)
+  responseStatus Int
+  responseBody   Json
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([actorId, operation, idempotencyKey])
+  @@map("idempotency_records")
+}
+
+model OutboxEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  type          String    @db.VarChar(128)
+  aggregateId   String    @db.Uuid
+  correlationId String?   @db.VarChar(128)
+  payload       Json
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt   DateTime? @db.Timestamptz(3)
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+}

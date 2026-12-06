@@ -8,6 +8,8 @@ export interface GatewayConfig {
   aiTimeout?: number;
   contentUrl?: string;
   contentTimeout?: number;
+  commerceUrl?: string;
+  commerceTimeout?: number;
   identityJwksUrl: string;
   issuer: string;
   audience: string;
@@ -66,6 +68,11 @@ export function configuration(): GatewayConfig {
     "CONTENT_SERVICE_URL",
   );
 
+  const commerceUrl = validateHttpOrigin(
+    process.env.COMMERCE_SERVICE_URL || "http://localhost:3003",
+    "COMMERCE_SERVICE_URL",
+  );
+
   const aiTimeout = Number(process.env.AI_UPSTREAM_TIMEOUT_MS || 45000);
   if (!Number.isInteger(aiTimeout) || aiTimeout < 100 || aiTimeout > 60000) {
     throw Error("Invalid AI timeout");
@@ -81,6 +88,18 @@ export function configuration(): GatewayConfig {
     contentTimeout > 30000
   ) {
     throw Error("Invalid Content timeout");
+  }
+
+  const commerceTimeout = Number(
+    process.env.COMMERCE_UPSTREAM_TIMEOUT_MS || 5000,
+  );
+
+  if (
+    !Number.isInteger(commerceTimeout) ||
+    commerceTimeout < 100 ||
+    commerceTimeout > 30000
+  ) {
+    throw Error("Invalid Commerce timeout");
   }
 
   const identityJwksUrl = validateJwksUrl(process.env.IDENTITY_JWKS_URL || identityUrl + JWKS_PATH);
@@ -102,6 +121,8 @@ export function configuration(): GatewayConfig {
     aiTimeout,
     contentUrl,
     contentTimeout,
+    commerceUrl,
+    commerceTimeout,
     identityJwksUrl,
     metricsToken,
     timeout,
