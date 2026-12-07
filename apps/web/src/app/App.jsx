@@ -31,6 +31,9 @@ const MyBookings = lazy(
 const BookingAssistant = lazy(
   () => import("../features/assistant/pages/BookingAssistant.tsx"),
 );
+const MyContractPage = lazy(
+  () => import("../features/commerce/pages/MyContractPage.jsx"),
+);
 
 export default function App() {
   return (
@@ -55,6 +58,7 @@ export default function App() {
             <Route path="/centers" element={<Centers />} />
             <Route path="/booking" element={<Booking />} />
             <Route path="/my-bookings" element={<MyBookings />} />
+            <Route path="/my-contract" element={<MyContractPage />} />
             <Route
               path="/profile"
               element={<Profile />}

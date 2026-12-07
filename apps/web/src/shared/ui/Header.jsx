@@ -144,6 +144,18 @@ const Header = () => {
                   </Link>
                 </li>
 
+                {user?.role === "center_manager" && (
+                  <li>
+                    <Link
+                      to="/my-contract"
+                      onClick={closeMenu}
+                      className={navLinkClass}
+                    >
+                      Hợp đồng
+                    </Link>
+                  </li>
+                )}
+
                 {/* --- PHẦN NÚT THÔNG BÁO & USER --- */}
                 {user ? (
                   <li className="relative ml-2">
