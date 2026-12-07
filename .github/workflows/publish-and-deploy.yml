@@ -19,6 +19,7 @@ on:
       - 'apps/web/**'
       - 'apps/admin/**'
       - 'packages/**'
+      - 'services/commerce-service/**'
 
 permissions:
   contents: write
@@ -86,6 +87,18 @@ jobs:
             image: badminton-admin
             target: ""
             build_args: ""
+          - name: commerce-service
+            context: .
+            dockerfile: services/commerce-service/Dockerfile
+            image: badminton-commerce-service
+            target: ""
+            build_args: ""
+          - name: commerce-service-migrations
+            context: .
+            dockerfile: services/commerce-service/Dockerfile
+            image: badminton-commerce-service-migrations
+            target: migrate
+            build_args: ""  
 
     steps:
       - name: Checkout code

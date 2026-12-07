@@ -23,6 +23,7 @@ export default function AdminLayout() {
     <>
       <div className="flex justify-end items-center gap-4 px-6 py-3 bg-white border-b border-emerald-100">
         <span>{admin.name}</span>
+        <Link to="/commerce">POS & Hợp đồng</Link>
         {admin.role === "super_admin" && <Link to="/users">Quản lý người dùng</Link>}
         <button
           type="button"

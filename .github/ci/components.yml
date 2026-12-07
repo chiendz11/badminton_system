@@ -59,6 +59,7 @@ components:
       - notification_api
       - storage_api
       - ai_api
+      - commerce_service
     enabled: true
   identity_api:
     path: contracts/identity
@@ -151,6 +152,18 @@ components:
       - observability
     docker: true
     enabled: true
+  commerce_service:
+    path: services/commerce-service
+    runtime: node
+    database: postgres
+    prisma: true
+    depends_on:
+      - commerce_api
+      - events
+      - auth_contracts
+      - observability
+    docker: true
+    enabled: true  
   ai:
     path: services/ai-service
     runtime: python

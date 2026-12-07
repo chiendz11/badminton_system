@@ -28,6 +28,9 @@ const CenterStatus = lazy(
 const CenterManagement = lazy(
   () => import("../features/centers/pages/CenterManagement.jsx"),
 );
+const CommerceAdminPage = lazy(
+  () => import("../features/commerce/pages/CommerceAdminPage.jsx"),
+);
 
 export default function App() {
   return (
@@ -50,6 +53,7 @@ export default function App() {
                 path="/create-fixed-booking"
                 element={<CreateFixedBooking />}
               />
+              <Route path="/commerce" element={<CommerceAdminPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
