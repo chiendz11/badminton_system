@@ -1,0 +1,43 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
+import { AuthGuard } from "../../common/auth/auth.guard";
+import { AuthRequest } from "../../common/auth/auth.types";
+import { CheckoutDto } from "./dto/payment.dto";
+import { PaymentsService } from "./payments.service";
+
+const uuid = new ParseUUIDPipe({ version: "4" });
+
+@Controller("api/v1/payments")
+export class PaymentsController {
+  constructor(
+    @Inject(PaymentsService) private readonly service: PaymentsService,
+  ) {}
+
+  @Post("checkout")
+  @UseGuards(AuthGuard)
+  @HttpCode(201)
+  checkout(
+    @Req() req: AuthRequest,
+    @Body() data: CheckoutDto,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.service.checkout(req.actor, data.bookingId, key);
+  }
+
+  @Get(":paymentAttemptId")
+  @UseGuards(AuthGuard)
+  status(@Req() req: AuthRequest, @Param("paymentAttemptId", uuid) id: string) {
+    return this.service.get(req.actor, id);
+  }
+}

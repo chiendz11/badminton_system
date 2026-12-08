@@ -29,7 +29,10 @@ const ModalConfirmation = ({
 
   return (
     <div
-      className="fixed inset-0 flex items-center justify-center z-50"
+      // Above the fixed site header (z-index 1000 in header.css).
+      className="fixed inset-0 flex items-center justify-center z-[1100]"
+      role="dialog"
+      aria-modal="true"
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
     >

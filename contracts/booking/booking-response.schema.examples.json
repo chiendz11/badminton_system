@@ -11,30 +11,10 @@
         {
           "courtId": "22222222-2222-4222-8222-222222222221",
           "courtName": "Sân 1",
-          "slots": [600, 660],
-          "price": 160000
-        }
-      ],
-      "reservationId": "33333333-3333-4333-8333-333333333333",
-      "centerName": "Test Center",
-      "userName": "Khách Demo",
-      "type": "DAILY",
-      "createdAt": "2030-01-07T10:00:00.000Z"
-    }
-  ],
-  "invalid": [
-    {
-      "id": "44444444-4444-4444-8444-444444444444",
-      "centerId": "11111111-1111-4111-8111-111111111111",
-      "userId": "demo-customer",
-      "date": "2030-01-08",
-      "status": "PAID",
-      "totalPrice": 160000,
-      "selections": [
-        {
-          "courtId": "22222222-2222-4222-8222-222222222221",
-          "courtName": "Sân 1",
-          "slots": [600, 660],
+          "slots": [
+            600,
+            660
+          ],
           "price": 160000
         }
       ],
@@ -55,7 +35,98 @@
         {
           "courtId": "22222222-2222-4222-8222-222222222221",
           "courtName": "Sân 1",
-          "slots": [600, 660],
+          "slots": [
+            600,
+            660
+          ],
+          "price": 160000
+        }
+      ],
+      "reservationId": "33333333-3333-4333-8333-333333333333",
+      "centerName": "Test Center",
+      "userName": "Khách Demo",
+      "type": "DAILY",
+      "createdAt": "2030-01-07T10:00:00.000Z",
+      "paymentStatus": "UNPAID",
+      "passPost": {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "status": "ACTIVE",
+        "resalePrice": 120000,
+        "interestCount": 2
+      },
+      "pendingPayment": {
+        "paymentAttemptId": "66666666-6666-4666-8666-666666666666",
+        "expiresAt": "2030-01-07T10:15:00.000Z",
+        "checkoutUrl": "https://pay.payos.vn/web/abc123"
+      }
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "centerId": "11111111-1111-4111-8111-111111111111",
+      "userId": "demo-customer",
+      "date": "2030-01-08",
+      "status": "CONFIRMED",
+      "totalPrice": 160000,
+      "selections": [
+        {
+          "courtId": "22222222-2222-4222-8222-222222222221",
+          "courtName": "Sân 1",
+          "slots": [
+            600,
+            660
+          ],
+          "price": 160000
+        }
+      ],
+      "reservationId": "33333333-3333-4333-8333-333333333333",
+      "centerName": "Test Center",
+      "userName": "Khách Demo",
+      "type": "DAILY",
+      "createdAt": "2030-01-07T10:00:00.000Z",
+      "passPost": null,
+      "pendingPayment": null
+    }
+  ],
+  "invalid": [
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "centerId": "11111111-1111-4111-8111-111111111111",
+      "userId": "demo-customer",
+      "date": "2030-01-08",
+      "status": "PAID",
+      "totalPrice": 160000,
+      "selections": [
+        {
+          "courtId": "22222222-2222-4222-8222-222222222221",
+          "courtName": "Sân 1",
+          "slots": [
+            600,
+            660
+          ],
+          "price": 160000
+        }
+      ],
+      "reservationId": "33333333-3333-4333-8333-333333333333",
+      "centerName": "Test Center",
+      "userName": "Khách Demo",
+      "type": "DAILY",
+      "createdAt": "2030-01-07T10:00:00.000Z"
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "centerId": "11111111-1111-4111-8111-111111111111",
+      "userId": "demo-customer",
+      "date": "2030-01-08",
+      "status": "CONFIRMED",
+      "totalPrice": 160000,
+      "selections": [
+        {
+          "courtId": "22222222-2222-4222-8222-222222222221",
+          "courtName": "Sân 1",
+          "slots": [
+            600,
+            660
+          ],
           "price": 160000
         }
       ],
@@ -64,6 +135,76 @@
       "userName": "Khách Demo",
       "type": "PASS",
       "createdAt": "2030-01-07T10:00:00.000Z"
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "centerId": "11111111-1111-4111-8111-111111111111",
+      "userId": "demo-customer",
+      "date": "2030-01-08",
+      "status": "CONFIRMED",
+      "totalPrice": 160000,
+      "selections": [
+        {
+          "courtId": "22222222-2222-4222-8222-222222222221",
+          "courtName": "Sân 1",
+          "slots": [
+            600,
+            660
+          ],
+          "price": 160000
+        }
+      ],
+      "reservationId": "33333333-3333-4333-8333-333333333333",
+      "centerName": "Test Center",
+      "userName": "Khách Demo",
+      "type": "DAILY",
+      "createdAt": "2030-01-07T10:00:00.000Z",
+      "paymentStatus": "UNPAID",
+      "passPost": {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "status": "PENDING",
+        "resalePrice": 120000,
+        "interestCount": 2
+      },
+      "pendingPayment": {
+        "paymentAttemptId": "66666666-6666-4666-8666-666666666666",
+        "expiresAt": "2030-01-07T10:15:00.000Z",
+        "checkoutUrl": "https://pay.payos.vn/web/abc123"
+      }
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "centerId": "11111111-1111-4111-8111-111111111111",
+      "userId": "demo-customer",
+      "date": "2030-01-08",
+      "status": "CONFIRMED",
+      "totalPrice": 160000,
+      "selections": [
+        {
+          "courtId": "22222222-2222-4222-8222-222222222221",
+          "courtName": "Sân 1",
+          "slots": [
+            600,
+            660
+          ],
+          "price": 160000
+        }
+      ],
+      "reservationId": "33333333-3333-4333-8333-333333333333",
+      "centerName": "Test Center",
+      "userName": "Khách Demo",
+      "type": "DAILY",
+      "createdAt": "2030-01-07T10:00:00.000Z",
+      "paymentStatus": "UNPAID",
+      "passPost": {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "status": "ACTIVE",
+        "resalePrice": 120000,
+        "interestCount": 2
+      },
+      "pendingPayment": {
+        "paymentAttemptId": "66666666-6666-4666-8666-666666666666"
+      }
     }
   ]
 }

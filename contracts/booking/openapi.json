@@ -3,7 +3,7 @@
   "info": {
     "title": "Badminton Booking Core",
     "version": "1.1.0-proposed",
-    "description": "Current Booking Core API plus explicitly proposed payment/pass operations. Proposed operations are not implemented; x-implementation-status distinguishes them. Current runtime baseline is 1.0.0."
+    "description": "Current Booking Core API plus pass marketplace and PayOS payment operations. x-implementation-status marks each operation; remaining proposed operations are not implemented. Current runtime baseline is 1.0.0."
   },
   "servers": [
     {
@@ -336,6 +336,9 @@
           },
           "409": {
             "description": "Xung đột lịch hoặc yêu cầu"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
           }
         },
         "security": [
@@ -476,7 +479,40 @@
         "operationId": "get__bookings_me",
         "responses": {
           "200": {
-            "description": "Thành công"
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Booking"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "limit"
+                  ]
+                }
+              }
+            }
           },
           "400": {
             "description": "Dữ liệu không hợp lệ"
@@ -496,7 +532,8 @@
             "bearerAuth": []
           }
         ],
-        "x-implementation-status": "implemented"
+        "x-implementation-status": "implemented",
+        "description": "Bookings owned by the caller (Booking.ownerUserId), hidden ones excluded. Each item is a Booking with the owner-only fields passPost (caller's latest pass post on the booking, or null) and pendingPayment (resumable PENDING PayOS link, or null)."
       }
     },
     "/bookings/me/stats": {
@@ -696,7 +733,14 @@
         "summary": "Read bookings/active reservations with actor scope",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
           },
           "401": {
             "description": "Bearer required"
@@ -716,7 +760,8 @@
             }
           }
         ],
-        "x-implementation-status": "implemented"
+        "x-implementation-status": "implemented",
+        "description": "Current owner, assigned center manager or super_admin. The owner's view also has passPost and pendingPayment (see Booking); managers get the booking without them."
       },
       "delete": {
         "summary": "Hide completed/cancelled owner history; preserve audit rows",
@@ -752,12 +797,12 @@
           "Pass"
         ],
         "summary": "List pass posts",
-        "description": "PROPOSED — not implemented. Public only ACTIVE; historical/private records require actor scope.",
-        "x-delivery-status": "proposed",
+        "description": "Public: only ACTIVE posts whose expiresAt is still in the future, newest first, cursor pagination. `mine=true` or a non-ACTIVE `status` requires a bearer token and returns only the caller's own posts as seller. Authenticated callers also receive `viewerInterested`.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Public only ACTIVE; historical/private records require actor scope.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -796,7 +841,12 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "security": [],
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/XRequestId"
@@ -834,6 +884,19 @@
             }
           },
           {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "description": "true: only the caller's own posts (requires bearer).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -853,7 +916,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "x-gateway-path": "/api/booking/pass-posts"
       },
@@ -863,12 +926,12 @@
           "Pass"
         ],
         "summary": "Post a booking",
-        "description": "PROPOSED — not implemented. Current booking owner; CONFIRMED, not started, one post/booking; server determines seller/expiry.",
-        "x-delivery-status": "proposed",
+        "description": "Current booking owner (Booking.ownerUserId) only. Booking must be CONFIRMED, now < expiresAt (earliest slot start − 60 minutes, Asia/Ho_Chi_Minh), and have no other ACTIVE post (partial unique index; CANCELLED/EXPIRED/SOLD posts do not block reposting). Server sets seller, expiry and snapshot. Non-owner 403; not CONFIRMED, past cutoff or existing ACTIVE post 409. Same Idempotency-Key and body returns the same post; different body 409. Emits booking.pass-created.v1.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Current booking owner; CONFIRMED, not started, one post/booking; server determines seller/expiry.",
         "responses": {
           "201": {
-            "description": "Proposed success response",
+            "description": "Success",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -899,6 +962,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -925,7 +991,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -942,12 +1008,12 @@
           "Pass"
         ],
         "summary": "Read pass post",
-        "description": "PROPOSED — not implemented. Public non-PII post fields; no interest roster in public response.",
-        "x-delivery-status": "proposed",
+        "description": "Public non-PII post fields; no interest roster. An ACTIVE post past expiresAt is reported as EXPIRED.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Public non-PII post fields; no interest roster in public response.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -986,7 +1052,12 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "security": [],
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "postId",
@@ -1001,9 +1072,95 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "x-gateway-path": "/api/booking/pass-posts/{postId}"
+      },
+      "patch": {
+        "operationId": "updatePassPost",
+        "tags": [
+          "Pass"
+        ],
+        "summary": "Edit pass post price/description",
+        "description": "Seller only (403 otherwise). Only an ACTIVE post before its cutoff can be edited; SOLD/CANCELLED 409, past cutoff expires the post (emits booking.pass-closed.v1) and returns 409. Body has resalePrice and/or description with the same rules as creation; an empty body is 400. Runs under the same centre advisory lock and version compare-and-set as cancel/transfer, so an edit racing a transfer either commits before it (the transfer then sells the edited post) or gets 409. A change increments version; sending the current values is a no-op that returns the post unchanged. No domain event is emitted (contracts/events has no pass-updated type).",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Seller only; ACTIVE before cutoff; same lock and version CAS as transfer/cancel.",
+        "responses": {
+          "200": {
+            "description": "Updated post",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassPost"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 1; pass module Người 2",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/booking/pass-posts/{postId}",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassUpdate"
+              }
+            }
+          }
+        }
       },
       "delete": {
         "operationId": "cancelPassPost",
@@ -1011,8 +1168,8 @@
           "Pass"
         ],
         "summary": "Cancel pass post",
-        "description": "PROPOSED — not implemented. Seller only; ACTIVE to CANCELLED; replay CANCELLED returns 204, SOLD/EXPIRED 409.",
-        "x-delivery-status": "proposed",
+        "description": "Seller only (403 otherwise). ACTIVE to CANCELLED and emits booking.pass-closed.v1; replay on CANCELLED returns 204; SOLD/EXPIRED 409. Booking ownership is never changed.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Seller only; ACTIVE to CANCELLED; replay CANCELLED returns 204, SOLD/EXPIRED 409.",
         "responses": {
           "204": {
@@ -1062,7 +1219,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1079,8 +1236,8 @@
           "Pass"
         ],
         "summary": "Add own interest",
-        "description": "PROPOSED — not implemented. Actor != seller; ACTIVE post; idempotent, unique post/actor.",
-        "x-delivery-status": "proposed",
+        "description": "Actor != seller (403); post must be ACTIVE and before expiresAt (409). Idempotent, unique post/actor; displayName is taken from the caller's token. booking.pass-interest-added.v1 is emitted only the first time a given person becomes interested in a given post: removing the interest and adding it again stores the interest but emits nothing.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Actor != seller; ACTIVE post; idempotent, unique post/actor.",
         "responses": {
           "204": {
@@ -1130,7 +1287,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1145,8 +1302,8 @@
           "Pass"
         ],
         "summary": "Remove own interest",
-        "description": "PROPOSED — not implemented. Own interest only; idempotent even if absent.",
-        "x-delivery-status": "proposed",
+        "description": "Removes the caller's own interest; idempotent if absent. Same state rules as adding: only an ACTIVE post before its cutoff (SOLD/CANCELLED/EXPIRED 409, so the roster of a closed post stays as it was; past cutoff expires the post, emits booking.pass-closed.v1 and returns 409).",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Own interest only; idempotent even if absent.",
         "responses": {
           "204": {
@@ -1196,7 +1353,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1213,12 +1370,12 @@
           "Pass"
         ],
         "summary": "List interested users",
-        "description": "PROPOSED — not implemented. Seller only, minimal user info.",
-        "x-delivery-status": "proposed",
+        "description": "Seller only (403 otherwise); minimal user info, oldest first, cursor pagination.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Seller only, minimal user info.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -1290,7 +1447,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1307,12 +1464,12 @@
           "Pass"
         ],
         "summary": "Transfer booking ownership",
-        "description": "PROPOSED — not implemented. Current seller; active interested receiver != seller; local ACID booking/post/audit/outbox, slots unchanged.",
-        "x-delivery-status": "proposed",
+        "description": "Current seller only (403). receiverUserId != seller (400), active Identity account and already interested (409). In one transaction under the center advisory lock: CAS post ACTIVE+version to SOLD, move Booking.ownerUserId from seller to receiver (Reservation.userId keeps the original creator), write PassTransfer audit and booking.pass-transferred.v1. Under the booking's payment lock, every PENDING payment attempt of the booking (the seller's open checkout links) becomes EXPIRED in the same transaction: the receiver can check out at once, the seller's booking view no longer offers pendingPayment, and a late provider payment on an old link goes to REQUIRES_RECONCILIATION (booking.payment-reconciliation.v1) without marking the booking paid or emitting booking.payment-succeeded.v1. Slots are unchanged. Concurrent transfers: exactly one succeeds, the rest 409. Same Idempotency-Key and body replays the same result; different body 409. Post past expiresAt is expired and 409.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Current seller; active interested receiver != seller; local ACID booking/post/audit/outbox, slots unchanged.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -1343,6 +1500,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -1378,7 +1538,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1395,12 +1555,12 @@
           "Payment"
         ],
         "summary": "Create checkout attempt",
-        "description": "PROPOSED — not implemented. Booking owner; amount from Core, outbound provider call outside DB transaction.",
-        "x-delivery-status": "proposed",
+        "description": "Current booking owner only (403). Booking must be CONFIRMED, UNPAID and not started (409). Amount is the booking totalPrice computed by Core; the body only carries bookingId (unknown fields 400). Creates a PENDING attempt with a sequence-generated PayOS orderCode in a transaction, then calls PayOS outside the transaction and stores checkoutUrl. expiresAt = now + PAYMENT_ATTEMPT_TTL_SECONDS (default 900), capped at the booking start. Same Idempotency-Key and body replays the same attempt; a different body 409. An open, unexpired attempt of the same owner is returned again for a new key. PayOS not configured or unreachable: 503 (the same key may be retried). The browser redirect after payment is not payment proof; poll GET /payments/{paymentAttemptId}.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Booking owner; amount from Core, outbound provider call outside DB transaction.",
         "responses": {
           "201": {
-            "description": "Proposed success response",
+            "description": "Checkout attempt (new or replayed)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -1432,6 +1592,9 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
           "429": {
             "$ref": "#/components/responses/Error429"
           },
@@ -1457,7 +1620,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1474,12 +1637,12 @@
           "Payment"
         ],
         "summary": "Read payment status",
-        "description": "PROPOSED — not implemented. Owner or assigned center manager; browser redirect is not payment proof.",
-        "x-delivery-status": "proposed",
+        "description": "Attempt creator, current booking owner, assigned center manager or super_admin (anyone else gets 404, the same answer as an unknown id, so the existence of an attempt is not revealed). A PENDING attempt past expiresAt is reported as EXPIRED; expiresAt is always returned so the result page can count down. The creator/current owner also receives `booking` (order summary: id, centre, date, courts and slots, total); managers do not. Browser redirect is not payment proof; only the verified webhook/event changes status.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Owner or assigned center manager; browser redirect is not payment proof.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Payment attempt status",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -1501,9 +1664,6 @@
           },
           "401": {
             "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
           },
           "404": {
             "$ref": "#/components/responses/Error404"
@@ -1532,7 +1692,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1542,6 +1702,58 @@
         "x-gateway-path": "/api/booking/payments/{paymentAttemptId}"
       }
     },
+    "/payments/payos/webhook": {
+      "post": {
+        "operationId": "payosWebhook",
+        "tags": [
+          "Payment"
+        ],
+        "summary": "Receive raw PayOS webhook",
+        "description": "Public provider callback without user JWT; must be routed before gateway authentication or straight from ingress. Authenticity is the PayOS checksum signature verified with @payos/node (wrong or missing signature 400). The signature covers only `data`, so the payment result is taken from the signed `data.code` alone (\"00\" = paid, anything else = failed); the unsigned top-level code/success/desc are ignored. A replay of the same transaction (same providerEventId) with different signed content keeps the first outcome and is logged as payment.webhook.conflict. A body that is not valid JSON is 400 with a generic message; a body over 100 kB is 413. The verified data is mapped to a VerifiedPaymentEvent (providerEventId payos:{orderCode}:{reference}) and applied through the same transaction as /internal/booking/payments/verified-events. Valid events, including duplicates already processed, answer 200 so PayOS stops retrying. A signed webhook for an unknown orderCode (for example the PayOS confirm-webhook test) is acknowledged with ignored=true. PayOS not configured: 503.",
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 1; pass module Người 2",
+        "x-gateway-path": "/api/booking/payments/payos/webhook",
+        "x-public": true,
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayosWebhook"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted (processed, duplicate or ignored)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayosWebhookAck"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
     "/internal/booking/payments/verified-events": {
       "post": {
         "operationId": "applyVerifiedPayment",
@@ -1549,12 +1761,12 @@
           "Internal"
         ],
         "summary": "Apply normalized verified provider event",
-        "description": "PROPOSED — not implemented. Service-only Core adapter, after raw webhook signature/canonical bytes and amount/order validation. Not raw PayOS webhook.",
-        "x-delivery-status": "proposed",
+        "description": "Normalized event from a trusted adapter; never the raw PayOS webhook. Requires an M2M JWT for badminton-booking-core-api with scope booking:payments:write. Call directly on the private Booking Core origin, not through the gateway. One transaction: dedupe by providerEventId (same id and content replays 200 with current status, same id with different content 409), PENDING to SUCCEEDED/FAILED, booking paymentStatus PAID on success. Late (attempt EXPIRED or past expiresAt), amount/currency mismatch or extra payments set REQUIRES_RECONCILIATION, emit booking.payment-reconciliation.v1 and never change the booking. providerOrderCode must match the attempt (409); unknown attempt 404.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Service-only Core adapter, after raw webhook signature/canonical bytes and amount/order validation. Not raw PayOS webhook.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Payment attempt status after applying the event",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -1586,6 +1798,9 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
           "429": {
             "$ref": "#/components/responses/Error429"
           },
@@ -1596,9 +1811,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/XRequestId"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
@@ -1613,15 +1825,17 @@
         },
         "security": [
           {
-            "ServiceBearer": []
+            "BookingM2M": [
+              "booking:payments:write"
+            ]
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "servers": [
           {
-            "url": "http://booking-core:3000",
-            "description": "Proposed private service origin; internal endpoint excluded from Gateway."
+            "url": "http://localhost:3000",
+            "description": "Direct Booking Core origin."
           }
         ]
       }
@@ -1633,12 +1847,12 @@
           "Pass"
         ],
         "summary": "Check own booking eligibility for pass",
-        "description": "PROPOSED — not implemented. Owner only, derive eligibility from Core state; PAYMENT_NOT_SETTLED only after payment cutover. No claim that CONFIRMED means paid.",
-        "x-delivery-status": "proposed",
+        "description": "Derived from Core state. Non-owners only receive reasons [NOT_OWNER]. BOOKING_STARTED means now >= earliest slot start − 60 minutes (Asia/Ho_Chi_Minh). PAYMENT_NOT_SETTLED is not emitted until payment cutover; CONFIRMED does not mean paid.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Current booking owner; no booking PII to non-owners.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -1691,7 +1905,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 1; pass module Người 2",
         "security": [
           {
@@ -1981,6 +2195,68 @@
           }
         ]
       }
+    },
+    "/internal/booking/pass-posts/{postId}": {
+      "get": {
+        "operationId": "getInternalPassPost",
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Read minimal pass post state",
+        "description": "Used by Social to open and lock PASS_BOOKING conversations. Requires an M2M JWT for badminton-booking-core-api with scope booking:pass-posts:read (client social-service). Call directly on the private Booking Core endpoint, not through the gateway. An ACTIVE post past expiresAt is reported as EXPIRED.",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pass post state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalPassPost"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "security": [
+          {
+            "BookingM2M": [
+              "booking:pass-posts:read"
+            ]
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "servers": [
+          {
+            "url": "http://localhost:3000",
+            "description": "Direct Booking Core origin."
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2010,7 +2286,9 @@
             "scopes": {
               "booking:centers:ownership:read": "Read the effective manager and owner of a center.",
               "booking:centers:customers:read": "Read recipient identifiers for center notifications.",
-              "booking:reviews:eligibility:read": "Read a user's eligibility to write a review."
+              "booking:reviews:eligibility:read": "Read a user's eligibility to write a review.",
+              "booking:pass-posts:read": "Read minimal pass post state (seller, status, expiry) to bind PASS_BOOKING conversations.",
+              "booking:payments:write": "Apply normalized, already verified payment provider events."
             }
           }
         }
@@ -2067,7 +2345,7 @@
           "resalePrice": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 2147483647
           },
           "currency": {
             "type": "string",
@@ -2098,6 +2376,18 @@
           },
           "bookingSnapshot": {
             "$ref": "#/components/schemas/PassBookingSnapshot"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "interestCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "viewerInterested": {
+            "type": "boolean",
+            "description": "Present only for authenticated callers."
           }
         },
         "required": [
@@ -2202,7 +2492,7 @@
           "resalePrice": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 2147483647
           },
           "description": {
             "type": "string",
@@ -2213,7 +2503,8 @@
           "bookingId",
           "resalePrice"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "resalePrice integer 0..2147483647 (int4); description optional, up to 2000 characters, null is 400."
       },
       "InterestPage": {
         "type": "object",
@@ -2414,6 +2705,14 @@
               "EXPIRED",
               "REQUIRES_RECONCILIATION"
             ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Deadline of the PayOS link; a PENDING attempt past it is reported as EXPIRED."
+          },
+          "booking": {
+            "$ref": "#/components/schemas/PaymentBookingSummary"
           }
         },
         "required": [
@@ -2421,7 +2720,8 @@
           "bookingId",
           "amount",
           "currency",
-          "status"
+          "status",
+          "expiresAt"
         ],
         "additionalProperties": false
       },
@@ -2505,6 +2805,217 @@
             }
           }
         }
+      },
+      "InternalPassPost": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "bookingId",
+          "sellerUserId",
+          "status",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sellerUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SOLD",
+              "EXPIRED",
+              "CANCELLED"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PayosWebhook": {
+        "type": "object",
+        "description": "Raw PayOS webhook body; data is signed with the checksum key.",
+        "required": [
+          "code",
+          "desc",
+          "success",
+          "data",
+          "signature"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "desc": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "orderCode",
+              "amount"
+            ],
+            "properties": {
+              "orderCode": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "description": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              },
+              "transactionDateTime": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "paymentLinkId": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "desc": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "PayosWebhookAck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "received"
+        ],
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "const": true
+          },
+          "ignored": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SUCCEEDED",
+              "FAILED",
+              "EXPIRED",
+              "REQUIRES_RECONCILIATION"
+            ]
+          }
+        }
+      },
+      "PassUpdate": {
+        "type": "object",
+        "description": "At least one field. Same rules as PassCreate: resalePrice integer 0..2147483647 (int4), description up to 2000 characters (blank clears it). null is not accepted for either field (400); omit a field to keep it.",
+        "properties": {
+          "resalePrice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "PaymentBookingSummary": {
+        "type": "object",
+        "description": "Order summary returned by GET /payments/{paymentAttemptId} only to the attempt creator or the current booking owner; never to managers or on the internal verified-events response.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "centerName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "courts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slots": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 24,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1380,
+                    "multipleOf": 60
+                  },
+                  "description": "Slot start minutes from 00:00 Asia/Ho_Chi_Minh, ascending; each slot is 60 minutes."
+                }
+              },
+              "required": [
+                "name",
+                "slots"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Booking total (Reservation.totalPrice) in VND."
+          }
+        },
+        "required": [
+          "id",
+          "centerName",
+          "date",
+          "courts",
+          "amount"
+        ],
+        "additionalProperties": false
       }
     },
     "responses": {
@@ -2570,6 +3081,16 @@
       },
       "Error503": {
         "description": "Dependency unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error413": {
+        "description": "Request body larger than 100 kB",
         "content": {
           "application/json": {
             "schema": {

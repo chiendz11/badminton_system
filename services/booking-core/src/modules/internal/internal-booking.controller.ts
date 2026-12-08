@@ -11,7 +11,10 @@ import {
   UseGuards,
   UnauthorizedException,
 } from "@nestjs/common";
-import { InternalTokenGuard, RequireServiceScope } from "../../common/auth/internal-token.guard";
+import {
+  InternalTokenGuard,
+  RequireServiceScope,
+} from "../../common/auth/internal-token.guard";
 import { calendarDate, vietnamDate } from "../../common/domain/calendar";
 import { Clock } from "../../common/observability/telemetry";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
@@ -89,10 +92,10 @@ export class InternalBookingController {
         status: "CONFIRMED",
         reservation: { centerId, date },
       },
-      select: { reservation: { select: { userId: true } } },
+      select: { ownerUserId: true },
     });
     const userIds = Array.from(
-      new Set(rows.map((row) => row.reservation.userId)),
+      new Set(rows.map((row) => row.ownerUserId)),
     ).sort();
     return { centerId, date, userIds };
   }
@@ -116,7 +119,8 @@ export class InternalBookingController {
     const count = await this.prisma.booking.count({
       where: {
         status: "CONFIRMED",
-        reservation: { centerId, userId: normalizedUserId },
+        ownerUserId: normalizedUserId,
+        reservation: { centerId },
       },
     });
     return {

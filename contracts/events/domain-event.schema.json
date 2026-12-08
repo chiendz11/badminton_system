@@ -1440,6 +1440,90 @@
       },
       "required": ["id", "type", "aggregateId", "createdAt", "schemaVersion", "producer", "correlationId", "payload"],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "type": "string",
+          "const": "booking.payment-succeeded.v1"
+        },
+        "aggregateId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "producer": {
+          "type": "string",
+          "const": "booking-core"
+        },
+        "correlationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "paymentAttemptId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "bookingId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "userId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "currency": {
+              "type": "string",
+              "const": "VND"
+            },
+            "paidAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "paymentAttemptId",
+            "bookingId",
+            "userId",
+            "amount",
+            "currency",
+            "paidAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "aggregateId",
+        "createdAt",
+        "schemaVersion",
+        "producer",
+        "correlationId",
+        "payload"
+      ],
+      "additionalProperties": false
     }
   ]
 }

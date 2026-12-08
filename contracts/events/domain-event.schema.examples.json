@@ -63,6 +63,23 @@
         "daysRemaining": 3,
         "endDate": "2026-11-19"
       }
+    },
+    {
+      "id": "a1104000-0000-4000-8000-000000000090",
+      "type": "booking.payment-succeeded.v1",
+      "aggregateId": "a1104000-0000-4000-8000-000000000091",
+      "createdAt": "2026-12-08T03:00:05Z",
+      "schemaVersion": 1,
+      "producer": "booking-core",
+      "correlationId": "req-example-payment-1",
+      "payload": {
+        "paymentAttemptId": "a1104000-0000-4000-8000-000000000091",
+        "bookingId": "a1104000-0000-4000-8000-000000000092",
+        "userId": "user-payer",
+        "amount": 80000,
+        "currency": "VND",
+        "paidAt": "2026-12-08T03:00:04Z"
+      }
     }
   ],
   "invalid": [
@@ -80,6 +97,57 @@
         "bookingId": "a1104000-0000-4000-8000-000000000002",
         "fromUserId": "user-seller",
         "toUserId": "user-buyer"
+      }
+    },
+    {
+      "id": "a1104000-0000-4000-8000-000000000090",
+      "type": "booking.payment-succeeded.v1",
+      "aggregateId": "a1104000-0000-4000-8000-000000000091",
+      "createdAt": "2026-12-08T03:00:05Z",
+      "schemaVersion": 1,
+      "producer": "booking-core",
+      "correlationId": "req-example-payment-1",
+      "payload": {
+        "paymentAttemptId": "a1104000-0000-4000-8000-000000000091",
+        "bookingId": "a1104000-0000-4000-8000-000000000092",
+        "userId": "user-payer",
+        "amount": 80000,
+        "currency": "USD",
+        "paidAt": "2026-12-08T03:00:04Z"
+      }
+    },
+    {
+      "id": "a1104000-0000-4000-8000-000000000090",
+      "type": "booking.payment-succeeded.v1",
+      "aggregateId": "a1104000-0000-4000-8000-000000000091",
+      "createdAt": "2026-12-08T03:00:05Z",
+      "schemaVersion": 1,
+      "producer": "booking-core",
+      "correlationId": "req-example-payment-1",
+      "payload": {
+        "paymentAttemptId": "a1104000-0000-4000-8000-000000000091",
+        "bookingId": "a1104000-0000-4000-8000-000000000092",
+        "userId": "user-payer",
+        "amount": 80000,
+        "currency": "VND",
+        "paidAt": "2026-12-08T03:00:04Z",
+        "reason": "extra"
+      }
+    },
+    {
+      "id": "a1104000-0000-4000-8000-000000000090",
+      "type": "booking.payment-succeeded.v1",
+      "aggregateId": "a1104000-0000-4000-8000-000000000091",
+      "createdAt": "2026-12-08T03:00:05Z",
+      "schemaVersion": 1,
+      "producer": "booking-core",
+      "correlationId": "req-example-payment-1",
+      "payload": {
+        "paymentAttemptId": "a1104000-0000-4000-8000-000000000091",
+        "userId": "user-payer",
+        "amount": 80000,
+        "currency": "VND",
+        "paidAt": "2026-12-08T03:00:04Z"
       }
     }
   ]

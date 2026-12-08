@@ -22,7 +22,11 @@ const Header = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (openLogin) navigate({ pathname, search, hash }, { replace: true, state: null });
+    if (!openLogin) return;
+    // Pages that need a session (Chợ Pass, Tin nhắn...) ask for login this way
+    // while the Header is already mounted.
+    setIsLoginOpen(true);
+    navigate({ pathname, search, hash }, { replace: true, state: null });
   }, [openLogin, navigate, pathname, search, hash]);
 
   const DEFAULT_AVATAR_URL =
@@ -141,6 +145,16 @@ const Header = () => {
                     className={navLinkClass}
                   >
                     Trợ lý đặt sân
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    to="/pass-market"
+                    onClick={closeMenu}
+                    className={navLinkClass}
+                  >
+                    Chợ Pass
                   </Link>
                 </li>
 

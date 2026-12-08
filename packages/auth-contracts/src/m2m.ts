@@ -12,6 +12,8 @@ export const M2M_SCOPES = {
   bookingOwnershipRead: "booking:centers:ownership:read",
   bookingCustomersRead: "booking:centers:customers:read",
   bookingReviewEligibilityRead: "booking:reviews:eligibility:read",
+  bookingPassPostsRead: "booking:pass-posts:read",
+  bookingPaymentsWrite: "booking:payments:write",
 } as const;
 
 export const M2M_TTL_SECONDS = 300;
@@ -33,6 +35,8 @@ export function scopesFor(audience: string): readonly string[] {
       M2M_SCOPES.bookingOwnershipRead,
       M2M_SCOPES.bookingCustomersRead,
       M2M_SCOPES.bookingReviewEligibilityRead,
+      M2M_SCOPES.bookingPassPostsRead,
+      M2M_SCOPES.bookingPaymentsWrite,
     ];
   return [];
 }

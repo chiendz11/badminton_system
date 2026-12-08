@@ -122,6 +122,11 @@ beforeEach(async () => {
   publishedEnvelopes.length = 0;
   await db.$transaction([
     db.outboxEvent.deleteMany(),
+    db.paymentProviderEvent.deleteMany(),
+    db.paymentAttempt.deleteMany(),
+    db.passTransfer.deleteMany(),
+    db.passInterest.deleteMany(),
+    db.passPost.deleteMany(),
     db.bookingReminder.deleteMany(),
     db.booking.deleteMany(),
     db.slotAllocation.deleteMany(),
@@ -562,7 +567,7 @@ test("loyalty discounts come from signed claims and combined court reservations 
   expect(response.body.totalPrice).toBe(136000);
   expect(response.body.discountAmount).toBe(24000);
 });
-test("pass and payment endpoints are outside this service", async () => {
+test("legacy pass/payment routes are not served", async () => {
   await request(app.getHttpServer()).post("/api/v1/payments").expect(404);
   await request(app.getHttpServer()).get("/api/v1/passes").expect(404);
   await request(app.getHttpServer())

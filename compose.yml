@@ -58,11 +58,22 @@ services:
       M2M_CLIENT_ID: booking-core
       M2M_CLIENT_SECRET: ${BOOKING_M2M_CLIENT_SECRET:-local-booking-m2m-secret-change-me-0002}
       CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:8082,http://localhost:8083,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:8082,http://127.0.0.1:8083
+      # Outbox relay → shared broker (pass/payment/booking events for downstream consumers)
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://identity:identity_local@rabbitmq:5672}
+      RABBITMQ_EXCHANGE: badminton.events
+      # PayOS: real keys come only from the host environment / secret manager. Empty → checkout answers 503.
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-http://localhost:8082/payments/return}
+      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-http://localhost:8082/payments/cancel}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
       migrate:
         condition: service_completed_successfully
+      identity-rabbitmq:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -174,6 +185,27 @@ services:
       timeout: 5s
       retries: 10
 
+  # Public HTTPS tunnel so PayOS can deliver webhooks to a local stack.
+  # Opt-in: docker compose --profile payos-tunnel up -d
+  # Points at the gateway (not Core) so /internal/* stays unreachable from the internet.
+  # PayOS dashboard webhook URL: https://${NGROK_DOMAIN}/api/booking/payments/payos/webhook
+  ngrok:
+    image: ngrok/ngrok:3
+    profiles: [payos-tunnel]
+    restart: on-failure:5
+    command:
+      - http
+      - --url=${NGROK_DOMAIN:-}
+      - --log=stdout
+      - gateway:8081
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      gateway:
+        condition: service_healthy
+
   # ======================================
   # IDENTITY DATABASE & SERVICE
   # ======================================
@@ -182,8 +214,14 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  # Shared event broker (topic exchange badminton.events) for identity and
+  # booking-core. Service name kept for compatibility; "rabbitmq" is an alias.
   identity-rabbitmq:
     image: rabbitmq:4-alpine
+    networks:
+      default:
+        aliases:
+          - rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: identity
       RABBITMQ_DEFAULT_PASS: identity_local
