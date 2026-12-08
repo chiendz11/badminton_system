@@ -16,6 +16,7 @@ on:
       - 'services/api-gateway/**'
       - 'services/content-service/**'
       - 'services/identity/**'
+      - 'services/social-service/**'
       - 'apps/web/**'
       - 'apps/admin/**'
       - 'packages/**'
@@ -73,6 +74,12 @@ jobs:
             dockerfile: services/identity/Dockerfile
             image: badminton-identity-service-migrations
             target: migrate
+            build_args: ""
+          - name: social-service
+            context: .
+            dockerfile: services/social-service/Dockerfile
+            image: badminton-social-service
+            target: ""
             build_args: ""
           - name: web
             context: .

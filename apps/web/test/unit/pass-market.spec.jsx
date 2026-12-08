@@ -70,6 +70,7 @@ function renderMarket(url, userId) {
       <SessionProvider session={{ profile: { userId, name: "Người dùng" } }}>
         <Routes>
           <Route path="/pass-market" element={<PassMarket />} />
+          <Route path="/messages/:conversationId" element={<h1>Phòng chat mở</h1>} />
         </Routes>
       </SessionProvider>
     </MemoryRouter>,
@@ -94,9 +95,10 @@ describe("Chợ Pass (market tab)", () => {
     const list = requests.find((r) => r.url === "/api/booking/pass-posts");
     expect(list.params.mine).toBeUndefined();
 
-    // The seller sees no interest button on their own post.
+    // The seller sees no interest/message buttons on their own post.
     const own = screen.getByRole("article", { name: /Long Biên/ });
     expect(within(own).queryByRole("button", { name: /Quan tâm/ })).not.toBeInTheDocument();
+    expect(within(own).queryByRole("button", { name: /Nhắn tin/ })).not.toBeInTheDocument();
 
     fireEvent.click(within(card).getByRole("button", { name: "Quan tâm" }));
     expect(await within(card).findByRole("button", { name: "Bỏ quan tâm" })).toBeInTheDocument();
@@ -110,6 +112,27 @@ describe("Chợ Pass (market tab)", () => {
         `DELETE /api/booking/pass-posts/${POST_ID}/interest`,
       ]),
     );
+  });
+
+  it("opens the PASS_BOOKING conversation with an Idempotency-Key and navigates to it", async () => {
+    routes["GET /api/booking/pass-posts"] = () => ({ items: [passPost()], nextCursor: null });
+    routes["POST /api/social/conversations"] = () => [
+      {
+        id: "66666666-6666-4666-8666-666666666666",
+        type: "PASS_BOOKING",
+        contextId: POST_ID,
+        memberUserIds: ["seller-1", "buyer-1"],
+        writeAllowed: true,
+        updatedAt: new Date().toISOString(),
+      },
+      201,
+    ];
+    renderMarket("/pass-market", "buyer-1");
+    fireEvent.click(await screen.findByRole("button", { name: /Nhắn tin/ }));
+    expect(await screen.findByRole("heading", { name: "Phòng chat mở" })).toBeInTheDocument();
+    const create = requests.find((r) => r.url === "/api/social/conversations");
+    expect(JSON.parse(create.data)).toEqual({ type: "PASS_BOOKING", postId: POST_ID });
+    expect(create.headers["Idempotency-Key"]).toMatch(/.{8,}/);
   });
 
   it("shows an error state instead of crashing when the API is down", async () => {

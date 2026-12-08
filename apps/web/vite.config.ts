@@ -5,6 +5,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const gateway = env.DEV_API_GATEWAY_URL || "http://localhost:8081";
+  // Socket.IO (namespace /social) bypasses the gateway and goes straight to social-service.
+  const social = env.DEV_SOCIAL_URL || "http://localhost:3004";
   return {
     plugins: [react()],
     resolve: {
@@ -16,6 +18,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": gateway,
         "/graphql": gateway,
+        "/socket.io": { target: social, ws: true },
       },
     },
     build: {

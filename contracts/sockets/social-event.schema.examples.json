@@ -20,6 +20,15 @@
         "content": "Mình quan tâm sân này",
         "senderUserId": "forged"
       }
+    },
+    {
+      "direction": "client_to_server",
+      "event": "sendMessage",
+      "payload": {
+        "conversationId": "a1104000-0000-4000-8000-000000000005",
+        "clientMessageId": "message-0003",
+        "content": "   "
+      }
     }
   ]
 }

@@ -55,7 +55,12 @@ describe("web session refresh and logout", () => {
     renderHeader(undefined);
     expect(await screen.findByText("Khách Test")).toBeInTheDocument();
     expect(window.__BADMINTON_SESSION__?.accessToken).toBe("fresh-web-token");
-    expect(requests.map((r) => r.url)).toEqual(["/api/auth/refresh"]);
+    // Besides the refresh, only the header's Tin nhắn unread-count poll may run.
+    expect(
+      requests
+        .map((r) => r.url)
+        .filter((url) => url !== "/api/social/conversations/unread-count"),
+    ).toEqual(["/api/auth/refresh"]);
 
     fireEvent.click(screen.getByText("Khách Test"));
     fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));

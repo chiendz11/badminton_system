@@ -5,12 +5,14 @@ import { createApp } from "../helpers/test-app";
 
 const config = {
   coreUrl: "http://core",
+  socialUrl: "http://social:3004",
   identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
   origins: [],
   metricsToken: "monitor",
   timeout: 100,
+  socialTimeout: 100,
 };
 const id = "11111111-1111-4111-8111-111111111111";
 const bearer = () =>
@@ -28,6 +30,142 @@ function call(transport: ReturnType<typeof upstream>, index = 0) {
   const [url, init] = transport.mock.calls[index] as [string, RequestInit];
   return { url, init, headers: init.headers as Record<string, string> };
 }
+
+describe("social proxy /api/social/* → Social /api/v1/*", () => {
+  it("forwards the user token, request id and query string", async () => {
+    const transport = upstream(() => Response.json({ items: [], nextCursor: null }));
+    const auth = bearer();
+    await request(createApp(config, transport))
+      .get("/api/social/conversations?limit=5&cursor=abc")
+      .set("Authorization", auth)
+      .set("X-Request-Id", "social-request-0001")
+      .expect(200, { items: [], nextCursor: null });
+    const { url, init, headers } = call(transport);
+    expect(url).toBe("http://social:3004/api/v1/conversations?limit=5&cursor=abc");
+    expect(init.method).toBe("GET");
+    expect(init.body).toBeUndefined();
+    expect(init.redirect).toBe("manual");
+    expect(headers).toEqual({
+      Accept: "application/json",
+      Authorization: auth,
+      "X-Request-Id": "social-request-0001",
+    });
+  });
+
+  it("relays JSON bodies, Idempotency-Key and the provider status", async () => {
+    const transport = upstream(() => Response.json({ messageId: id }, { status: 201 }));
+    await request(createApp(config, transport))
+      .post(`/api/social/conversations/${id}/messages`)
+      .set("Authorization", bearer())
+      .set("Idempotency-Key", "idem-key-0001")
+      .send({ clientMessageId: "m-1", body: "Chào bạn" })
+      .expect(201, { messageId: id });
+    const { url, init, headers } = call(transport);
+    expect(url).toBe(`http://social:3004/api/v1/conversations/${id}/messages`);
+    expect(JSON.parse(String(init.body))).toEqual({ clientMessageId: "m-1", body: "Chào bạn" });
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(headers["Idempotency-Key"]).toBe("idem-key-0001");
+  });
+
+  it("requires a verified user before calling Social", async () => {
+    const transport = upstream();
+    await request(createApp(config, transport)).get("/api/social/friendships").expect(401);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("maps friend search and directory upsert, keeping q/limit and relaying 204/503", async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        Response.json({ items: [{ userId: "u2", displayName: "Nguyễn Văn An", friendStatus: "NONE" }] }),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { code: "DIRECTORY_UNAVAILABLE", message: "Tạm thời không tìm được người dùng", requestId: "r" },
+          { status: 503 },
+        ),
+      );
+    const server = createApp(config, transport);
+    const auth = bearer();
+    await request(server).put("/api/social/directory/me").set("Authorization", auth).expect(204);
+    await request(server)
+      .get("/api/social/users/search?q=nguy%E1%BB%85n&limit=5")
+      .set("Authorization", auth)
+      .expect(200, { items: [{ userId: "u2", displayName: "Nguyễn Văn An", friendStatus: "NONE" }] });
+    await request(server)
+      .get("/api/social/users/search?q=an")
+      .set("Authorization", auth)
+      .expect(503)
+      .expect((res) => expect(res.body.code).toBe("DIRECTORY_UNAVAILABLE"));
+    expect(transport.mock.calls.map(([url, init]) => `${init?.method} ${url}`)).toEqual([
+      "PUT http://social:3004/api/v1/directory/me",
+      "GET http://social:3004/api/v1/users/search?q=nguy%E1%BB%85n&limit=5",
+      "GET http://social:3004/api/v1/users/search?q=an",
+    ]);
+    expect(call(transport, 0).headers.Authorization).toBe(auth);
+  });
+
+  it("requires a verified user for friend search and directory upsert", async () => {
+    const transport = upstream();
+    const server = createApp(config, transport);
+    await request(server).put("/api/social/directory/me").expect(401);
+    await request(server).get("/api/social/users/search?q=an").expect(401);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("maps decline, unfriend (DELETE) and unread-count, forwarding Idempotency-Key and relaying 204", async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ unreadCount: 3, conversationsWithUnread: 2 }));
+    const server = createApp(config, transport);
+    const auth = bearer();
+    await request(server)
+      .put(`/api/social/friendships/${id}/decline`)
+      .set("Authorization", auth)
+      .set("Idempotency-Key", "decline-key-0001")
+      .expect(204);
+    await request(server)
+      .delete(`/api/social/friendships/${id}`)
+      .set("Authorization", auth)
+      .set("Idempotency-Key", "remove-key-0001")
+      .expect(204);
+    await request(server)
+      .get("/api/social/conversations/unread-count")
+      .set("Authorization", auth)
+      .expect(200, { unreadCount: 3, conversationsWithUnread: 2 });
+    expect(transport.mock.calls.map(([url, init]) => `${init?.method} ${url}`)).toEqual([
+      `PUT http://social:3004/api/v1/friendships/${id}/decline`,
+      `DELETE http://social:3004/api/v1/friendships/${id}`,
+      "GET http://social:3004/api/v1/conversations/unread-count",
+    ]);
+    expect(call(transport, 0).headers["Idempotency-Key"]).toBe("decline-key-0001");
+    expect(call(transport, 1).headers["Idempotency-Key"]).toBe("remove-key-0001");
+    expect(call(transport, 1).init.body).toBeUndefined();
+    for (const index of [0, 1, 2]) expect(call(transport, index).headers.Authorization).toBe(auth);
+  });
+
+  it("requires a verified user for decline, unfriend and unread-count", async () => {
+    const transport = upstream();
+    const server = createApp(config, transport);
+    await request(server).put(`/api/social/friendships/${id}/decline`).expect(401);
+    await request(server).delete(`/api/social/friendships/${id}`).expect(401);
+    await request(server).get("/api/social/conversations/unread-count").expect(401);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("relays provider errors unchanged (e.g. 403 CONVERSATION_FORBIDDEN)", async () => {
+    const body = { code: "CONVERSATION_FORBIDDEN", message: "Không có quyền", requestId: "r" };
+    const transport = upstream(() => Response.json(body, { status: 403 }));
+    await request(createApp(config, transport))
+      .put(`/api/social/conversations/${id}/read`)
+      .set("Authorization", bearer())
+      .send({ messageId: id })
+      .expect(403, body);
+  });
+});
 
 describe("pass/payment proxy /api/booking/<path> → Core /api/v1/<path>", () => {
   it("serves pass-post reads anonymously and forwards the token when present", async () => {
@@ -151,14 +289,14 @@ describe("upstream failures and private routes", () => {
   it("maps redirect → 502, network error → 502 and timeout → 504 without leaking details", async () => {
     const redirect = upstream(() => new Response(null, { status: 302, headers: { Location: "http://evil" } }));
     await request(createApp(config, redirect))
-      .get(`/api/booking/payments/${id}`)
+      .get("/api/social/friendships")
       .set("Authorization", bearer())
       .expect(502);
     const failed = vi.fn<typeof fetch>(async () => {
       throw new TypeError("connect ECONNREFUSED 10.0.0.7");
     });
     const response = await request(createApp(config, failed))
-      .get("/api/booking/pass-posts?mine=true")
+      .get("/api/social/conversations")
       .set("Authorization", bearer())
       .expect(502);
     expect(response.text).not.toContain("10.0.0.7");
@@ -175,8 +313,10 @@ describe("upstream failures and private routes", () => {
       `/internal/booking/pass-posts/${id}`,
       `/api/booking/internal/booking/pass-posts/${id}`,
       `/api/internal/booking/payments/verified-events`,
+      "/api/social/health/ready",
+      "/api/social/internal/anything",
       "/api/booking/payments/payos/webhook/extra",
-      "/api/booking/pass-posts/..%2F..%2Finternal/interests",
+      "/api/social/conversations/..%2F..%2Finternal/messages",
     ]) {
       await request(server).get(path).set("Authorization", bearer()).expect(404);
     }
@@ -185,7 +325,7 @@ describe("upstream failures and private routes", () => {
       .send({})
       .expect(404);
     await request(server)
-      .put("/api/booking/pass-posts/a.b/interest")
+      .put("/api/social/conversations/a.b/read")
       .set("Authorization", bearer())
       .send({})
       .expect(404);

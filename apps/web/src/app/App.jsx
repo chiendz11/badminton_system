@@ -14,6 +14,7 @@ import { ChatProvider } from "../shared/chat/ChatContext.jsx";
 import AssistantDrawer from "../features/assistant/components/AssistantDrawer.tsx";
 import LoginPromptModal from "../features/assistant/components/LoginPromptModal.jsx";
 import LoginModal from "../features/assistant/components/LoginModal.jsx";
+import DirectorySync from "../features/social/ui/DirectorySync.jsx";
 
 const Home = lazy(() => import("../features/home/pages/Home.jsx"));
 const Profile = lazy(() => import("../features/identity/pages/ProfilePage.jsx"));
@@ -29,6 +30,7 @@ const MyBookings = lazy(
   () => import("../features/booking/pages/MyBookings.jsx"),
 );
 const PassMarket = lazy(() => import("../features/pass/pages/PassMarket.jsx"));
+const Messages = lazy(() => import("../features/social/pages/Messages.jsx"));
 const PaymentResult = lazy(
   () => import("../features/payments/pages/PaymentResult.jsx"),
 );
@@ -41,6 +43,7 @@ export default function App() {
     <ChatProvider>
       <Router>
         <Scroll />
+        <DirectorySync />
         <AssistantDrawer />
         <LoginPromptModal />
         <LoginModal />
@@ -64,6 +67,8 @@ export default function App() {
               element={<Profile />}
             />
             <Route path="/pass-market" element={<PassMarket />} />
+            <Route path="/messages" element={<Messages />} />
+            <Route path="/messages/:conversationId" element={<Messages />} />
             <Route
               path="/payments/return"
               element={<PaymentResult variant="return" />}

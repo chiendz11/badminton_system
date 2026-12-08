@@ -8,6 +8,8 @@ export interface GatewayConfig {
   aiTimeout?: number;
   contentUrl?: string;
   contentTimeout?: number;
+  socialUrl?: string;
+  socialTimeout?: number;
   identityJwksUrl: string;
   issuer: string;
   audience: string;
@@ -45,6 +47,14 @@ function validateHttpOrigin(value: string, name: string): string {
   return url.origin;
 }
 
+function upstreamTimeout(name: string, fallback: number): number {
+  const value = Number(process.env[name] || fallback);
+  if (!Number.isInteger(value) || value < 100 || value > 30000) {
+    throw Error(`Invalid ${name}`);
+  }
+  return value;
+}
+
 export function configuration(): GatewayConfig {
   const coreUrl = validateHttpOrigin(
     process.env.BOOKING_CORE_URL || "http://localhost:3000",
@@ -64,6 +74,11 @@ export function configuration(): GatewayConfig {
   const contentUrl = validateHttpOrigin(
     process.env.CONTENT_SERVICE_URL || "http://localhost:3001",
     "CONTENT_SERVICE_URL",
+  );
+
+  const socialUrl = validateHttpOrigin(
+    process.env.SOCIAL_SERVICE_URL || "http://localhost:3004",
+    "SOCIAL_SERVICE_URL",
   );
 
   const aiTimeout = Number(process.env.AI_UPSTREAM_TIMEOUT_MS || 45000);
@@ -102,6 +117,8 @@ export function configuration(): GatewayConfig {
     aiTimeout,
     contentUrl,
     contentTimeout,
+    socialUrl,
+    socialTimeout: upstreamTimeout("SOCIAL_UPSTREAM_TIMEOUT_MS", 5000),
     identityJwksUrl,
     metricsToken,
     timeout,

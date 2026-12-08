@@ -21,6 +21,7 @@ import { telemetry } from "./middleware/request-telemetry";
 import { aiRoutes } from "./routes/ai.route";
 import { bookingRoutes } from "./routes/booking.route";
 import { passPaymentRoutes, payosWebhookRoute } from "./routes/pass-payment.route";
+import { socialRoutes } from "./routes/social.route";
 import type { Upstream } from "./routes/upstream-proxy";
 import { BookingAdapter } from "./modules/booking/booking-adapter";
 import { CenterAdapter } from "./modules/centers/center-adapter";
@@ -117,6 +118,15 @@ export function createApp(
   app.use("/api", contentRoutes(config, transport));
   app.use("/api", aiRoutes(config, transport));
   app.use("/api/booking", passPaymentRoutes(coreUpstream));
+  app.use(
+    "/api/social",
+    socialRoutes({
+      name: "Social Service",
+      origin: config.socialUrl || "http://localhost:3004",
+      timeout: config.socialTimeout || 5000,
+      transport,
+    }),
+  );
   app.use("/api", bookingRoutes(new BookingAdapter(core)));
   app.use((_req, _res, next) =>
     next(new GatewayError(404, "Route không thuộc Booking Core gateway")),

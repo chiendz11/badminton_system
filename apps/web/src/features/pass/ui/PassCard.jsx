@@ -10,7 +10,7 @@ import {
 
 /**
  * One pass post. `mode` is "market" (buyer view) or "mine" (seller view).
- * The seller never sees the interest button on their own post.
+ * The seller never sees the interest/message buttons on their own post.
  */
 export default function PassCard({
   post,
@@ -19,6 +19,7 @@ export default function PassCard({
   highlighted = false,
   busy = false,
   onToggleInterest,
+  onMessage,
   onShowInterests,
   onEdit,
   onCancel,
@@ -112,6 +113,15 @@ export default function PassCard({
               >
                 <i className="fas fa-heart mr-1" aria-hidden="true"></i>
                 {post.viewerInterested ? "Bỏ quan tâm" : "Quan tâm"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onMessage(post)}
+                className="text-sm font-bold px-3 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white disabled:opacity-60"
+              >
+                <i className="far fa-comments mr-1" aria-hidden="true"></i>
+                Nhắn tin
               </button>
             </div>
           )}

@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PROPOSED /social Socket.IO event payloads",
+  "title": "/social Socket.IO event payloads (implemented by services/social-service)",
+  "description": "Delivery: newMessage and readReceipt go to the conversation room (joinConversation) and to every member's personal room, so a member sees them for conversations that are not open (list preview, unread badge); a socket receives each event once. conversationUpdated (writeAllowed changed: pass closed/transferred, unfriend, friends again) goes to every member's personal room.",
   "oneOf": [
     {
       "type": "object",
@@ -93,7 +94,9 @@
             "content": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 4000
+              "maxLength": 4000,
+              "pattern": "\\S",
+              "description": "1..4000 Unicode code points with at least one non-whitespace character (same rule as REST MessageCreate); whitespace-only is refused with error VALIDATION_FAILED."
             }
           },
           "required": [
@@ -226,7 +229,9 @@
             "content": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 4000
+              "maxLength": 4000,
+              "pattern": "\\S",
+              "description": "1..4000 Unicode code points with at least one non-whitespace character (same rule as REST MessageCreate); whitespace-only is refused with error VALIDATION_FAILED."
             },
             "createdAt": {
               "type": "string",

@@ -13,5 +13,6 @@ FROM nginx:1.28-alpine
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 ENV API_GATEWAY_URL=http://gateway:8081
-ENV NGINX_ENVSUBST_FILTER=API_GATEWAY_URL
+ENV SOCIAL_URL=http://social:3004
+ENV NGINX_ENVSUBST_FILTER=^(API_GATEWAY_URL|SOCIAL_URL)$
 EXPOSE 80

@@ -6,6 +6,120 @@
         "type": "PASS_BOOKING",
         "postId": "a1104000-0000-4000-8000-000000000001"
       }
+    },
+    {
+      "schema": "UserSearchPage",
+      "value": {
+        "items": [
+          {
+            "userId": "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+            "displayName": "Nguyễn Văn An",
+            "friendStatus": "NONE"
+          },
+          {
+            "userId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+            "displayName": "Trần Thị Bình",
+            "friendStatus": "INCOMING",
+            "friendshipId": "a1104000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    {
+      "schema": "UserSearchPage",
+      "value": {
+        "items": []
+      }
+    },
+    {
+      "schema": "UserSearchResult",
+      "value": {
+        "userId": "alice",
+        "displayName": "Alice",
+        "friendStatus": "FRIENDS",
+        "friendshipId": "a1104000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "schema": "Friendship",
+      "value": {
+        "id": "a1104000-0000-4000-8000-000000000001",
+        "requesterUserId": "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+        "targetUserId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+        "requesterDisplayName": "Nguyễn Văn An",
+        "targetDisplayName": null,
+        "status": "PENDING"
+      }
+    },
+    {
+      "schema": "Conversation",
+      "value": {
+        "id": "a1104000-0000-4000-8000-000000000002",
+        "type": "PRIVATE",
+        "memberUserIds": [
+          "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+          "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b"
+        ],
+        "members": [
+          {
+            "userId": "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+            "displayName": "Nguyễn Văn An"
+          },
+          {
+            "userId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+            "displayName": null
+          }
+        ],
+        "writeAllowed": true,
+        "unreadCount": 2,
+        "lastMessage": {
+          "id": "a1104000-0000-4000-8000-000000000005",
+          "senderUserId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+          "body": "Tối nay 19h sân 3 nhé",
+          "createdAt": "2026-12-07T10:00:00Z"
+        },
+        "updatedAt": "2026-12-07T10:00:00Z"
+      }
+    },
+    {
+      "schema": "Conversation",
+      "value": {
+        "id": "a1104000-0000-4000-8000-000000000002",
+        "type": "PASS_BOOKING",
+        "memberUserIds": [
+          "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+          "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b"
+        ],
+        "members": [
+          {
+            "userId": "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+            "displayName": "Nguyễn Văn An"
+          },
+          {
+            "userId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+            "displayName": null
+          }
+        ],
+        "writeAllowed": false,
+        "unreadCount": 0,
+        "lastMessage": null,
+        "updatedAt": "2026-12-07T10:00:00Z",
+        "contextId": "a1104000-0000-4000-8000-000000000004"
+      }
+    },
+    {
+      "schema": "UnreadCount",
+      "value": {
+        "unreadCount": 5,
+        "conversationsWithUnread": 2
+      }
+    },
+    {
+      "schema": "MessageCreate",
+      "value": {
+        "clientMessageId": "message-0002",
+        "content": "  Sân 3 tối nay nhé 🏸  "
+      }
     }
   ],
   "invalid": [
@@ -15,6 +129,161 @@
         "type": "PASS_BOOKING",
         "postId": "a1104000-0000-4000-8000-000000000001",
         "sellerUserId": "forged"
+      }
+    },
+    {
+      "schema": "UserSearchResult",
+      "value": {
+        "userId": "alice",
+        "displayName": "Alice",
+        "friendStatus": "NONE",
+        "email": "alice@example.com"
+      }
+    },
+    {
+      "schema": "UserSearchResult",
+      "value": {
+        "userId": "alice",
+        "displayName": "Alice",
+        "friendStatus": "REQUESTED"
+      }
+    },
+    {
+      "schema": "UserSearchResult",
+      "value": {
+        "userId": "alice",
+        "displayName": "Alice",
+        "friendStatus": "NONE",
+        "friendshipId": "a1104000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "schema": "UserSearchResult",
+      "value": {
+        "userId": "alice",
+        "displayName": "Alice",
+        "friendStatus": "PENDING",
+        "friendshipId": "a1104000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "schema": "Friendship",
+      "value": {
+        "id": "a1104000-0000-4000-8000-000000000001",
+        "requesterUserId": "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+        "targetUserId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+        "requesterDisplayName": "Nguyễn Văn An",
+        "status": "PENDING"
+      }
+    },
+    {
+      "schema": "Conversation",
+      "value": {
+        "id": "a1104000-0000-4000-8000-000000000002",
+        "type": "PRIVATE",
+        "memberUserIds": [
+          "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+          "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b"
+        ],
+        "members": [
+          {
+            "userId": "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+            "displayName": "Nguyễn Văn An"
+          },
+          {
+            "userId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+            "displayName": null
+          }
+        ],
+        "writeAllowed": true,
+        "unreadCount": 2,
+        "lastMessage": {
+          "id": "a1104000-0000-4000-8000-000000000005",
+          "senderUserId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+          "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "createdAt": "2026-12-07T10:00:00Z"
+        },
+        "updatedAt": "2026-12-07T10:00:00Z"
+      }
+    },
+    {
+      "schema": "Conversation",
+      "value": {
+        "id": "a1104000-0000-4000-8000-000000000002",
+        "type": "PRIVATE",
+        "memberUserIds": [
+          "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+          "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b"
+        ],
+        "members": [
+          {
+            "userId": "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+            "displayName": "Nguyễn Văn An"
+          },
+          {
+            "userId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+            "displayName": null
+          }
+        ],
+        "writeAllowed": true,
+        "unreadCount": -1,
+        "lastMessage": {
+          "id": "a1104000-0000-4000-8000-000000000005",
+          "senderUserId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+          "body": "Tối nay 19h sân 3 nhé",
+          "createdAt": "2026-12-07T10:00:00Z"
+        },
+        "updatedAt": "2026-12-07T10:00:00Z"
+      }
+    },
+    {
+      "schema": "Conversation",
+      "value": {
+        "id": "a1104000-0000-4000-8000-000000000002",
+        "type": "PRIVATE",
+        "memberUserIds": [
+          "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d",
+          "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b"
+        ],
+        "members": [
+          {
+            "userId": "a",
+            "displayName": "A",
+            "email": "a@example.com"
+          },
+          {
+            "userId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+            "displayName": null
+          }
+        ],
+        "writeAllowed": true,
+        "unreadCount": 2,
+        "lastMessage": {
+          "id": "a1104000-0000-4000-8000-000000000005",
+          "senderUserId": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b",
+          "body": "Tối nay 19h sân 3 nhé",
+          "createdAt": "2026-12-07T10:00:00Z"
+        },
+        "updatedAt": "2026-12-07T10:00:00Z"
+      }
+    },
+    {
+      "schema": "UnreadCount",
+      "value": {
+        "unreadCount": 1
+      }
+    },
+    {
+      "schema": "MessageCreate",
+      "value": {
+        "clientMessageId": "message-0001",
+        "content": " \n\t "
+      }
+    },
+    {
+      "schema": "FriendshipRequest",
+      "value": {
+        "targetUserId": "bob"
       }
     }
   ]
