@@ -7,6 +7,8 @@ export const M2M_AUDIENCES = {
 
 export const M2M_SCOPES = {
   identityUsersRead: "identity:users:read",
+  identityUsersContactRead: "identity:users:contact-read",
+  identityUsersDirectoryRead: "identity:users:directory-read",
   bookingOwnershipRead: "booking:centers:ownership:read",
   bookingCustomersRead: "booking:centers:customers:read",
   bookingReviewEligibilityRead: "booking:reviews:eligibility:read",
@@ -21,7 +23,11 @@ export function validClientId(value: unknown): value is string {
 
 export function scopesFor(audience: string): readonly string[] {
   if (audience === M2M_AUDIENCES.identity)
-    return [M2M_SCOPES.identityUsersRead];
+    return [
+      M2M_SCOPES.identityUsersRead,
+      M2M_SCOPES.identityUsersContactRead,
+      M2M_SCOPES.identityUsersDirectoryRead,
+    ];
   if (audience === M2M_AUDIENCES.booking)
     return [
       M2M_SCOPES.bookingOwnershipRead,
@@ -35,7 +41,7 @@ export function parseScopes(value: unknown): string[] {
   if (
     typeof value !== "string" ||
     value.length > 512 ||
-    !/^[a-z0-9:]+(?: [a-z0-9:]+)*$/.test(value)
+    !/^[a-z0-9:-]+(?: [a-z0-9:-]+)*$/.test(value)
   )
     return [];
   return [...new Set(value.split(" "))];

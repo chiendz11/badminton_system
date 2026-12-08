@@ -1,5 +1,5 @@
 import { createM2mJwtVerifier, M2mAuthorizationError, M2M_AUDIENCES, M2M_SCOPES, requireM2m } from "@badminton/auth-contracts";
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { IdentityConfig } from "./config/environment";
 import { requireUser, uuidPattern } from "./access";
 import type { AuthUser } from "./auth";
@@ -23,6 +23,19 @@ export interface UserFilter {
   offset: number;
   limit: number;
 }
+export interface DirectoryEntry {
+  userId: string;
+  displayName: string | null;
+  role: UserRole;
+  isActive: boolean;
+}
+export interface DirectoryPageFilter {
+  role?: UserRole;
+  isActive?: boolean;
+  /** Return users whose id sorts strictly after this id. */
+  afterId?: string;
+  limit: number;
+}
 export interface ManagementStore {
   byId(id: string): Promise<AuthUser | null>;
   profile(id: string): Promise<DirectoryUser | null>;
@@ -31,6 +44,8 @@ export interface ManagementStore {
     patch: { name?: string; phone?: string | null },
   ): Promise<DirectoryUser>;
   list(filter: UserFilter): Promise<{ users: DirectoryUser[]; total: number }>;
+  /** Keyset page ordered by id ascending; may return up to `limit` rows. */
+  directory(filter: DirectoryPageFilter): Promise<DirectoryEntry[]>;
   changeUser(
     actorId: string,
     userId: string,
@@ -45,6 +60,18 @@ export interface ManagementStore {
 }
 
 const roles = ["user", "center_manager", "super_admin"];
+const DIRECTORY_DEFAULT_LIMIT = 100;
+const DIRECTORY_MAX_LIMIT = 500;
+
+/** Opaque cursor for the internal directory: base64url of the last user id. */
+export function encodeDirectoryCursor(userId: string) {
+  return Buffer.from(userId, "utf8").toString("base64url");
+}
+function decodeDirectoryCursor(cursor: string): string | null {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(cursor)) return null;
+  const id = Buffer.from(cursor, "base64url").toString("utf8");
+  return uuidPattern.test(id) ? id.toLowerCase() : null;
+}
 function validBody(body: unknown, allowed: string[]) {
   return (
     body !== null &&
@@ -236,6 +263,92 @@ export function managementRouter(
     issuer: config.issuer,
     audience: M2M_AUDIENCES.identity,
   });
+  const m2mAccess =
+    (scope: string): RequestHandler =>
+    async (req, res, next) => {
+      try {
+        await requireM2m(req.get("authorization"), verifyM2m, scope);
+      } catch (error) {
+        if (!(error instanceof M2mAuthorizationError)) throw error;
+        res.status(error.status).json({ message: error.message });
+        return;
+      }
+      next();
+    };
+  // Recipient lookups for notification-service. No email here: contact
+  // details are only served one user at a time under a separate scope.
+  router.get(
+    "/internal/identity/users",
+    m2mAccess(M2M_SCOPES.identityUsersDirectoryRead),
+    async (req, res) => {
+      const { role, isActive, cursor, limit } = req.query;
+      const afterId =
+        typeof cursor === "string" ? decodeDirectoryCursor(cursor) : undefined;
+      if (
+        Object.keys(req.query).some(
+          (key) => !["role", "isActive", "cursor", "limit"].includes(key),
+        ) ||
+        (role !== undefined &&
+          (typeof role !== "string" || !roles.includes(role))) ||
+        (isActive !== undefined &&
+          isActive !== "true" &&
+          isActive !== "false") ||
+        (cursor !== undefined && !afterId) ||
+        (limit !== undefined &&
+          (typeof limit !== "string" ||
+            !/^\d{1,3}$/.test(limit) ||
+            Number(limit) < 1 ||
+            Number(limit) > DIRECTORY_MAX_LIMIT))
+      ) {
+        res.status(400).json({ message: "Bộ lọc không hợp lệ" });
+        return;
+      }
+      const pageSize =
+        limit === undefined ? DIRECTORY_DEFAULT_LIMIT : Number(limit);
+      const rows = await store.directory({
+        role: role as UserRole | undefined,
+        isActive: isActive === undefined ? undefined : isActive === "true",
+        afterId: afterId ?? undefined,
+        limit: pageSize + 1,
+      });
+      const items = rows.slice(0, pageSize).map((user) => ({
+        userId: user.userId,
+        displayName: user.displayName,
+        role: user.role,
+        isActive: user.isActive,
+      }));
+      res.json({
+        items,
+        nextCursor:
+          rows.length > pageSize
+            ? encodeDirectoryCursor(items[items.length - 1].userId)
+            : null,
+      });
+    },
+  );
+  router.get(
+    "/internal/identity/users/:userId/contact",
+    m2mAccess(M2M_SCOPES.identityUsersContactRead),
+    async (req, res) => {
+      const id = req.params.userId;
+      if (typeof id !== "string" || !uuidPattern.test(id)) {
+        res.status(400).json({ message: "User ID không hợp lệ" });
+        return;
+      }
+      const user = await store.profile(id);
+      if (!user) {
+        res.status(404).json({ message: "Không tìm thấy tài khoản" });
+        return;
+      }
+      res.json({
+        userId: user.userId,
+        email: user.email,
+        displayName: user.name,
+        isActive: user.isActive,
+        isVerified: user.isVerified,
+      });
+    },
+  );
   router.get("/internal/identity/users/:userId", async (req, res) => {
     try {
       await requireM2m(req.get("authorization"), verifyM2m, M2M_SCOPES.identityUsersRead);

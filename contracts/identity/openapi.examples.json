@@ -46,6 +46,36 @@
       "value": {
         "phone": null
       }
+    },
+    {
+      "schema": "InternalUserContact",
+      "value": {
+        "userId": "0b0e0000-0000-4000-8000-000000000002",
+        "email": "player@example.invalid",
+        "displayName": "Nguyễn Văn A",
+        "isActive": true,
+        "isVerified": true
+      }
+    },
+    {
+      "schema": "InternalUserDirectoryPage",
+      "value": {
+        "items": [
+          {
+            "userId": "0b0e0000-0000-4000-8000-000000000001",
+            "displayName": "Quản trị viên",
+            "role": "super_admin",
+            "isActive": true
+          },
+          {
+            "userId": "0b0e0000-0000-4000-8000-000000000003",
+            "displayName": null,
+            "role": "user",
+            "isActive": true
+          }
+        ],
+        "nextCursor": "MGIwZTAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAz"
+      }
     }
   ],
   "invalid": [
@@ -113,6 +143,32 @@
     {
       "schema": "ProfileUpdate",
       "value": {}
+    },
+    {
+      "schema": "InternalUserContact",
+      "value": {
+        "userId": "0b0e0000-0000-4000-8000-000000000002",
+        "email": "player@example.invalid",
+        "displayName": "Nguyễn Văn A",
+        "isActive": true,
+        "isVerified": true,
+        "passwordHash": "$2a$12$never"
+      }
+    },
+    {
+      "schema": "InternalUserDirectoryPage",
+      "value": {
+        "items": [
+          {
+            "userId": "0b0e0000-0000-4000-8000-000000000001",
+            "displayName": "Quản trị viên",
+            "role": "super_admin",
+            "isActive": true,
+            "email": "admin@example.invalid"
+          }
+        ],
+        "nextCursor": null
+      }
     }
   ]
 }

@@ -856,6 +856,144 @@
         "description": "The assigned account must be an active, verified center_manager. super_admin retains platform authority and cannot be assigned as center_manager."
       }
     },
+    "/internal/identity/users": {
+      "get": {
+        "operationId": "internalIdentityUserDirectory",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List users by role and status using a service credential",
+        "security": [
+          {
+            "ServiceBearer": [
+              "identity:users:directory-read"
+            ]
+          }
+        ],
+        "x-owner": "Người 4",
+        "x-implementation-status": "implemented",
+        "x-delivery-status": "implemented",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "user",
+                "center_manager",
+                "super_admin"
+              ]
+            }
+          },
+          {
+            "name": "isActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque nextCursor from the previous page. Pages are ordered by userId ascending, so a cursor stays valid while users are added.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalUserDirectoryPage"
+                },
+                "examples": {
+                  "firstPage": {
+                    "value": {
+                      "items": [
+                        {
+                          "userId": "0b0e0000-0000-4000-8000-000000000001",
+                          "displayName": "Quản trị viên",
+                          "role": "super_admin",
+                          "isActive": true
+                        }
+                      ],
+                      "nextCursor": "MGIwZTAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
+                    }
+                  },
+                  "lastPage": {
+                    "value": {
+                      "items": [],
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "http://identity:8084"
+          }
+        ],
+        "description": "Requires an M2M JWT for badminton-identity-api and scope identity:users:directory-read. Used by notification-service to resolve super_admin and broadcast recipients. Returns no email or other contact details. Call directly on the private Identity endpoint."
+      }
+    },
     "/internal/identity/users/{userId}": {
       "get": {
         "operationId": "internalIdentityUser",
@@ -962,6 +1100,115 @@
           }
         ],
         "description": "Requires an M2M JWT for badminton-identity-api and scope identity:users:read. Call directly on the private Identity endpoint."
+      }
+    },
+    "/internal/identity/users/{userId}/contact": {
+      "get": {
+        "operationId": "internalIdentityUserContact",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Look up a user's contact details using a service credential",
+        "security": [
+          {
+            "ServiceBearer": [
+              "identity:users:contact-read"
+            ]
+          }
+        ],
+        "x-owner": "Người 4",
+        "x-implementation-status": "implemented",
+        "x-delivery-status": "implemented",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalUserContact"
+                },
+                "examples": {
+                  "verified": {
+                    "value": {
+                      "userId": "0b0e0000-0000-4000-8000-000000000002",
+                      "email": "player@example.invalid",
+                      "displayName": "Nguyễn Văn A",
+                      "isActive": true,
+                      "isVerified": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://identity:8084"
+          }
+        ],
+        "description": "Requires an M2M JWT for badminton-identity-api and scope identity:users:contact-read. Returns the address notification-service needs to email one recipient; never returns passwords, tokens or phone numbers. Call directly on the private Identity endpoint."
       }
     },
     "/health/live": {
@@ -1954,6 +2201,96 @@
         ],
         "additionalProperties": false
       },
+      "InternalUserContact": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 254
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isVerified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "displayName",
+          "isActive",
+          "isVerified"
+        ],
+        "additionalProperties": false
+      },
+      "InternalUserDirectoryEntry": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "center_manager",
+              "super_admin"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId",
+          "displayName",
+          "role",
+          "isActive"
+        ],
+        "additionalProperties": false
+      },
+      "InternalUserDirectoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/InternalUserDirectoryEntry"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
       "IdentityError": {
         "type": "object",
         "properties": {
@@ -2138,7 +2475,9 @@
           "clientCredentials": {
             "tokenUrl": "http://identity:8084/oauth/token",
             "scopes": {
-              "identity:users:read": "Read the current authorization state of a user."
+              "identity:users:read": "Read the current authorization state of a user.",
+              "identity:users:contact-read": "Read one user's email, display name and verification state to deliver a notification.",
+              "identity:users:directory-read": "List user ids, display names, roles and status by role/isActive (no contact details)."
             }
           }
         }
