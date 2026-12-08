@@ -66,6 +66,7 @@ describe("/payments/return", () => {
     const statuses = ["PENDING", "PENDING", "SUCCEEDED"];
     http.defaults.adapter = async (config) => {
       requests.push(config);
+      if (config.url.startsWith("/api/notifications")) return reply(config, { unreadCount: 0, urgentUnreadCount: 0 });
       return reply(config, {
         paymentAttemptId: ATTEMPT_ID,
         bookingId: BOOKING_ID,
@@ -105,6 +106,7 @@ describe("/payments/return", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     http.defaults.adapter = async (config) => {
       requests.push(config);
+      if (config.url.startsWith("/api/notifications")) return reply(config, { unreadCount: 0, urgentUnreadCount: 0 });
       throw {
         response: { status: 400, data: { statusCode: 400, message: "Validation failed (uuid v 4 is expected)" } },
         config,
@@ -133,6 +135,7 @@ describe("/payments/return", () => {
     sessionStorage.setItem(PENDING_ATTEMPT_KEY, JSON.stringify({ paymentAttemptId: ATTEMPT_ID, bookingId: BOOKING_ID }));
     http.defaults.adapter = async (config) => {
       requests.push(config);
+      if (config.url.startsWith("/api/notifications")) return reply(config, { unreadCount: 0, urgentUnreadCount: 0 });
       if (config.url === "/api/booking/payments/checkout")
         return reply(config, {
           paymentAttemptId: ATTEMPT_ID,
@@ -182,6 +185,7 @@ describe("/payments/return", () => {
   it("cancel page: no pay-again button once the link expired", async () => {
     sessionStorage.setItem(PENDING_ATTEMPT_KEY, JSON.stringify({ paymentAttemptId: ATTEMPT_ID, bookingId: BOOKING_ID }));
     http.defaults.adapter = async (config) => {
+      if (config.url.startsWith("/api/notifications")) return reply(config, { unreadCount: 0, urgentUnreadCount: 0 });
       return reply(config, {
         paymentAttemptId: ATTEMPT_ID,
         bookingId: BOOKING_ID,
@@ -254,6 +258,7 @@ describe("payment countdown and order summary", () => {
     let status = "PENDING";
     http.defaults.adapter = async (config) => {
       requests.push(config);
+      if (config.url.startsWith("/api/notifications")) return reply(config, { unreadCount: 0, urgentUnreadCount: 0 });
       return reply(config, {
         paymentAttemptId: ATTEMPT_ID,
         bookingId: BOOKING_ID,

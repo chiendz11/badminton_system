@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Sparkles, LogOut, UserRound } from "lucide-react";
 import "../styles/header.css";
 import LoginModal from "./LoginModal.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 import { login } from "../api/auth.js";
 
 import { SessionContext } from "../session/SessionContext.jsx";
@@ -229,6 +230,12 @@ const Header = () => {
                         </span>
                       )}
                     </Link>
+                  </li>
+                )}
+
+                {user && (
+                  <li>
+                    <NotificationBell enabled={Boolean(user)} onNavigate={closeMenu} />
                   </li>
                 )}
 

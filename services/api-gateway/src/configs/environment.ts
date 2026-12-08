@@ -10,6 +10,8 @@ export interface GatewayConfig {
   contentTimeout?: number;
   socialUrl?: string;
   socialTimeout?: number;
+  notificationUrl?: string;
+  notificationTimeout?: number;
   identityJwksUrl: string;
   issuer: string;
   audience: string;
@@ -81,6 +83,11 @@ export function configuration(): GatewayConfig {
     "SOCIAL_SERVICE_URL",
   );
 
+  const notificationUrl = validateHttpOrigin(
+    process.env.NOTIFICATION_SERVICE_URL || "http://localhost:3006",
+    "NOTIFICATION_SERVICE_URL",
+  );
+
   const aiTimeout = Number(process.env.AI_UPSTREAM_TIMEOUT_MS || 45000);
   if (!Number.isInteger(aiTimeout) || aiTimeout < 100 || aiTimeout > 60000) {
     throw Error("Invalid AI timeout");
@@ -119,6 +126,8 @@ export function configuration(): GatewayConfig {
     contentTimeout,
     socialUrl,
     socialTimeout: upstreamTimeout("SOCIAL_UPSTREAM_TIMEOUT_MS", 5000),
+    notificationUrl,
+    notificationTimeout: upstreamTimeout("NOTIFICATION_UPSTREAM_TIMEOUT_MS", 5000),
     identityJwksUrl,
     metricsToken,
     timeout,

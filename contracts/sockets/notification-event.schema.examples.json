@@ -1,0 +1,202 @@
+{
+  "valid": [
+    {
+      "direction": "server_to_client",
+      "event": "notification.created",
+      "payload": {
+        "notification": {
+          "id": "a1104000-0000-4000-8000-0000000000a1",
+          "recipientUserId": "user-buyer",
+          "eventId": "a1104000-0000-4000-8000-0000000000e1",
+          "type": "booking.pass-transferred.v1",
+          "title": "Bạn đã nhận sân chuyển nhượng",
+          "message": "Bạn đã nhận sân chuyển nhượng thành công. Lịch đặt sân đã có trong mục Lịch đặt của tôi.",
+          "priority": "HIGH",
+          "deepLink": {
+            "type": "BOOKING",
+            "targetId": "a1104000-0000-4000-8000-000000000002",
+            "urlPath": "/my-bookings"
+          },
+          "isRead": false,
+          "readAt": null,
+          "createdAt": "2026-12-08T08:00:00.000Z"
+        },
+        "unreadCount": 3,
+        "urgentUnreadCount": 0
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.created",
+      "payload": {
+        "notification": {
+          "id": "a1104000-0000-4000-8000-0000000000a2",
+          "recipientUserId": "user-buyer",
+          "eventId": "a1104000-0000-4000-8000-0000000000e1",
+          "type": "notification.urgent.v1",
+          "title": "Sân tạm đóng",
+          "message": "Sân số 2 tạm đóng chiều nay do sự cố điện.",
+          "priority": "URGENT",
+          "deepLink": {
+            "type": "CENTER",
+            "targetId": "a1104000-0000-4000-8000-000000000020",
+            "urlPath": "/my-bookings"
+          },
+          "isRead": false,
+          "readAt": null,
+          "createdAt": "2026-12-08T08:00:00.000Z"
+        },
+        "unreadCount": 4,
+        "urgentUnreadCount": 1
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.read-state",
+      "payload": {
+        "unreadCount": 0,
+        "urgentUnreadCount": 0
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.deleted",
+      "payload": {
+        "ids": [
+          "a1104000-0000-4000-8000-0000000000a1",
+          "a1104000-0000-4000-8000-0000000000a2"
+        ]
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "error",
+      "payload": {
+        "code": "TOKEN_EXPIRED",
+        "requestId": "6f1c2b9e-1d1a-4c55-9a51-0d8f4f0c1a10"
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.read-state",
+      "payload": {
+        "unreadCount": 2,
+        "urgentUnreadCount": 0,
+        "notificationIds": [
+          "a1104000-0000-4000-8000-0000000000a2"
+        ]
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.read-state",
+      "payload": {
+        "unreadCount": 0,
+        "urgentUnreadCount": 0,
+        "all": true
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "direction": "client_to_server",
+      "event": "notification.read-state",
+      "payload": {
+        "unreadCount": 0,
+        "urgentUnreadCount": 0
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.created",
+      "payload": {
+        "notification": {
+          "id": "a1104000-0000-4000-8000-0000000000a1",
+          "recipientUserId": "user-buyer",
+          "eventId": "a1104000-0000-4000-8000-0000000000e1",
+          "type": "booking.pass-transferred.v1",
+          "title": "Bạn đã nhận sân chuyển nhượng",
+          "message": "Bạn đã nhận sân chuyển nhượng thành công. Lịch đặt sân đã có trong mục Lịch đặt của tôi.",
+          "priority": "HIGH",
+          "deepLink": {
+            "type": "BOOKING",
+            "targetId": "a1104000-0000-4000-8000-000000000002",
+            "urlPath": "/my-bookings"
+          },
+          "isRead": false,
+          "readAt": null,
+          "createdAt": "2026-12-08T08:00:00.000Z",
+          "channel": "IN_APP"
+        },
+        "unreadCount": 1,
+        "urgentUnreadCount": 0
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.created",
+      "payload": {
+        "notification": {
+          "id": "a1104000-0000-4000-8000-0000000000a1",
+          "recipientUserId": "user-buyer",
+          "eventId": "a1104000-0000-4000-8000-0000000000e1",
+          "type": "booking.pass-transferred.v1",
+          "title": "Bạn đã nhận sân chuyển nhượng",
+          "message": "Bạn đã nhận sân chuyển nhượng thành công. Lịch đặt sân đã có trong mục Lịch đặt của tôi.",
+          "priority": "HIGH",
+          "deepLink": {
+            "type": "BOOKING",
+            "targetId": "a1104000-0000-4000-8000-000000000002",
+            "urlPath": "/my-bookings"
+          },
+          "isRead": false,
+          "readAt": null,
+          "createdAt": "2026-12-08T08:00:00.000Z"
+        },
+        "unreadCount": -1,
+        "urgentUnreadCount": 0
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.read-state",
+      "payload": {
+        "unreadCount": 2
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.deleted",
+      "payload": {
+        "ids": []
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.deleted",
+      "payload": {
+        "ids": [
+          "not-a-uuid"
+        ]
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.read-state",
+      "payload": {
+        "unreadCount": 0,
+        "urgentUnreadCount": 0,
+        "all": false
+      }
+    },
+    {
+      "direction": "server_to_client",
+      "event": "notification.read-state",
+      "payload": {
+        "unreadCount": 0,
+        "urgentUnreadCount": 0,
+        "notificationIds": []
+      }
+    }
+  ]
+}

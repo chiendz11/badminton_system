@@ -52,7 +52,7 @@ describe("upstream customer navigation without excluded flows", () => {
   it("accepts a profile supplied by the host without implementing a login flow", () => {
     header({ profile: { userId: "customer-1", name: "Khách hàng" } });
     expect(screen.getByText("Khách hàng")).toBeInTheDocument();
-    expect(document.querySelector('a[href="/notifications"]')).toBeNull();
+    expect(document.querySelector('a[href="/notifications"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "Tin nhắn" })).toHaveAttribute("href", "/messages");
   });
 });

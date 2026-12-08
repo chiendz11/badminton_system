@@ -12,6 +12,8 @@ import { getBookingHistory } from "../../src/features/booking/api/booking_servic
 import * as pass from "../../src/features/pass/api/passPosts.js";
 import * as payments from "../../src/features/payments/api/payments.js";
 import * as social from "../../src/features/social/api/social.js";
+import * as notifications from "../../src/shared/api/notifications.js";
+import * as notificationDeletes from "../../src/features/notifications/api/deleteNotifications.js";
 const requests: any[] = [];
 beforeEach(() => {
   requests.length = 0;
@@ -151,7 +153,7 @@ function expectContract(config: any) {
   else expect(config.data ?? null).toBeNull();
 }
 
-describe("M5 gateway clients (pass, payments, social)", () => {
+describe("M5 gateway clients (pass, payments, social, notifications)", () => {
   const POST = "11111111-1111-4111-8111-111111111111";
   const BOOKING = "55555555-5555-4555-8555-555555555555";
   const CONV = "66666666-6666-4666-8666-666666666666";
@@ -256,8 +258,34 @@ describe("M5 gateway clients (pass, payments, social)", () => {
     expect(item.properties.friendStatus.enum).toEqual(["NONE", "FRIENDS", "REQUESTED", "INCOMING"]);
   });
 
+  it("notification endpoints match the notification contract", async () => {
+    await notifications.getUnreadCount();
+    await notifications.listNotifications({ unread: true, cursor: "c1" });
+    await notifications.markNotificationRead("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    await notifications.markAllNotificationsRead();
+    await notificationDeletes.deleteNotification("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    await notificationDeletes.deleteReadNotifications();
+    expect(requests.map((r) => `${r.method.toUpperCase()} ${r.url}`)).toEqual([
+      "GET /api/notifications/unread-count",
+      "GET /api/notifications",
+      "PUT /api/notifications/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/read",
+      "PUT /api/notifications/read-all",
+      "DELETE /api/notifications/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "DELETE /api/notifications",
+    ]);
+    expect(requests[1].params).toEqual({ unread: true, cursor: "c1", limit: 20 });
+    // read=true is the required query parameter of deleteReadNotifications.
+    expect(requests[5].params).toEqual({ read: true });
+    const bulk = findOperation("delete", "/api/notifications")!;
+    const read = bulk.op.parameters.map((p: any) => deref(bulk.doc, p)).find((p: any) => p.name === "read");
+    expect(read).toMatchObject({ in: "query", required: true, schema: { const: true } });
+    requests.forEach(expectContract);
+  });
 });
 
+// ---------------------------------------------------------------------------
+// /notifications Socket.IO client vs contracts/sockets/notification-event.schema.json.
+// ---------------------------------------------------------------------------
 describe("owner booking fields and payment summary match the booking contract", () => {
   const booking = JSON.parse(readFileSync(join(contractsDir(), "booking", "booking-response.schema.json"), "utf8"));
   const payment = load("booking").components.schemas;
@@ -274,5 +302,41 @@ describe("owner booking fields and payment summary match the booking contract", 
     const summary = payment.PaymentBookingSummary;
     expect(summary.required.sort()).toEqual(["amount", "centerName", "courts", "date", "id"]);
     expect(summary.properties.courts.items.required.sort()).toEqual(["name", "slots"]);
+  });
+});
+
+describe("notification socket client", async () => {
+  const stream = await import("../../src/shared/notifications/notificationStream.js");
+  const read = (file: string) => JSON.parse(readFileSync(join(contractsDir(), "sockets", file), "utf8"));
+  const schema = read("notification-event.schema.json");
+  const examples = read("notification-event.schema.examples.json");
+
+  it("uses the contract's namespace and path and listens to every server event", () => {
+    expect(schema.description).toContain(
+      `Namespace ${stream.NOTIFICATION_NAMESPACE} on path ${stream.NOTIFICATION_SOCKET_PATH}`,
+    );
+    const serverEvents = schema.oneOf
+      .filter((b: any) => b.properties.direction.const === "server_to_client")
+      .map((b: any) => b.properties.event.const);
+    expect([...stream.SERVER_EVENTS].sort()).toEqual([...serverEvents].sort());
+    // Push only: the contract has nothing for the client to send.
+    expect(schema.oneOf.some((b: any) => b.properties.direction.const === "client_to_server")).toBe(false);
+  });
+
+  it("accepts every positive example and refuses payloads with invalid totals", () => {
+    for (const sample of examples.valid)
+      expect(stream.parseServerEvent(sample.event, sample.payload), sample.event).not.toBeNull();
+    const badTotals = examples.invalid.filter(
+      (s: any) =>
+        s.direction === "server_to_client" &&
+        !(Number.isInteger(s.payload.unreadCount) && s.payload.unreadCount >= 0 && "urgentUnreadCount" in s.payload),
+    );
+    expect(badTotals.length).toBeGreaterThan(0);
+    for (const sample of badTotals) expect(stream.parseServerEvent(sample.event, sample.payload)).toBeNull();
+  });
+
+  it("builds the socket URL from the gateway base like the chat socket", () => {
+    vi.stubEnv("VITE_API_GATEWAY_URL", "https://app.example.test/");
+    expect(stream.notificationSocketUrl()).toBe("https://app.example.test/notifications");
   });
 });

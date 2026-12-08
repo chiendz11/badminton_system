@@ -60,6 +60,12 @@
         "readAt": null,
         "createdAt": "2026-11-16T08:10:00Z"
       }
+    },
+    {
+      "schema": "DeleteNotificationsResponse",
+      "value": {
+        "deletedCount": 3
+      }
     }
   ],
   "invalid": [
@@ -89,6 +95,35 @@
         "date": "2026-11-10",
         "title": "Lỗi sân",
         "message": "Sai format UUID centerId"
+      }
+    },
+    {
+      "schema": "DeleteNotificationsResponse",
+      "value": {
+        "deletedCount": -1
+      }
+    },
+    {
+      "schema": "DeleteNotificationsResponse",
+      "value": {
+        "deletedCount": 2,
+        "ids": []
+      }
+    },
+    {
+      "schema": "BroadcastNotificationRequest",
+      "value": {
+        "title": "   ",
+        "message": "Nội dung"
+      }
+    },
+    {
+      "schema": "UrgentNotificationRequest",
+      "value": {
+        "centerId": "a1104000-0000-4000-8000-000000000001",
+        "date": "2026-11-10",
+        "title": "Sự cố",
+        "message": " \n\t "
       }
     }
   ]

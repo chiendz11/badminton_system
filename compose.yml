@@ -58,7 +58,7 @@ services:
       M2M_CLIENT_ID: booking-core
       M2M_CLIENT_SECRET: ${BOOKING_M2M_CLIENT_SECRET:-local-booking-m2m-secret-change-me-0002}
       CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:8082,http://localhost:8083,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:8082,http://127.0.0.1:8083
-      # Outbox relay → shared broker (pass/payment/booking events for social)
+      # Outbox relay → shared broker (pass/payment/booking events for social + notification)
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://identity:identity_local@rabbitmq:5672}
       RABBITMQ_EXCHANGE: badminton.events
       # PayOS: real keys come only from the host environment / secret manager. Empty → checkout answers 503.
@@ -211,6 +211,62 @@ services:
     restart: unless-stopped
 
   # ======================================
+  # NOTIFICATION SERVICE - NESTJS + MONGODB + RABBITMQ + SMTP
+  # ======================================
+  notification:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    environment:
+      NODE_ENV: development
+      PORT: "3006"
+      MONGODB_URI: mongodb://mongo:27017/badminton_notification
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://identity:identity_local@rabbitmq:5672}
+      RABBITMQ_EXCHANGE: badminton.events
+      RABBITMQ_QUEUE: notification-service.events
+      IDENTITY_JWKS_URL: http://identity:8084/.well-known/jwks.json
+      JWT_ISSUER: badminton-identity
+      JWT_AUDIENCE: badminton-system
+      # Booking Core internal ownership/customers (urgent notifications)
+      BOOKING_CORE_INTERNAL_URL: http://api:3000
+      # Identity internal recipient lookups: /contact (email) and the user directory (super_admin, broadcast)
+      IDENTITY_INTERNAL_URL: http://identity:8084
+      IDENTITY_TOKEN_URL: http://identity:8084/oauth/token
+      M2M_CLIENT_ID: notification-service
+      M2M_CLIENT_SECRET: ${NOTIFICATION_M2M_CLIENT_SECRET:-local-notification-m2m-secret-change-me-0004}
+      # Ignored while IDENTITY_INTERNAL_URL is set (super_admin come from Identity)
+      SUPER_ADMIN_USER_IDS: ${NOTIFICATION_SUPER_ADMIN_USER_IDS:-}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: Badminton System <noreply@badminton.local>
+      METRICS_TOKEN: ${NOTIFICATION_METRICS_TOKEN:-local-notification-monitoring-only}
+      CORS_ORIGINS: http://localhost:8082,http://127.0.0.1:8082,http://localhost:5173,http://127.0.0.1:5173
+      # Socket.IO /notifications (path /notification-socket): web image 8082 and Vite dev 5173
+      SOCKET_ALLOWED_ORIGINS: http://localhost:8082,http://127.0.0.1:8082,http://localhost:5173,http://127.0.0.1:5173
+    ports:
+      - "127.0.0.1:3006:3006"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      identity-rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      identity:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3006/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  # ======================================
   # API GATEWAY - EXPRESS
   # ======================================
   gateway:
@@ -235,6 +291,8 @@ services:
 
       SOCIAL_SERVICE_URL: http://social:3004
       SOCIAL_UPSTREAM_TIMEOUT_MS: "5000"
+      NOTIFICATION_SERVICE_URL: http://notification:3006
+      NOTIFICATION_UPSTREAM_TIMEOUT_MS: "5000"
 
       IDENTITY_JWKS_URL: http://identity:8084/.well-known/jwks.json
       JWT_ISSUER: badminton-identity
@@ -253,8 +311,10 @@ services:
         condition: service_healthy
       identity:
         condition: service_healthy
-      # Gateway readiness only checks Core; social outages surface as 502/504 on its routes.
+      # Gateway readiness only checks Core; social/notification outages surface as 502/504 on their routes.
       social:
+        condition: service_started
+      notification:
         condition: service_started
     healthcheck:
       test:
@@ -295,8 +355,8 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
-  # Shared event broker (topic exchange badminton.events) for identity, booking-core
-  # and social. Service name kept for compatibility; "rabbitmq" is an alias.
+  # Shared event broker (topic exchange badminton.events) for identity, booking-core,
+  # social and notification. Service name kept for compatibility; "rabbitmq" is an alias.
   identity-rabbitmq:
     image: rabbitmq:4-alpine
     networks:
@@ -360,7 +420,8 @@ services:
       M2M_CLIENTS_JSON: >-
         [{"clientId":"api-gateway","clientSecret":"${GATEWAY_M2M_CLIENT_SECRET:-local-gateway-m2m-secret-change-me-0001}","allowedScopes":["identity:users:read"],"allowedAudiences":["badminton-identity-api"]},
          {"clientId":"booking-core","clientSecret":"${BOOKING_M2M_CLIENT_SECRET:-local-booking-m2m-secret-change-me-0002}","allowedScopes":["identity:users:read"],"allowedAudiences":["badminton-identity-api"]},
-         {"clientId":"social-service","clientSecret":"${SOCIAL_M2M_CLIENT_SECRET:-local-social-m2m-secret-change-me-0003}","allowedScopes":["booking:pass-posts:read","identity:users:directory-read"],"allowedAudiences":["badminton-booking-core-api","badminton-identity-api"]}]
+         {"clientId":"social-service","clientSecret":"${SOCIAL_M2M_CLIENT_SECRET:-local-social-m2m-secret-change-me-0003}","allowedScopes":["booking:pass-posts:read","identity:users:directory-read"],"allowedAudiences":["badminton-booking-core-api","badminton-identity-api"]},
+         {"clientId":"notification-service","clientSecret":"${NOTIFICATION_M2M_CLIENT_SECRET:-local-notification-m2m-secret-change-me-0004}","allowedScopes":["booking:centers:ownership:read","booking:centers:customers:read","identity:users:contact-read","identity:users:directory-read"],"allowedAudiences":["badminton-booking-core-api","badminton-identity-api"]}]
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://identity:identity_local@identity-rabbitmq:5672}
       RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-badminton.events}
     ports:
@@ -395,10 +456,14 @@ services:
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8081}
       # /socket.io (namespace /social) → social-service, WebSocket upgrade in nginx.conf
       SOCIAL_URL: ${SOCIAL_URL:-http://social:3004}
+      # /notification-socket (namespace /notifications) → notification-service, WebSocket upgrade in nginx.conf
+      NOTIFICATION_URL: ${NOTIFICATION_URL:-http://notification:3006}
     depends_on:
       gateway:
         condition: service_healthy
       social:
+        condition: service_started
+      notification:
         condition: service_started
     extra_hosts:
       - host.docker.internal:host-gateway

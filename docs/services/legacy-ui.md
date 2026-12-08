@@ -11,11 +11,25 @@ Phạm vi hiện tại chỉ có Booking Core và AI. JSX/CSS/layout của Booki
 | Web | Trang chủ giới thiệu đặt sân; danh sách/chi tiết trung tâm; bảng đặt sân 05:00–24:00; lịch sử/hủy/ẩn và thống kê booking; trang AI `/booking-assistant` |
 | Admin | Dashboard thẻ Booking Core; trạng thái sân; đơn booking; lịch cố định; quản lý trung tâm/sân/bảng giá và phân công manager theo directory host |
 
-Xóa UI/API client Identity/profile CRUD, Commerce/kho/bán hàng/báo cáo, Content/news/rating, Social/bạn bè/chat, Notification, Storage upload, giải đấu và weather widget. Pass/payment/login vẫn được loại như trước. Rating trong card/modal sân được bỏ; không gọi Rating API. Form centre giữ dữ liệu/courts/pricing và bỏ file upload; khi sửa không gửi image fields để tránh xóa metadata cũ. Footer giữ thiết kế gốc, nút chat dẫn tới AI thật; ChatBox mock/social đã bị xóa.
+Xóa UI/API client Identity/profile CRUD, Commerce/kho/bán hàng/báo cáo, Content/news/rating, tìm bạn, Storage upload, giải đấu và weather widget. Chợ Pass, thanh toán PayOS, chat 1-1 và thông báo được port lại ở M5 (mục dưới). Rating trong card/modal sân được bỏ; không gọi Rating API. Form centre giữ dữ liệu/courts/pricing và bỏ file upload; khi sửa không gửi image fields để tránh xóa metadata cũ. Footer giữ thiết kế gốc, nút chat dẫn tới AI thật; ChatBox mock/social đã bị xóa.
 
 `MyBookings.jsx`, `HistoryTab.jsx`, `StatusTab.jsx`, `PopularTimeChart.jsx` được tách từ UI profile gốc sang `features/booking`, chỉ giữ history/statistics. URL mới `/my-bookings`; `/profile` là alias redirect để link cũ không mở lại Identity UI. Card thống kê điểm thành viên, cột phương thức thanh toán và filter chờ thanh toán đã bỏ; history filter dùng confirmed/cancelled. Quote/discount của Booking Core vẫn giữ.
 
 Booking giữ bảng giờ 05:00–24:00, chọn sân/giờ và modal gốc. Modal xác nhận gọi `POST /api/booking/pending/pendingBookingToDB`; gateway giữ chỗ rồi xác nhận trực tiếp tại Core và trả booking confirmed thật, refresh lịch và ở lại bảng. Không gọi payment. Client giữ Idempotency-Key khi retry chưa biết kết quả; giá cuối lấy từ Core. Khi người dùng bấm nút hủy trên History, Gateway gọi Core và nhận về 403 Forbidden do hệ thống không hỗ trợ hủy booking đã xác nhận (hướng dẫn sang Chợ Pass Sân); nút xóa cho booking đã kết thúc/hủy chỉ ẩn khỏi lịch sử cá nhân. Các nút hủy/xóa lịch sử vẫn dùng PATCH/DELETE gốc. Booking fixed dùng API admin gốc.
+
+## Màn hình M5: Chợ Pass, PayOS, chat, thông báo
+
+Chỉ port UX và câu chữ từ `PassCourts.jsx`, `ModalPassBooking.jsx`, `FriendsTab.jsx`/`ChatBox.jsx`, `Notifications.jsx`, `Payment.jsx`, chuông trong `Header.jsx`; URL và payload theo `x-gateway-path` trong `contracts/booking|social|notification/openapi.json`.
+
+| Route | Nội dung |
+| --- | --- |
+| `/pass-market` | Tab Chợ (public, bài ACTIVE, lọc ngày/cơ sở, "Xem thêm" theo cursor, Quan tâm/Bỏ quan tâm, Nhắn tin → `POST /api/social/conversations {type:"PASS_BOOKING", postId}`); tab `?tab=mine` (cần đăng nhập: badge trạng thái, Gỡ tin, người quan tâm → xác nhận → transfer, cập nhật tại chỗ). `?postId=` làm nổi bài từ thông báo. |
+| `/my-bookings` | Nút "Pass sân" mở modal Đăng pass (kiểm `pass-eligibility`, gửi `description`, xong chuyển `/pass-market?tab=mine`). Nút "Thanh toán" khi `paymentStatus=UNPAID`; badge "Đã thanh toán" khi `PAID`. |
+| `/payments/return`, `/payments/cancel` | Đọc `paymentAttemptId` lưu ở sessionStorage trước khi sang PayOS, poll `GET /api/booking/payments/{id}` 3 giây/lần tối đa ~2 phút. Redirect không phải bằng chứng thanh toán. |
+| `/messages`, `/messages/:conversationId` | Danh sách hội thoại, tin nhắn theo cursor, gửi qua Socket.IO `/social` (path `/socket.io`, `auth.accessToken`) với `clientMessageId`; khóa ô nhập khi `writeAllowed=false`; `TOKEN_EXPIRED` → `/api/auth/refresh` rồi nối lại. Ô **Tìm bạn bè** (≥2 ký tự, debounce 300 ms, `GET /api/social/users/search`): Kết bạn → Đã gửi lời mời, Chấp nhận (lời mời đến), Nhắn tin (mở phòng `PRIVATE`). Tên bạn bè lấy từ kết quả tìm khi có. Mỗi phiên đăng nhập web gọi `PUT /api/social/directory/me` một lần để chính mình tìm thấy được. |
+| `/notifications` | Danh sách cursor, lọc chưa đọc, click → `PUT .../{id}/read` rồi theo `deepLink.urlPath`; "Đánh dấu tất cả đã đọc". Chuông header poll `unread-count` 30 giây khi tab đang hiện. |
+
+Chưa có API hồ sơ người dùng công khai nên chat hiện "Người bán/Người mua" theo bài pass kèm id rút gọn. Lịch sử booking đi qua mapper legacy của gateway; nút "Thanh toán"/badge chỉ hiện khi mapper trả `paymentStatus`.
 
 ## Gateway và session
 

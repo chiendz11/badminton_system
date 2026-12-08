@@ -2,16 +2,13 @@
   "repository": "https://github.com/chiendz11/Badminton_manager_microservices",
   "commit": "484d381e873f513ed4faa4413407502112f4885d",
   "excluded": [
-    "court resale/pass",
-    "payment and checkout",
     "login, registration, OAuth, token refresh and password flows",
     "Identity/profile CRUD",
     "Commerce/inventory/sales/reports",
     "Content/news/ratings",
-    "Social/friends/realtime chat",
-    "Notification",
     "Storage upload",
-    "Competition and weather widgets"
+    "Competition and weather widgets",
+    "Friend search/find-friends UI (no user directory API yet)"
   ],
   "files": [
     {
@@ -229,12 +226,56 @@
     {
       "source": "Admin/src/pages/Dashboard.jsx",
       "target": "apps/admin/src/features/dashboard/pages/Dashboard.jsx"
+    },
+    {
+      "source": "Frontend/src/pages/PassCourts.jsx",
+      "target": "apps/web/src/features/pass/pages/PassMarket.jsx"
+    },
+    {
+      "source": "Frontend/src/pages/PassCourts.jsx",
+      "target": "apps/web/src/features/pass/ui/PassCard.jsx"
+    },
+    {
+      "source": "Frontend/src/pages/PassCourts.jsx",
+      "target": "apps/web/src/features/pass/ui/InterestedUsersModal.jsx"
+    },
+    {
+      "source": "Frontend/src/pages/PassCourts.jsx",
+      "target": "apps/web/src/features/pass/ui/TransferConfirmModal.jsx"
+    },
+    {
+      "source": "Frontend/src/components/ModalPassBooking.jsx",
+      "target": "apps/web/src/features/pass/ui/CreatePassModal.jsx"
+    },
+    {
+      "source": "Frontend/src/components/FriendsTab.jsx",
+      "target": "apps/web/src/features/social/pages/Messages.jsx"
+    },
+    {
+      "source": "Frontend/src/components/ChatBox.jsx",
+      "target": "apps/web/src/features/social/ui/MessagePane.jsx"
+    },
+    {
+      "source": "Frontend/src/pages/Notifications.jsx",
+      "target": "apps/web/src/features/notifications/pages/Notifications.jsx"
+    },
+    {
+      "source": "Frontend/src/components/Header.jsx",
+      "target": "apps/web/src/shared/ui/NotificationBell.jsx"
+    },
+    {
+      "source": "Frontend/src/pages/Payment.jsx",
+      "target": "apps/web/src/features/payments/pages/PaymentResult.jsx"
     }
   ],
-  "scope": "Booking Core UI only; live AI assistant is developed separately from the conversational plan.",
+  "scope": "Booking Core UI, Chợ Pass Sân, PayOS checkout result, 1-1 chat and notifications; live AI assistant is developed separately from the conversational plan.",
   "adaptations": [
     "Keep source JSX/CSS/layouts for booking and centre screens; trim unrelated sections/links/API clients.",
     "Extract only history/statistics from UserProfile into booking/pages/MyBookings and booking/ui.",
-    "Centre editor preserves existing media metadata by omitting media fields; Storage upload controls are removed."
+    "Centre editor preserves existing media metadata by omitting media fields; Storage upload controls are removed.",
+    "Pass/payment/chat/notification screens port UX and Vietnamese copy only; API calls follow contracts/*/openapi.json x-gateway-path (pass: description field, transfer by postId, no page reload after transfer).",
+    "Payment.jsx's self-built VietQR is not ported: checkout redirects to the server-issued PayOS checkoutUrl and /payments/return|cancel polls GET /payments/{id}.",
+    "Notification bell polls GET /api/notifications/unread-count (no hard-coded dot); marking read calls the server.",
+    "Chat uses Socket.IO /social with handshake auth and clientMessageId acks; there is no user directory yet, so peers are labelled by pass role or a shortened user id."
   ]
 }

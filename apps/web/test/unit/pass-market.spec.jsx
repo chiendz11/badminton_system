@@ -54,6 +54,8 @@ beforeEach(() => {
     requests.push(config);
     const key = `${config.method.toUpperCase()} ${config.url}`;
     if (config.url === "/graphql") return ok(config, { data: { centers: [] } });
+    if (config.url === "/api/notifications/unread-count")
+      return ok(config, { unreadCount: 0, urgentUnreadCount: 0 });
     const handler = routes[key];
     if (!handler) throw { response: { status: 404, data: { message: `no route ${key}` } }, config };
     return ok(config, ...[].concat(handler(config)));

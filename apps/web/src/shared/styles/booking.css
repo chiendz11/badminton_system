@@ -6,7 +6,7 @@
   height: 100vh; /* Giới hạn chiều cao bằng viewport */
   background-color: #247a42;
   color: white;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .booking-header {

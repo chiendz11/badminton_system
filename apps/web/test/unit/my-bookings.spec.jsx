@@ -163,6 +163,7 @@ describe("pass state and payment countdown in booking history", () => {
   const serve = (config) => {
     requests.push(config);
     if (config.url === "/graphql") return { data: { centers: [] } };
+    if (config.url === "/api/notifications/unread-count") return { unreadCount: 0, urgentUnreadCount: 0 };
     if (config.url === "/api/booking/pass-posts") return { items: [soldPost], nextCursor: null };
     if (config.method === "delete") return null;
     return { bookingHistory: history, total: history.length, totalPages: 1 };

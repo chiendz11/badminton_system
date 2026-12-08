@@ -32,7 +32,7 @@ vi.mock("socket.io-client", () => ({
         for (const fn of handlers[event] || []) fn(payload);
       },
     };
-    sockets.push(socket);
+    if (options?.path !== "/notification-socket") sockets.push(socket);
     return socket;
   }),
 }));

@@ -120,7 +120,7 @@ const DashboardAdmin = () => {
     <div
       style={{
         padding: "20px 40px",
-        fontFamily: "Inter, sans-serif",
+        fontFamily: "var(--font-sans)",
         background: BACKGROUND_COLOR,
         minHeight: "100vh",
         color: TEXT_COLOR,

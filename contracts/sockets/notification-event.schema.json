@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "/notifications Socket.IO event payloads (implemented by services/notification-service)",
+  "description": "Namespace /notifications on path /notification-socket. notification.deleted carries the ids the user deleted (DELETE /notifications/{id} or DELETE /notifications?read=true, at most 500 per event) so other tabs drop them; it is followed by notification.read-state. notification.read-state carries the new totals; after PUT /notifications/{id}/read it also names the ids read (notificationIds), after PUT /notifications/read-all it carries all=true, and on connect or after a delete it has the totals only. Push only: the client sends nothing after the handshake (auth.accessToken). $defs.Notification must equal components.schemas.Notification of contracts/notification/openapi.json.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "const": "server_to_client"
+        },
+        "event": {
+          "type": "string",
+          "const": "notification.created"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "notification": {
+              "$ref": "#/$defs/Notification"
+            },
+            "unreadCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "urgentUnreadCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "notification",
+            "unreadCount",
+            "urgentUnreadCount"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "direction",
+        "event",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "const": "server_to_client"
+        },
+        "event": {
+          "type": "string",
+          "const": "notification.read-state"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "unreadCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "urgentUnreadCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "notificationIds": {
+              "type": "array",
+              "description": "Notifications just marked read by PUT /notifications/{id}/read; other tabs mark exactly these rows read.",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true
+            },
+            "all": {
+              "const": true,
+              "description": "Sent after PUT /notifications/read-all: every notification of the user is now read."
+            }
+          },
+          "required": [
+            "unreadCount",
+            "urgentUnreadCount"
+          ],
+          "additionalProperties": false,
+          "not": {
+            "required": [
+              "notificationIds",
+              "all"
+            ]
+          }
+        }
+      },
+      "required": [
+        "direction",
+        "event",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "const": "server_to_client"
+        },
+        "event": {
+          "type": "string",
+          "const": "notification.deleted"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "direction",
+        "event",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "const": "server_to_client"
+        },
+        "event": {
+          "type": "string",
+          "const": "error"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "TOKEN_EXPIRED"
+              ]
+            },
+            "requestId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "code",
+            "requestId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "direction",
+        "event",
+        "payload"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "Notification": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recipientUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "NORMAL",
+            "HIGH",
+            "URGENT"
+          ],
+          "default": "NORMAL"
+        },
+        "deepLink": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "targetId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "urlPath": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "targetId"
+          ],
+          "additionalProperties": false
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "readAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "recipientUserId",
+        "eventId",
+        "type",
+        "message",
+        "isRead",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
