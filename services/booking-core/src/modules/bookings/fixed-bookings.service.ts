@@ -122,6 +122,8 @@ export class FixedBookingsService {
         const booking = await tx.booking.create({
           data: {
             reservationId: reservation.id,
+            ownerUserId: reservation.userId,
+            ownerUserName: reservation.userName,
             type: "FIXED",
             seriesId: series.id,
           },

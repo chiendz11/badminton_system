@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Booking Core legacy gateway",
-    "version": "1.1.0-proposed",
-    "description": "Current public REST/GraphQL legacy adapter routes plus explicitly proposed public routes. Proposed Path Items reference provider definitions; internal endpoints and health routes are excluded. No runtime route is added by editing this file."
+    "version": "1.2.0-proposed",
+    "description": "Current public REST/GraphQL legacy adapter routes plus explicitly proposed public routes. Proposed Path Items reference provider definitions; internal endpoints and health routes are excluded. Editing this file adds no runtime route: x-upstreams entries marked implemented are the ones the Express gateway proxies to the provider native path (/api/booking/<path> → Booking Core /api/v1/<path>). Gateway-generated failures (401 missing/invalid token, 404 unknown or internal route, 502 unavailable or redirecting upstream, 504 upstream timeout) use GatewayError; provider errors are relayed unchanged. The PayOS webhook is public, relayed byte for byte without Authorization, and authenticated only by the PayOS checksum in Booking Core."
   },
   "servers": [
     {
@@ -36,6 +36,16 @@
       },
       "DailyResponse": {
         "$ref": "./daily-booking-response.schema.json"
+      },
+      "GatewayError": {
+        "type": "object",
+        "description": "Error body produced by the gateway itself; provider error bodies are relayed unchanged.",
+        "required": ["message", "requestId"],
+        "additionalProperties": false,
+        "properties": {
+          "message": { "type": "string", "minLength": 1 },
+          "requestId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$" }
+        }
       }
     }
   },
@@ -940,6 +950,9 @@
     "/api/booking/payments/{paymentAttemptId}": {
       "$ref": "../booking/openapi.json#/paths/~1payments~1{paymentAttemptId}"
     },
+    "/api/booking/payments/payos/webhook": {
+      "$ref": "../booking/openapi.json#/paths/~1payments~1payos~1webhook"
+    },
     "/api/commerce/products": {
       "$ref": "../commerce/openapi.json#/paths/~1products"
     },
@@ -1092,37 +1105,42 @@
     "/api/booking/pass-posts": {
       "service": "booking-core",
       "path": "/pass-posts",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/booking/pass-posts/{postId}": {
       "service": "booking-core",
       "path": "/pass-posts/{postId}",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/booking/pass-posts/{postId}/interest": {
       "service": "booking-core",
       "path": "/pass-posts/{postId}/interest",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/booking/pass-posts/{postId}/interests": {
       "service": "booking-core",
       "path": "/pass-posts/{postId}/interests",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/booking/pass-posts/{postId}/transfer": {
       "service": "booking-core",
       "path": "/pass-posts/{postId}/transfer",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/booking/payments/checkout": {
       "service": "booking-core",
       "path": "/payments/checkout",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/booking/payments/{paymentAttemptId}": {
       "service": "booking-core",
       "path": "/payments/{paymentAttemptId}",
-      "status": "proposed"
+      "status": "implemented"
+    },
+    "/api/booking/payments/payos/webhook": {
+      "service": "booking-core",
+      "path": "/payments/payos/webhook",
+      "status": "implemented"
     },
     "/api/commerce/products": {
       "service": "commerce-service",
@@ -1262,7 +1280,7 @@
     "/api/booking/bookings/{bookingId}/pass-eligibility": {
       "service": "booking-core",
       "path": "/bookings/{bookingId}/pass-eligibility",
-      "status": "proposed"
+      "status": "implemented"
     }
   }
 }

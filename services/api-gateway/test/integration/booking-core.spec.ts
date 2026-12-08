@@ -120,6 +120,11 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.$transaction([
+    db.paymentProviderEvent.deleteMany(),
+    db.paymentAttempt.deleteMany(),
+    db.passInterest.deleteMany(),
+    db.passTransfer.deleteMany(),
+    db.passPost.deleteMany(),
     db.outboxEvent.deleteMany(),
     db.booking.deleteMany(),
     db.slotAllocation.deleteMany(),
@@ -444,5 +449,48 @@ describe("legacy gateway to real Booking Core / Postgres", () => {
       .expect(200);
     expect(stats.body.confirmed).toBe(1);
     expect(stats.body.overview).toHaveProperty("completedBookings");
+  });
+  it("proxies Chợ Pass and payments to Core /api/v1 with public reads and a public PayOS webhook", async () => {
+    const booking = (await book().expect(200)).body.booking;
+    const eligibility = await request(gateway)
+      .get(`/api/booking/bookings/${booking._id}/pass-eligibility`)
+      .set(auth())
+      .expect(200);
+    expect(eligibility.body).toMatchObject({ eligible: true });
+    await request(gateway)
+      .post("/api/booking/pass-posts")
+      .send({ bookingId: booking._id, resalePrice: 70000 })
+      .expect(401);
+    const created = await request(gateway)
+      .post("/api/booking/pass-posts")
+      .set(auth())
+      .set("Idempotency-Key", "gateway-pass-0001")
+      .set("X-Request-Id", "gateway-pass-correlation")
+      .send({ bookingId: booking._id, resalePrice: 70000, description: "Bận đột xuất" })
+      .expect(201);
+    expect(created.headers["x-request-id"]).toBe("gateway-pass-correlation");
+    expect(created.body).toMatchObject({ bookingId: booking._id, status: "ACTIVE", resalePrice: 70000 });
+    const list = await request(gateway).get(`/api/booking/pass-posts?centerId=${centerId}`).expect(200);
+    expect(list.body.items.map((item: any) => item.id)).toEqual([created.body.id]);
+    await request(gateway).get(`/api/booking/pass-posts/${created.body.id}`).expect(200);
+    await request(gateway)
+      .put(`/api/booking/pass-posts/${created.body.id}/interest`)
+      .set(auth("buyer"))
+      .expect((res) => expect(res.status).toBeLessThan(300));
+    await request(gateway)
+      .get(`/api/booking/pass-posts/${created.body.id}/interests`)
+      .set(auth("buyer"))
+      .expect(403);
+    // Core answers the webhook itself (no PayOS keys locally → provider unavailable or bad signature), never the gateway's 401.
+    const webhook = await request(gateway)
+      .post("/api/booking/payments/payos/webhook")
+      .set("Content-Type", "application/json")
+      .send('{"code":"00","desc":"success","data":{"orderCode":1},"signature":"x"}');
+    expect([400, 503]).toContain(webhook.status);
+    await request(gateway).get(`/internal/booking/pass-posts/${created.body.id}`).expect(404);
+    await request(gateway)
+      .get(`/api/booking/internal/booking/pass-posts/${created.body.id}`)
+      .set(auth())
+      .expect(404);
   });
 });

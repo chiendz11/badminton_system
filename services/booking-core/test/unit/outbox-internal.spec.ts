@@ -105,11 +105,67 @@ describe("Outbox envelope formatting", () => {
           reminderWindow: "T-24h",
         },
       },
+      ...[
+        {
+          type: "booking.pass-created.v1",
+          payload: {
+            postId: "77777777-7777-4777-8777-777777777777",
+            bookingId: "66666666-6666-4666-8666-666666666666",
+            sellerUserId: "seller-1",
+            expiresAt: "2030-01-08T09:00:00.000Z",
+          },
+        },
+        {
+          type: "booking.pass-interest-added.v1",
+          payload: {
+            postId: "77777777-7777-4777-8777-777777777777",
+            sellerUserId: "seller-1",
+            buyerUserId: "buyer-1",
+          },
+        },
+        {
+          type: "booking.pass-transferred.v1",
+          payload: {
+            transferId: "88888888-8888-4888-8888-888888888888",
+            postId: "77777777-7777-4777-8777-777777777777",
+            bookingId: "66666666-6666-4666-8666-666666666666",
+            fromUserId: "seller-1",
+            toUserId: "buyer-1",
+          },
+        },
+        {
+          type: "booking.pass-closed.v1",
+          payload: {
+            postId: "77777777-7777-4777-8777-777777777777",
+            status: "EXPIRED",
+          },
+        },
+        {
+          type: "booking.payment-succeeded.v1",
+          payload: {
+            paymentAttemptId: "77777777-7777-4777-8777-777777777777",
+            bookingId: "66666666-6666-4666-8666-666666666666",
+            userId: "payer-1",
+            amount: 80000,
+            currency: "VND",
+            paidAt: "2030-01-07T10:01:00.000Z",
+          },
+        },
+      ].map((event, index) => ({
+        id: `9999999${index}-9999-4999-8999-999999999999`,
+        aggregateId: "77777777-7777-4777-8777-777777777777",
+        createdAt: new Date("2030-01-01T00:00:00.000Z"),
+        correlationId: index % 2 ? null : "req-pass",
+        ...event,
+      })),
     ];
 
     for (const row of samples) {
       const envelope = buildOutboxEnvelope(row);
-      expect(validateDomainEvent(envelope)).toBe(true);
+      expect({ type: row.type, valid: validateDomainEvent(envelope) }).toEqual({
+        type: row.type,
+        valid: true,
+      });
     }
   });
 });

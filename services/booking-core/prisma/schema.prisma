@@ -24,6 +24,27 @@ enum BookingType {
   DAILY
   FIXED
 }
+enum BookingPaymentStatus {
+  UNPAID
+  PAID
+}
+enum PaymentAttemptStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  REQUIRES_RECONCILIATION
+}
+enum PaymentEventResult {
+  SUCCEEDED
+  FAILED
+}
+enum PassPostStatus {
+  ACTIVE
+  SOLD
+  EXPIRED
+  CANCELLED
+}
 model Center {
   id String @id @default(uuid()) @db.Uuid
   managerId String
@@ -113,7 +134,15 @@ model Booking {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   cancelledAt DateTime? @db.Timestamptz(3)
   hiddenAt DateTime? @db.Timestamptz(3)
+  ownerUserId String
+  ownerUserName String
+  paymentStatus BookingPaymentStatus @default(UNPAID)
+  paidAt DateTime? @db.Timestamptz(3)
   reminders BookingReminder[]
+  paymentAttempts PaymentAttempt[]
+  passPosts PassPost[]
+  passTransfers PassTransfer[]
+  @@index([ownerUserId])
 }
 model BookingReminder {
   bookingId String @db.Uuid
@@ -140,4 +169,103 @@ model OutboxEvent {
   publishedAt DateTime? @db.Timestamptz(3)
   attempts Int @default(0)
   @@index([publishedAt,createdAt])
+}
+model PassPost {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @db.Uuid
+  booking Booking @relation(fields:[bookingId],references:[id])
+  centerId String @db.Uuid
+  bookingDate String
+  sellerUserId String
+  resalePrice Int
+  currency String @default("VND")
+  description String?
+  status PassPostStatus @default(ACTIVE)
+  expiresAt DateTime @db.Timestamptz(3)
+  version Int @default(1)
+  idempotencyKey String
+  fingerprint String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  closedAt DateTime? @db.Timestamptz(3)
+  interests PassInterest[]
+  interestNotices PassInterestNotice[]
+  transfer PassTransfer?
+  @@unique([sellerUserId,idempotencyKey])
+  @@index([status,expiresAt])
+  @@index([status,createdAt])
+  @@index([centerId,bookingDate,status])
+  @@index([bookingId])
+  @@index([sellerUserId,createdAt])
+}
+model PassInterest {
+  postId String @db.Uuid
+  post PassPost @relation(fields:[postId],references:[id],onDelete:Cascade)
+  userId String
+  displayName String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@id([postId,userId])
+  @@index([postId,createdAt])
+}
+/// Who has ever been announced as interested in a post: removing and adding
+/// interest again does not emit booking.pass-interest-added.v1 a second time.
+model PassInterestNotice {
+  postId String @db.Uuid
+  post PassPost @relation(fields:[postId],references:[id],onDelete:Cascade)
+  userId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@id([postId,userId])
+}
+model PassTransfer {
+  id String @id @default(uuid()) @db.Uuid
+  postId String @unique @db.Uuid
+  post PassPost @relation(fields:[postId],references:[id])
+  bookingId String @db.Uuid
+  booking Booking @relation(fields:[bookingId],references:[id])
+  fromUserId String
+  toUserId String
+  idempotencyKey String
+  fingerprint String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([fromUserId,idempotencyKey])
+  @@index([bookingId])
+}
+model PaymentAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @db.Uuid
+  booking Booking @relation(fields:[bookingId],references:[id])
+  userId String
+  amount Int
+  currency String @default("VND")
+  status PaymentAttemptStatus @default(PENDING)
+  /// From the PaymentAttempt_orderCode_seq sequence; never client supplied.
+  providerOrderCode BigInt @unique
+  checkoutUrl String?
+  providerPaymentLinkId String?
+  expiresAt DateTime @db.Timestamptz(3)
+  /// Cleared when the provider call fails so the caller may retry with the same key.
+  idempotencyKey String?
+  fingerprint String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  settledAt DateTime? @db.Timestamptz(3)
+  events PaymentProviderEvent[]
+  @@unique([userId,idempotencyKey])
+  @@index([bookingId,status])
+  @@index([status,expiresAt])
+}
+model PaymentProviderEvent {
+  id String @id @default(uuid()) @db.Uuid
+  providerEventId String @unique
+  provider String
+  attemptId String @db.Uuid
+  attempt PaymentAttempt @relation(fields:[attemptId],references:[id])
+  payloadHash String
+  result PaymentEventResult
+  amount Int
+  currency String
+  occurredAt DateTime @db.Timestamptz(3)
+  outcome String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([attemptId])
 }

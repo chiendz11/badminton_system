@@ -48,6 +48,49 @@ export type BookingReminderPayload = {
   reminderWindow: "T-24h" | "T-2h";
 };
 
+export type PassCreatedPayload = {
+  postId: string;
+  bookingId: string;
+  sellerUserId: string;
+  expiresAt: string;
+};
+
+export type PassInterestAddedPayload = {
+  postId: string;
+  sellerUserId: string;
+  buyerUserId: string;
+};
+
+export type PassTransferredPayload = {
+  transferId: string;
+  postId: string;
+  bookingId: string;
+  fromUserId: string;
+  toUserId: string;
+};
+
+export type PassClosedPayload = {
+  postId: string;
+  status: "CANCELLED" | "EXPIRED";
+};
+
+export type PaymentReconciliationPayload = {
+  paymentAttemptId: string;
+  bookingId?: string;
+  userId: string;
+  amount: number;
+  reason: string;
+};
+
+export type PaymentSucceededPayload = {
+  paymentAttemptId: string;
+  bookingId: string;
+  userId: string;
+  amount: number;
+  currency: "VND";
+  paidAt: string;
+};
+
 const BASELINE_BOOKING_EVENT_TYPES = new Set([
   "booking.confirmed.v1",
   "booking.cancelled.v1",
@@ -147,6 +190,63 @@ export class OutboxService {
       "booking.reminder.v1",
       payload.bookingId,
       payload as Prisma.InputJsonValue,
+    );
+  }
+
+  async recordPassCreated(tx: Tx, payload: PassCreatedPayload) {
+    await this.recordDomainEvent(
+      tx,
+      "booking.pass-created.v1",
+      payload.postId,
+      payload as Prisma.InputJsonValue,
+    );
+  }
+
+  async recordPassInterestAdded(tx: Tx, payload: PassInterestAddedPayload) {
+    await this.recordDomainEvent(
+      tx,
+      "booking.pass-interest-added.v1",
+      payload.postId,
+      payload as Prisma.InputJsonValue,
+    );
+  }
+
+  async recordPassTransferred(tx: Tx, payload: PassTransferredPayload) {
+    await this.recordDomainEvent(
+      tx,
+      "booking.pass-transferred.v1",
+      payload.postId,
+      payload as Prisma.InputJsonValue,
+    );
+  }
+
+  async recordPassClosed(tx: Tx, payload: PassClosedPayload) {
+    await this.recordDomainEvent(
+      tx,
+      "booking.pass-closed.v1",
+      payload.postId,
+      payload as Prisma.InputJsonValue,
+    );
+  }
+
+  async recordPaymentSucceeded(tx: Tx, payload: PaymentSucceededPayload) {
+    await this.recordDomainEvent(
+      tx,
+      "booking.payment-succeeded.v1",
+      payload.paymentAttemptId,
+      payload as Prisma.InputJsonValue,
+    );
+  }
+
+  async recordPaymentReconciliation(
+    tx: Tx,
+    payload: PaymentReconciliationPayload,
+  ) {
+    await this.recordDomainEvent(
+      tx,
+      "booking.payment-reconciliation.v1",
+      payload.paymentAttemptId,
+      { ...payload, reason: payload.reason.slice(0, 500) },
     );
   }
 }

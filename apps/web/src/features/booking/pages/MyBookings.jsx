@@ -8,6 +8,9 @@ import Footer from "../../../shared/ui/Footer.jsx";
 import ModalConfirmation from "../ui/ModalConfirmation.jsx";
 import StatsTab from "../ui/StatusTab.jsx"; // Đảm bảo file này tồn tại (tên là StatusTab.jsx hoặc StatsTab.jsx)
 import HistoryTab from "../ui/HistoryTab.jsx";
+import CreatePassModal from "../../pass/ui/CreatePassModal.jsx";
+import { resumeCheckout, startCheckout } from "../../payments/ui/startCheckout.js";
+import { cancelPassPost } from "../../pass/api/passPosts.js";
 
 // API V2 Imports (Theo cấu trúc thư mục mới)
 import {
@@ -77,6 +80,10 @@ const MyBookings = () => {
   // Modal State
   const [showActionModal, setShowActionModal] = useState(false);
   const [actionConfig, setActionConfig] = useState(null);
+  const [passBooking, setPassBooking] = useState(null);
+  const [payingBookingId, setPayingBookingId] = useState(null);
+  const [payError, setPayError] = useState("");
+  const [notice, setNotice] = useState("");
 
   // --- 4. STATISTICS STATES (QUAN TRỌNG) ---
   const [statisticsData, setStatisticsData] = useState(null); // Chứa toàn bộ data aggregate
@@ -156,10 +163,15 @@ const MyBookings = () => {
         title = "Xóa booking";
         message = "Xóa khỏi lịch sử?";
         break;
-      case "pass":
-        title = "Chuyển nhượng lịch đặt (Chợ Pass Sân)";
-        message = `Hệ thống không hỗ trợ hoàn tiền cho booking đã thanh toán. Bạn có muốn đăng tin nhượng lại suất chơi tại ${params.centerName || "sân"} ngày ${params.date || ""} lên Chợ Pass Sân?`;
+      case "cancel-pass":
+        title = "Gỡ tin pass";
+        message =
+          "Gỡ tin khỏi Chợ Pass? Những người đã quan tâm sẽ không thể nhắn tin tiếp về tin này. Booking vẫn là của bạn.";
         break;
+      case "pass":
+        // Pass has its own modal: eligibility check + price + description.
+        setPassBooking(params);
+        return;
       default:
         return;
     }
@@ -175,7 +187,12 @@ const MyBookings = () => {
     }
 
     try {
-      if (actionConfig.type === "cancel") {
+      if (actionConfig.type === "cancel-pass") {
+        await cancelPassPost(actionConfig.postId);
+        setPayError("");
+        setNotice("Đã gỡ tin pass.");
+        setRefreshHistoryTrigger((prev) => prev + 1);
+      } else if (actionConfig.type === "cancel") {
         await cancelBooking(actionConfig.bookingId || actionConfig.orderId);
         alert("Đã hủy giữ chỗ thành công!");
         setRefreshHistoryTrigger((prev) => prev + 1); // Trigger reload tab History
@@ -183,14 +200,35 @@ const MyBookings = () => {
         await deleteBooking(actionConfig.bookingId);
         alert("Đã xóa!");
         setRefreshHistoryTrigger((prev) => prev + 1);
-      } else if (actionConfig.type === "pass") {
-        alert("Đã tiếp nhận yêu cầu nhượng sân! Hệ thống sẽ điều hướng bạn đến Chợ Pass Sân (POST /pass-posts) để hoàn tất đăng tin.");
       }
     } catch (error) {
-      alert("Lỗi: " + (error.response?.data?.message || error.message));
+      const message = error.response?.data?.message || error.message;
+      if (actionConfig.type === "cancel-pass") {
+        setNotice("");
+        setPayError("Không gỡ được tin pass: " + message);
+        setRefreshHistoryTrigger((prev) => prev + 1);
+      } else alert("Lỗi: " + message);
     } finally {
       setActionConfig(null);
     }
+  };
+
+  const handlePay = async (booking) => {
+    setPayError("");
+    setPayingBookingId(booking.bookingId);
+    const error = await startCheckout(booking.bookingId);
+    // On success the browser is already leaving for PayOS.
+    if (error) {
+      setPayError(error);
+      setPayingBookingId(null);
+    }
+  };
+
+  // Re-open the PayOS link that is still pending instead of creating a new one.
+  const handleResumePay = (booking) => {
+    setPayError("");
+    if (!resumeCheckout(booking.bookingId, booking.pendingPayment))
+      return handlePay(booking);
   };
 
   const handleSwitchTab = (tabName) => setActiveTab(tabName);
@@ -245,6 +283,36 @@ const MyBookings = () => {
 
         {/* TAB CONTENT AREA */}
         <div className="profile-content">
+          {notice && (
+            <div
+              role="status"
+              className="mb-4 rounded-lg bg-green-50 border border-green-100 text-green-800 text-sm p-3 flex justify-between gap-2"
+            >
+              <span>{notice}</span>
+              <button
+                type="button"
+                aria-label="Đóng thông báo"
+                onClick={() => setNotice("")}
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+          )}
+          {payError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg bg-red-50 border border-red-100 text-red-700 text-sm p-3 flex justify-between gap-2"
+            >
+              <span>{payError}</span>
+              <button
+                type="button"
+                aria-label="Đóng thông báo"
+                onClick={() => setPayError("")}
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+          )}
           {/* 4. Tab Thống kê (Sử dụng Data Aggregate) */}
           {activeTab === "stats" && (
             <StatsTab
@@ -265,6 +333,9 @@ const MyBookings = () => {
               key={refreshHistoryTrigger} // Key thay đổi sẽ ép React remount component để reload data
               navigate={navigate}
               promptAction={promptAction}
+              onPay={handlePay}
+              onResumePay={handleResumePay}
+              payingBookingId={payingBookingId}
               getStatusClass={getStatusClass}
               getStatusText={getStatusText}
             />
@@ -273,6 +344,17 @@ const MyBookings = () => {
       </div>
 
       <Footer />
+
+      {passBooking && (
+        <CreatePassModal
+          booking={passBooking}
+          onClose={() => setPassBooking(null)}
+          onCreated={() => {
+            setPassBooking(null);
+            navigate("/pass-market?tab=mine");
+          }}
+        />
+      )}
 
       {/* GLOBAL MODAL */}
       {showActionModal && (

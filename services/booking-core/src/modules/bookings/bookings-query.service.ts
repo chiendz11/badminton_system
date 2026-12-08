@@ -9,12 +9,28 @@ import {
 import { Prisma } from "../../../generated/client";
 import { assertCenterManager } from "../../common/auth/center-access";
 import { calendarDate, vietnamDate } from "../../common/domain/calendar";
+import { effectivePassStatus } from "../../common/domain/pass";
 import { Clock } from "../../common/observability/telemetry";
 import { ListDto } from "../../common/http/list.dto";
-import { QuoteSelection } from "../../infrastructure/database/booking-records";
+import {
+  FullBooking,
+  QuoteSelection,
+} from "../../infrastructure/database/booking-records";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { CentersService } from "../centers/centers.service";
 import { bookingView } from "./booking.mapper";
+
+export type OwnerPassPost = {
+  id: string;
+  status: string;
+  resalePrice: number;
+  interestCount: number;
+};
+export type OwnerPendingPayment = {
+  paymentAttemptId: string;
+  expiresAt: string;
+  checkoutUrl: string;
+};
 @Injectable()
 export class BookingsQueryService {
   constructor(
@@ -40,10 +56,28 @@ export class BookingsQueryService {
     const where: Prisma.BookingWhereInput = {
       ...(query.status ? { status: query.status } : {}),
       ...(query.type ? { type: query.type } : {}),
-      ...(!admin && !centerId ? { hiddenAt: null } : {}),
+      ...(!admin && !centerId
+        ? { hiddenAt: null, ownerUserId: actor.userId }
+        : {}),
+      ...(query.search
+        ? {
+            OR: [
+              {
+                ownerUserName: { contains: query.search, mode: "insensitive" },
+              },
+              {
+                reservation: {
+                  center: {
+                    name: { contains: query.search, mode: "insensitive" },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
       reservation: {
         ...(!admin && !centerId
-          ? { userId: actor.userId }
+          ? {}
           : actor.role === "center_manager"
             ? {
                 center: {
@@ -58,18 +92,6 @@ export class BookingsQueryService {
           : query.dateFrom || query.dateTo
             ? { date: { gte: query.dateFrom, lte: query.dateTo } }
             : {}),
-        ...(query.search
-          ? {
-              OR: [
-                { userName: { contains: query.search, mode: "insensitive" } },
-                {
-                  center: {
-                    name: { contains: query.search, mode: "insensitive" },
-                  },
-                },
-              ],
-            }
-          : {}),
       },
     };
     const [rows, total] = await Promise.all([
@@ -82,8 +104,11 @@ export class BookingsQueryService {
       }),
       this.prisma.booking.count({ where }),
     ]);
+    const own = !admin && !centerId;
     return {
-      items: rows.map(bookingView),
+      items: own
+        ? await this.ownerViews(rows, actor.userId)
+        : rows.map(bookingView),
       total,
       page: query.page,
       limit: query.limit,
@@ -95,13 +120,68 @@ export class BookingsQueryService {
       include: { reservation: { include: { center: true } } },
     });
     if (!row) throw new NotFoundException("Không tìm thấy booking");
-    if (row.reservation.userId !== actor.userId)
+    if (row.ownerUserId !== actor.userId) {
       assertCenterManager(actor, row.reservation.center);
-    return bookingView(row);
+      return bookingView(row);
+    }
+    return (await this.ownerViews([row], actor.userId))[0];
+  }
+  /**
+   * Owner-only extras for "my bookings": the owner's latest pass post on the
+   * booking and the PENDING payment link they can resume. Two queries per
+   * page, never shown to managers.
+   */
+  private async ownerViews(rows: FullBooking[], ownerUserId: string) {
+    const ids = rows.map((row) => row.id);
+    if (!ids.length) return [];
+    const now = this.clock.now();
+    const [posts, attempts] = await Promise.all([
+      this.prisma.passPost.findMany({
+        where: { bookingId: { in: ids } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        distinct: ["bookingId"],
+        include: { _count: { select: { interests: true } } },
+      }),
+      this.prisma.paymentAttempt.findMany({
+        where: {
+          bookingId: { in: ids },
+          userId: ownerUserId,
+          status: "PENDING",
+          expiresAt: { gt: now },
+          checkoutUrl: { not: null },
+        },
+      }),
+    ]);
+    const postBy = new Map(posts.map((post) => [post.bookingId, post]));
+    const attemptBy = new Map(attempts.map((a) => [a.bookingId, a]));
+    return rows.map((row) => {
+      const post = postBy.get(row.id);
+      const attempt = attemptBy.get(row.id);
+      // The latest post belongs to a previous owner when the booking was
+      // bought on the pass market; that is not the viewer's listing.
+      const passPost: OwnerPassPost | null =
+        post && post.sellerUserId === row.ownerUserId
+          ? {
+              id: post.id,
+              status: effectivePassStatus(post, now),
+              resalePrice: post.resalePrice,
+              interestCount: post._count.interests,
+            }
+          : null;
+      const pendingPayment: OwnerPendingPayment | null =
+        attempt && row.paymentStatus === "UNPAID"
+          ? {
+              paymentAttemptId: attempt.id,
+              expiresAt: attempt.expiresAt.toISOString(),
+              checkoutUrl: attempt.checkoutUrl!,
+            }
+          : null;
+      return { ...bookingView(row), passPost, pendingPayment };
+    });
   }
   async stats(actor: Actor, period = "month") {
     const bookings = await this.prisma.booking.findMany({
-      where: { reservation: { userId: actor.userId } },
+      where: { ownerUserId: actor.userId },
       include: { reservation: { include: { center: true } } },
     });
     const active = bookings.filter((b) => b.status === "CONFIRMED");

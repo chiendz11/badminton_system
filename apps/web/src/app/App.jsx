@@ -28,6 +28,10 @@ const Booking = lazy(() => import("../features/booking/pages/Booking.jsx"));
 const MyBookings = lazy(
   () => import("../features/booking/pages/MyBookings.jsx"),
 );
+const PassMarket = lazy(() => import("../features/pass/pages/PassMarket.jsx"));
+const PaymentResult = lazy(
+  () => import("../features/payments/pages/PaymentResult.jsx"),
+);
 const BookingAssistant = lazy(
   () => import("../features/assistant/pages/BookingAssistant.tsx"),
 );
@@ -58,6 +62,15 @@ export default function App() {
             <Route
               path="/profile"
               element={<Profile />}
+            />
+            <Route path="/pass-market" element={<PassMarket />} />
+            <Route
+              path="/payments/return"
+              element={<PaymentResult variant="return" />}
+            />
+            <Route
+              path="/payments/cancel"
+              element={<PaymentResult variant="cancel" />}
             />
             <Route path="/booking-assistant" element={<BookingAssistant />} />
             <Route path="/register" element={<Register />} />

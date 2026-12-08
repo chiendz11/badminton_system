@@ -56,7 +56,11 @@ export class BookingsCommandService {
         data: { status: "CONFIRMED" },
       });
       const booking = await tx.booking.create({
-        data: { reservationId: id },
+        data: {
+          reservationId: id,
+          ownerUserId: reservation.userId,
+          ownerUserName: reservation.userName,
+        },
         include: { reservation: { include: { center: true } } },
       });
       await this.outbox.record(
@@ -89,7 +93,7 @@ export class BookingsCommandService {
         where: { id },
         include: { reservation: { include: { center: true } } },
       });
-      if (current.reservation.userId !== actor.userId)
+      if (current.ownerUserId !== actor.userId)
         throw new ForbiddenException("Chỉ chủ booking được ẩn lịch sử");
       if (
         current.status === "CONFIRMED" &&

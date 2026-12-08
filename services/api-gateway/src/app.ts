@@ -20,6 +20,8 @@ import { GatewayError } from "./middleware/http-errors";
 import { telemetry } from "./middleware/request-telemetry";
 import { aiRoutes } from "./routes/ai.route";
 import { bookingRoutes } from "./routes/booking.route";
+import { passPaymentRoutes, payosWebhookRoute } from "./routes/pass-payment.route";
+import type { Upstream } from "./routes/upstream-proxy";
 import { BookingAdapter } from "./modules/booking/booking-adapter";
 import { CenterAdapter } from "./modules/centers/center-adapter";
 import { graphqlMiddleware } from "./graphql.setup";
@@ -39,6 +41,12 @@ export function createApp(
   const app = express(),
     core = new BookingCoreClient(config, transport),
     monitor = telemetry();
+  const coreUpstream: Upstream = {
+    name: "Booking Core",
+    origin: config.coreUrl,
+    timeout: config.timeout,
+    transport,
+  };
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy ?? 1);
   app.use(monitor.middleware, helmet());
@@ -62,6 +70,8 @@ export function createApp(
       exposedHeaders: ["X-Request-Id"],
     }),
   );
+  // Public PayOS webhook: raw body, no user token, before the JSON parser and authenticate.
+  app.use(payosWebhookRoute(coreUpstream));
   app.use(express.json({ limit: "256kb" }));
   app.get("/health/live", (_req, res) => res.json({ status: "live" }));
   app.get("/health/ready", async (req, res) => {
@@ -106,6 +116,7 @@ export function createApp(
 
   app.use("/api", contentRoutes(config, transport));
   app.use("/api", aiRoutes(config, transport));
+  app.use("/api/booking", passPaymentRoutes(coreUpstream));
   app.use("/api", bookingRoutes(new BookingAdapter(core)));
   app.use((_req, _res, next) =>
     next(new GatewayError(404, "Route không thuộc Booking Core gateway")),
@@ -130,12 +141,20 @@ export function createApp(
         "request_failed",
       );
       res.status(status).json({
+        // Body-parser errors carry English parser text ("Unexpected token…");
+        // clients get a generic Vietnamese message instead.
         message:
           status === 500
             ? "Lỗi gateway"
             : error instanceof ZodError
               ? "Dữ liệu không hợp lệ"
-              : error.message,
+              : error instanceof GatewayError
+                ? error.message
+                : status === 413
+                  ? "Nội dung yêu cầu quá lớn"
+                  : error instanceof SyntaxError
+                    ? "Nội dung yêu cầu không phải JSON hợp lệ"
+                    : error.message,
         requestId: req.requestId,
       });
     },

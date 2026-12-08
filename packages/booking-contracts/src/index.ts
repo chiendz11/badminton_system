@@ -79,6 +79,7 @@ export const BookingSchema = z.object({
   date: z.string(),
   status: z.enum(["CONFIRMED", "CANCELLED"]),
   type: z.enum(["DAILY", "FIXED"]),
+  paymentStatus: z.enum(["UNPAID", "PAID"]).optional(),
   totalPrice: z.number().int().nonnegative(),
   createdAt: z.string().datetime(),
   selections: ReservationSchema.shape.selections,

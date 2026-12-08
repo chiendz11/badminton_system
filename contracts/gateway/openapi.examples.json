@@ -16,6 +16,13 @@
           }
         ]
       }
+    },
+    {
+      "schema": "GatewayError",
+      "value": {
+        "message": "Social Service phản hồi quá thời gian",
+        "requestId": "0b7c4c0e-6a39-4d0f-9d0c-2f4f7a1c9e21"
+      }
     }
   ],
   "invalid": [
@@ -33,6 +40,14 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "schema": "GatewayError",
+      "value": {
+        "message": "Booking Core không sẵn sàng",
+        "requestId": "gateway-request-0001",
+        "upstreamUrl": "http://10.0.0.7:3000"
       }
     }
   ]

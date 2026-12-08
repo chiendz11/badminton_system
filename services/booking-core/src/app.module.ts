@@ -8,6 +8,8 @@ import { CentersModule } from "./modules/centers/centers.module";
 import { CourtsModule } from "./modules/courts/courts.module";
 import { HealthModule } from "./modules/health/health.module";
 import { InternalModule } from "./modules/internal/internal.module";
+import { PassPostsModule } from "./modules/pass-posts/pass-posts.module";
+import { PaymentsModule } from "./modules/payments/payments.module";
 import { PricingModule } from "./modules/pricing/pricing.module";
 import { ReservationsModule } from "./modules/reservations/reservations.module";
 @Module({
@@ -22,6 +24,8 @@ import { ReservationsModule } from "./modules/reservations/reservations.module";
     AvailabilityModule,
     BookingsModule,
     ReservationsModule,
+    PassPostsModule,
+    PaymentsModule,
     HealthModule,
   ],
   providers: [],

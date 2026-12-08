@@ -84,9 +84,56 @@
     "type": {
       "enum": ["DAILY", "FIXED"]
     },
+    "paymentStatus": {
+      "enum": ["UNPAID", "PAID"],
+      "description": "Payment state; CONFIRMED alone does not mean paid (BR-22). PAID only after a verified provider event."
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time"
+    },
+    "passPost": {
+      "description": "Owner views only (GET /bookings/me, GET /bookings/{id} by the owner); absent for managers. The owner's latest pass post on this booking, or null when none or when the latest post was a previous owner's (the booking was bought on the pass market). An ACTIVE post past its cutoff is reported as EXPIRED.",
+      "type": ["object", "null"],
+      "required": ["id", "status", "resalePrice", "interestCount"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": ["ACTIVE", "SOLD", "EXPIRED", "CANCELLED"]
+        },
+        "resalePrice": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "interestCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "pendingPayment": {
+      "description": "Owner views only. The owner's PENDING PayOS attempt that can still be resumed (not expired, link created, booking UNPAID), or null.",
+      "type": ["object", "null"],
+      "required": ["paymentAttemptId", "expiresAt", "checkoutUrl"],
+      "additionalProperties": false,
+      "properties": {
+        "paymentAttemptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "checkoutUrl": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
     }
   }
 }

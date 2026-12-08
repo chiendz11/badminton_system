@@ -6,25 +6,11 @@ import {
 } from "@nestjs/common";
 import { slotTime, vietnamDate } from "../../common/domain/calendar";
 import { Clock, Telemetry } from "../../common/observability/telemetry";
-import { QuoteSelection } from "../../infrastructure/database/booking-records";
+import { earliestStartMinute } from "../../common/domain/pass";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { OutboxService } from "../../infrastructure/outbox/outbox.service";
 
 const DEFAULT_REMINDER_POLL_MS = 60_000;
-
-function earliestStartMinute(rawSelections: unknown): number | null {
-  if (!Array.isArray(rawSelections)) return null;
-  let earliest: number | null = null;
-  for (const item of rawSelections as QuoteSelection[]) {
-    if (!Array.isArray(item?.slots)) continue;
-    for (const slot of item.slots) {
-      if (Number.isInteger(slot) && slot >= 0 && slot <= 1380) {
-        earliest = earliest === null ? slot : Math.min(earliest, slot);
-      }
-    }
-  }
-  return earliest;
-}
 
 function dueReminderWindow(diffMinutes: number): "T-24h" | "T-2h" | null {
   if (diffMinutes > 0 && diffMinutes <= 120) return "T-2h";
@@ -83,11 +69,11 @@ export class BookingReminderWorker implements OnModuleInit, OnModuleDestroy {
         },
         select: {
           id: true,
+          ownerUserId: true,
           reminders: { select: { reminderWindow: true } },
           reservation: {
             select: {
               centerId: true,
-              userId: true,
               date: true,
               selections: true,
             },
@@ -123,7 +109,7 @@ export class BookingReminderWorker implements OnModuleInit, OnModuleDestroy {
           await this.outbox.recordReminder(tx, {
             bookingId: booking.id,
             centerId: booking.reservation.centerId,
-            userId: booking.reservation.userId,
+            userId: booking.ownerUserId,
             date: booking.reservation.date,
             startMinute,
             reminderWindow,

@@ -2,11 +2,32 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { getBookingHistory } from "../api/booking_service/rest/user.api.js";
 // Import API GraphQL
 import { getAllCentersGQL } from "../../centers/api/center_service/grahql/center.api.js";
+import { listPassPosts } from "../../pass/api/passPosts.js";
+import { formatDate, formatVnd, slotRanges } from "../../pass/ui/passFormat.js";
+import {
+  URGENT_MS,
+  formatRemaining,
+  remainingMs,
+  useNow,
+} from "../../payments/ui/countdown.js";
+
+// Badge for the owner's latest pass post on a booking (booking view `passPost`).
+const PASS_BADGE = {
+  ACTIVE: { className: "status-pass-active", label: "Pass: Đang rao" },
+  SOLD: { className: "status-pass-sold", label: "Pass: Đã bán" },
+  EXPIRED: { className: "status-pass-closed", label: "Pass: Hết hạn" },
+  CANCELLED: { className: "status-pass-closed", label: "Pass: Đã gỡ" },
+};
+
+const SOLD_PREVIEW_LIMIT = 10;
 
 const HistoryTab = ({
   user,
   navigate,
   promptAction,
+  onPay,
+  onResumePay,
+  payingBookingId,
   getStatusClass,
   getStatusText,
 }) => {
@@ -31,6 +52,9 @@ const HistoryTab = ({
 
   // Data
   const [centers, setCenters] = useState([]);
+  // Bookings this user sold on the pass market: they now belong to the buyer
+  // and leave this history, so the listing is shown separately.
+  const [soldPosts, setSoldPosts] = useState([]);
 
   // Modal State
 
@@ -51,6 +75,19 @@ const HistoryTab = ({
     };
     fetchCenters();
   }, []);
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+    listPassPosts({ mine: true, status: "SOLD", limit: SOLD_PREVIEW_LIMIT })
+      .then((page) => {
+        if (active) setSoldPosts(page.items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   // --- 3. FETCH HISTORY API (REUSABLE FUNCTION) ---
   // Added 'isBackground' param to prevent showing loading spinner during polling
@@ -138,6 +175,29 @@ const HistoryTab = ({
       }
     };
   }, [history, fetchBookingHistory]);
+
+  // --- 5b. COUNTDOWNS (payment link, pending hold) ---
+  const countdowns = history.some(
+    (item) =>
+      (item.paymentStatus === "UNPAID" && item.pendingPayment) ||
+      (item.status === "pending" && item.expiresAt),
+  );
+  const now = useNow(countdowns);
+  const holdExpired = history.some(
+    (item) =>
+      item.status === "pending" &&
+      item.expiresAt &&
+      remainingMs(item.expiresAt, now) === 0,
+  );
+  const refreshedForExpiry = useRef(false);
+  useEffect(() => {
+    // A hold that ran out is released by Core; reload once to show it.
+    if (holdExpired && !refreshedForExpiry.current) {
+      refreshedForExpiry.current = true;
+      fetchBookingHistory(true);
+    }
+    if (!holdExpired) refreshedForExpiry.current = false;
+  }, [holdExpired, fetchBookingHistory]);
 
   // --- 6. HANDLERS ---
 
@@ -364,12 +424,56 @@ const HistoryTab = ({
                       }
                     >
                       <td className="booking-id">#{booking.orderId}</td>
-                      <td>
+                      <td className="status-cell">
                         <span
                           className={`status-badge ${getStatusClass(booking.status)}`}
                         >
                           {getStatusText(booking.status)}
                         </span>
+                        {booking.paymentStatus === "PAID" && (
+                          <span className="status-badge status-completed">
+                            Đã thanh toán
+                          </span>
+                        )}
+                        {booking.passPost && PASS_BADGE[booking.passPost.status] && (
+                          <span
+                            className={`status-badge ${PASS_BADGE[booking.passPost.status].className}`}
+                            data-testid="pass-status"
+                          >
+                            {PASS_BADGE[booking.passPost.status].label}
+                            {booking.passPost.status === "ACTIVE" &&
+                              ` · ${booking.passPost.interestCount} quan tâm`}
+                          </span>
+                        )}
+                        {booking.status === "pending" && booking.expiresAt && (
+                          <span
+                            className={`countdown-text ${
+                              remainingMs(booking.expiresAt, now) < URGENT_MS
+                                ? "countdown-urgent"
+                                : ""
+                            }`}
+                            role="timer"
+                          >
+                            {remainingMs(booking.expiresAt, now) > 0
+                              ? `Giữ chỗ hết hạn sau ${formatRemaining(remainingMs(booking.expiresAt, now))}`
+                              : "Giữ chỗ đã hết hạn"}
+                          </span>
+                        )}
+                        {booking.paymentStatus === "UNPAID" &&
+                          booking.pendingPayment &&
+                          remainingMs(booking.pendingPayment.expiresAt, now) > 0 && (
+                            <span
+                              className={`countdown-text ${
+                                remainingMs(booking.pendingPayment.expiresAt, now) < URGENT_MS
+                                  ? "countdown-urgent"
+                                  : ""
+                              }`}
+                              role="timer"
+                            >
+                              Link thanh toán hết hạn sau{" "}
+                              {formatRemaining(remainingMs(booking.pendingPayment.expiresAt, now))}
+                            </span>
+                          )}
                       </td>
                       <td>{booking.center}</td>
                       <td>
@@ -403,35 +507,79 @@ const HistoryTab = ({
                             </button>
                           )}
 
+                          {booking.passPost?.status === "ACTIVE" && (
+                            <>
+                              <button
+                                className="action-btn-text view-pass-btn"
+                                title="Xem tin trên Chợ Pass"
+                                onClick={() =>
+                                  navigate(
+                                    `/pass-market?postId=${encodeURIComponent(booking.passPost.id)}`,
+                                  )
+                                }
+                              >
+                                <i className="fas fa-eye"></i> Xem tin
+                              </button>
+                              <button
+                                className="action-btn-text unpass-btn"
+                                title="Gỡ tin khỏi Chợ Pass"
+                                onClick={() =>
+                                  promptAction("cancel-pass", {
+                                    postId: booking.passPost.id,
+                                    orderId: booking.orderId,
+                                  })
+                                }
+                              >
+                                <i className="fas fa-ban"></i> Gỡ tin
+                              </button>
+                            </>
+                          )}
+
                           {booking.status === "confirmed" &&
+                            booking.passPost?.status !== "ACTIVE" &&
                             Date.parse(booking.startsAt) > Date.now() && (
                             <button
-                              className="pass-btn"
+                              className="action-btn-text pass-btn"
                               title="Pass sân (Chuyển nhượng)"
-                              style={{
-                                backgroundColor: "#f59e0b",
-                                color: "#ffffff",
-                                border: "none",
-                                borderRadius: "4px",
-                                padding: "4px 8px",
-                                cursor: "pointer",
-                                fontSize: "0.8rem",
-                                fontWeight: "600",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "4px",
-                              }}
-                              onClick={() =>
-                                promptAction("pass", {
-                                  bookingId: booking.bookingId,
-                                  orderId: booking.orderId,
-                                  centerName: booking.centerName,
-                                  date: booking.date,
-                                  price: booking.price,
-                                })
-                              }
+                              onClick={() => promptAction("pass", booking)}
                             >
                               <i className="fas fa-ticket-alt"></i> Pass sân
+                            </button>
+                          )}
+
+                          {booking.status === "confirmed" &&
+                            booking.paymentStatus === "UNPAID" &&
+                            Date.parse(booking.startsAt) > Date.now() &&
+                            booking.pendingPayment &&
+                            remainingMs(booking.pendingPayment.expiresAt, now) > 0 &&
+                            onResumePay && (
+                            <button
+                              className="action-btn-text pay-btn"
+                              title="Mở lại trang thanh toán PayOS đang chờ"
+                              onClick={() => onResumePay(booking)}
+                            >
+                              <i className="fas fa-credit-card"></i> Tiếp tục thanh toán
+                            </button>
+                          )}
+
+                          {booking.status === "confirmed" &&
+                            booking.paymentStatus === "UNPAID" &&
+                            Date.parse(booking.startsAt) > Date.now() &&
+                            !(
+                              booking.pendingPayment &&
+                              remainingMs(booking.pendingPayment.expiresAt, now) > 0
+                            ) &&
+                            onPay && (
+                            <button
+                              className="action-btn-text pay-btn"
+                              title="Thanh toán qua PayOS"
+                              disabled={payingBookingId === booking.bookingId}
+                              onClick={() => onPay(booking)}
+                            >
+                              <i className="fas fa-credit-card"></i>
+                              {payingBookingId === booking.bookingId
+                                ? "Đang chuyển..."
+                                : "Thanh toán"}
                             </button>
                           )}
 
@@ -484,6 +632,39 @@ const HistoryTab = ({
               </tbody>
             </table>
           </div>
+
+          {soldPosts.length > 0 && (
+            <div className="sold-pass-section" data-testid="sold-passes">
+              <h4>
+                <i className="fas fa-exchange-alt"></i> Sân đã pass cho người khác
+              </h4>
+              <p className="sold-pass-note">
+                Các booking này đã chuyển sang người nhận nên không còn trong lịch sử của bạn.
+              </p>
+              <ul>
+                {soldPosts.map((post) => (
+                  <li key={post.id}>
+                    <span className="status-badge status-pass-sold">Đã bán</span>
+                    <span>
+                      {post.bookingSnapshot?.centerName} · {formatDate(post.bookingSnapshot?.date)} ·{" "}
+                      {(post.bookingSnapshot?.selections || [])
+                        .map((s) => `${s.courtName} ${slotRanges(s.slots)}`)
+                        .join("; ")}{" "}
+                      · {formatVnd(post.resalePrice)}
+                    </span>
+                    <button
+                      className="action-btn-text view-pass-btn"
+                      onClick={() =>
+                        navigate(`/pass-market?postId=${encodeURIComponent(post.id)}`)
+                      }
+                    >
+                      <i className="fas fa-eye"></i> Xem tin
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* PAGINATION */}
           <div className="history-pagination">

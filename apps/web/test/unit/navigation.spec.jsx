@@ -32,17 +32,17 @@ describe("upstream customer navigation without excluded flows", () => {
     expect(screen.getByRole("heading", { name: "Trang hồ sơ thử" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Hồ sơ cá nhân" })).not.toBeInTheDocument();
   });
-  it("keeps the original brand and booking/AI destinations only", () => {
+  it("keeps the original brand, booking/AI destinations and the public Chợ Pass link", () => {
     header(null);
     expect(
       screen.getByText("247", { exact: false, selector: "a.logo" }),
     ).toBeInTheDocument();
-    for (const name of ["Trang Chủ", "Đặt Sân", "Trợ lý đặt sân"])
+    for (const name of ["Trang Chủ", "Đặt Sân", "Trợ lý đặt sân", "Chợ Pass"])
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Đăng nhập/i }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Pass Sân/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Chợ Pass" })).toHaveAttribute("href", "/pass-market");
     expect(
       screen.queryByText(/Tin Tức|Chính Sách|Liên Hệ/i),
     ).not.toBeInTheDocument();

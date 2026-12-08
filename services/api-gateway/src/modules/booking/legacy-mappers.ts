@@ -126,6 +126,12 @@ export function bookingView(booking: any) {
     price: booking.totalPrice,
     createdAt: booking.createdAt,
     paymentMethod: "",
+    paymentStatus: booking.paymentStatus,
+    // Owner-only Core fields (GET /bookings/me): pass listing and resumable PayOS link.
+    ...(booking.passPost !== undefined ? { passPost: booking.passPost } : {}),
+    ...(booking.pendingPayment !== undefined
+      ? { pendingPayment: booking.pendingPayment }
+      : {}),
     courtBookingDetails: booking.selections.map((selection: any) => ({
       courtId: selection.courtId,
       courtName: selection.courtName,
