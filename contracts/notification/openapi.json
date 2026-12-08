@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Badminton Notification API",
-    "version": "0.1.0-proposed",
-    "description": "PROPOSED provider API, not implemented. Public Gateway routes are recorded as x-gateway-path. Decisions remain subject to ADR review."
+    "version": "0.3.0",
+    "description": "Notification Service API (services/notification-service). Implemented operations carry x-implementation-status=implemented. Public Gateway routes are recorded as x-gateway-path. POST /notifications/broadcast returns 501 NOT_IMPLEMENTED until an audience directory (Identity M2M user listing) exists; POST /notifications/urgent returns 501 when M2M credentials for Booking Core are not configured."
   },
   "servers": [
     {
@@ -19,8 +19,8 @@
           "Notification"
         ],
         "summary": "List own notifications",
-        "description": "PROPOSED — not implemented. Recipient=actor, no admin bypass by default.",
-        "x-delivery-status": "proposed",
+        "description": "Recipient=actor, no admin bypass. In-app channel only; newest first; opaque cursor.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Recipient=actor, no admin bypass by default.",
         "responses": {
           "200": {
@@ -95,7 +95,89 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 3",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/notifications"
+      },
+      "delete": {
+        "operationId": "deleteReadNotifications",
+        "tags": [
+          "Notification"
+        ],
+        "summary": "Delete own read notifications",
+        "description": "Soft-deletes every read IN_APP notification of the actor (deletedAt is set; the row stays so a redelivered event cannot recreate it). read=true is required; without it the call answers 400, so nothing unread is ever cleared by this call. Unread notifications, URGENT included, are kept. Idempotent: a repeat answers deletedCount 0. Pushes notification.deleted {ids} and notification.read-state to the actor's sockets.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Actor recipient only.",
+        "responses": {
+          "200": {
+            "description": "Number of notifications deleted by this call",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteNotificationsResponse"
+                },
+                "examples": {
+                  "deleted": {
+                    "summary": "Three read notifications removed",
+                    "value": {
+                      "deletedCount": 3
+                    }
+                  },
+                  "nothingLeft": {
+                    "summary": "Repeat call, nothing read is left",
+                    "value": {
+                      "deletedCount": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "read",
+            "in": "query",
+            "required": true,
+            "description": "Must be true: only read notifications can be bulk deleted.",
+            "schema": {
+              "type": "boolean",
+              "const": true
+            }
+          }
+        ],
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -105,6 +187,91 @@
         "x-gateway-path": "/api/notifications"
       }
     },
+    "/notifications/{notificationId}": {
+      "delete": {
+        "operationId": "deleteNotification",
+        "tags": [
+          "Notification"
+        ],
+        "summary": "Delete own notification",
+        "description": "Recipient only. Soft delete: deletedAt is set and the notification disappears from the list, unread-count and read/read-all; the row stays so a redelivered event cannot recreate it. Another user's notification, an unknown id and an already deleted one all answer 404 (deleting twice is 404, not 204). An unread URGENT notification answers 409 URGENT_UNREAD: it must be read (PUT .../read) before it can be deleted. Pushes notification.deleted {ids} and notification.read-state to the recipient's sockets.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Recipient only; unread URGENT must be read first.",
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "description": "URGENT_UNREAD: an unread URGENT notification must be read before it is deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "urgentUnread": {
+                    "value": {
+                      "code": "URGENT_UNREAD",
+                      "message": "Thông báo khẩn cần được đọc trước khi xoá",
+                      "requestId": "6f1c2b9e-1d1a-4c55-9a51-0d8f4f0c1a10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID, case-insensitive (normalised to lower case before lookup)."
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 3",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/notifications/{notificationId}"
+      }
+    },
     "/notifications/{notificationId}/read": {
       "put": {
         "operationId": "readNotification",
@@ -112,8 +279,8 @@
           "Notification"
         ],
         "summary": "Mark own notification read",
-        "description": "PROPOSED — not implemented. Recipient only; idempotent.",
-        "x-delivery-status": "proposed",
+        "description": "Recipient only; idempotent. Another user's notification answers 404 so its existence is not disclosed. Other open tabs of the user receive notification.read-state with notificationIds=[id]; PUT /notifications/read-all sends all=true.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Recipient only; idempotent.",
         "responses": {
           "204": {
@@ -157,13 +324,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
+            },
+            "description": "UUID, case-insensitive (normalised to lower case before lookup)."
           },
           {
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -180,8 +348,8 @@
           "Notification"
         ],
         "summary": "Mark own notifications read",
-        "description": "PROPOSED — not implemented. Actor recipient only; idempotent.",
-        "x-delivery-status": "proposed",
+        "description": "Actor recipient only; idempotent.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Actor recipient only; idempotent.",
         "responses": {
           "204": {
@@ -222,7 +390,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -239,8 +407,8 @@
           "Notification"
         ],
         "summary": "Count unread notifications for current actor",
-        "description": "PROPOSED — lightweight endpoint for Web/Admin bell badge.",
-        "x-delivery-status": "proposed",
+        "description": "Lightweight endpoint for the Web/Admin bell badge (polled, no push channel).",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Recipient=actor only.",
         "responses": {
           "200": {
@@ -276,7 +444,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -293,8 +461,8 @@
           "Operations"
         ],
         "summary": "Liveness per service",
-        "description": "PROPOSED — not implemented. Private network only; planned for new skeleton services.",
-        "x-delivery-status": "proposed",
+        "description": "Private network only.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network only; planned for new skeleton services.",
         "responses": {
           "200": {
@@ -343,7 +511,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "servers": [
           {
@@ -360,8 +528,8 @@
           "Operations"
         ],
         "summary": "Readiness per service",
-        "description": "PROPOSED — not implemented. Private network, fail when mandatory store unavailable.",
-        "x-delivery-status": "proposed",
+        "description": "Private network; fails when MongoDB or the RabbitMQ consumer channel is unavailable.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network, fail when mandatory store unavailable.",
         "responses": {
           "200": {
@@ -410,7 +578,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "servers": [
           {
@@ -427,8 +595,8 @@
           "Notification"
         ],
         "summary": "Super Admin phát thông báo toàn hệ thống",
-        "description": "Super Admin phát thông báo hệ thống (bảo trì sàn, chính sách mới, thông báo nghỉ lễ) tới toàn bộ người dùng, chủ sân hoặc phân nhóm chỉ định.",
-        "x-delivery-status": "proposed",
+        "description": "super_admin only with Idempotency-Key. Persists a BroadcastCampaign, publishes notification.broadcast.v1 and returns 202 QUEUED; the consumer fans out by targetAudience. Recipients are active Identity users listed through GET /internal/identity/users (ALL = every active user, MANAGERS = center_manager, PLAYERS = user), all pages. Returns 501 only when the deployment has no Identity M2M configuration (IDENTITY_INTERNAL_URL + M2M credentials).",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "super_admin only.",
         "responses": {
           "202": {
@@ -461,11 +629,24 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
           "429": {
             "$ref": "#/components/responses/Error429"
           },
           "503": {
             "$ref": "#/components/responses/Error503"
+          },
+          "501": {
+            "description": "Identity M2M lookups are not configured in this deployment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -486,7 +667,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -503,8 +684,8 @@
           "Notification"
         ],
         "summary": "Center Manager phát thông báo khẩn cấp tại cơ sở",
-        "description": "Center Manager gửi thông báo khẩn cấp (thời tiết mưa bão, sự cố kỹ thuật hỏng đèn, bảo trì khẩn) tới tất cả người chơi có lịch đặt sân bị ảnh hưởng trong ngày tại cơ sở.",
-        "x-delivery-status": "proposed",
+        "description": "center_manager of centerId (checked with Booking Core GET /internal/booking/centers/{centerId}/ownership) or super_admin, with Idempotency-Key. Recipients come from Booking Core GET /internal/booking/centers/{centerId}/customers?date=; courtIds is recorded but not used to filter. Delivers URGENT in-app plus EMAIL channel records, then publishes notification.urgent.v1. Returns 501 when Booking Core M2M is not configured.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "center_manager of centerId or super_admin.",
         "responses": {
           "200": {
@@ -540,11 +721,24 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
           "429": {
             "$ref": "#/components/responses/Error429"
           },
           "503": {
             "$ref": "#/components/responses/Error503"
+          },
+          "501": {
+            "description": "Required recipient directory or Booking Core client is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -565,7 +759,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -728,12 +922,16 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "pattern": "\\S",
+            "description": "Trimmed by the server before validation; must contain a non-whitespace character (whitespace only → 400 VALIDATION_ERROR). maxLength applies to the trimmed text, which is what is stored and delivered."
           },
           "message": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 2000,
+            "pattern": "\\S",
+            "description": "Trimmed by the server before validation; must contain a non-whitespace character (whitespace only → 400 VALIDATION_ERROR). maxLength applies to the trimmed text, which is what is stored and delivered."
           },
           "targetAudience": {
             "type": "string",
@@ -796,7 +994,8 @@
         "properties": {
           "centerId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Case-insensitive; normalised to lower case."
           },
           "date": {
             "type": "string",
@@ -807,17 +1006,22 @@
             "items": {
               "type": "string",
               "format": "uuid"
-            }
+            },
+            "description": "Case-insensitive; normalised to lower case."
           },
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "pattern": "\\S",
+            "description": "Trimmed by the server before validation; must contain a non-whitespace character (whitespace only → 400 VALIDATION_ERROR). maxLength applies to the trimmed text, which is what is stored and delivered."
           },
           "message": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 2000,
+            "pattern": "\\S",
+            "description": "Trimmed by the server before validation; must contain a non-whitespace character (whitespace only → 400 VALIDATION_ERROR). maxLength applies to the trimmed text, which is what is stored and delivered."
           },
           "actionRequired": {
             "type": "string",
@@ -869,6 +1073,19 @@
           "impactedBookingsCount",
           "sentAt",
           "status"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteNotificationsResponse": {
+        "type": "object",
+        "properties": {
+          "deletedCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "deletedCount"
         ],
         "additionalProperties": false
       }
@@ -943,6 +1160,16 @@
             }
           }
         }
+      },
+      "Error413": {
+        "description": "Request body larger than the service accepts (100 kB JSON). code PAYLOAD_TOO_LARGE.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     },
     "parameters": {
@@ -979,5 +1206,5 @@
     }
   },
   "x-owner": "Người 3",
-  "x-implementation-status": "proposed"
+  "x-implementation-status": "implemented"
 }

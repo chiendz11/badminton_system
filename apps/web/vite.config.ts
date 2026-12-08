@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => {
   const gateway = env.DEV_API_GATEWAY_URL || "http://localhost:8081";
   // Socket.IO (namespace /social) bypasses the gateway and goes straight to social-service.
   const social = env.DEV_SOCIAL_URL || "http://localhost:3004";
+  // Socket.IO (namespace /notifications, path /notification-socket) goes straight to notification-service.
+  const notification = env.DEV_NOTIFICATION_URL || "http://localhost:3006";
   return {
     plugins: [react()],
     resolve: {
@@ -19,6 +21,7 @@ export default defineConfig(({ mode }) => {
         "/api": gateway,
         "/graphql": gateway,
         "/socket.io": { target: social, ws: true },
+        "/notification-socket": { target: notification, ws: true },
       },
     },
     build: {

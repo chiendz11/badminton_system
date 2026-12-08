@@ -321,7 +321,7 @@
 }
 
 .ai-chat-title {
-  font-family: "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0.3px;
   display: flex;
   align-items: center;
@@ -330,7 +330,7 @@
 }
 
 .ai-avatar {
-  font-family: "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0.2px;
   width: 35px;
   height: 35px;
@@ -415,13 +415,7 @@
 }
 
 .message-content {
-  font-family:
-    "Segoe UI",
-    Roboto,
-    -apple-system,
-    BlinkMacSystemFont,
-    Arial,
-    sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0.2px;
   background-color: white;
   padding: 12px 16px;
@@ -446,13 +440,7 @@
 }
 
 .ai-chat-input input {
-  font-family:
-    "Segoe UI",
-    Roboto,
-    -apple-system,
-    BlinkMacSystemFont,
-    Arial,
-    sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0.2px;
   flex: 1;
   padding: 12px 15px;

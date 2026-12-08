@@ -55,11 +55,11 @@ describe("web session refresh and logout", () => {
     renderHeader(undefined);
     expect(await screen.findByText("Khách Test")).toBeInTheDocument();
     expect(window.__BADMINTON_SESSION__?.accessToken).toBe("fresh-web-token");
-    // Besides the refresh, only the header's Tin nhắn unread-count poll may run.
+    // Besides the refresh, only the header's unread-count polls (bell, Tin nhắn badge) may run.
     expect(
       requests
         .map((r) => r.url)
-        .filter((url) => url !== "/api/social/conversations/unread-count"),
+        .filter((url) => !["/api/notifications/unread-count", "/api/social/conversations/unread-count"].includes(url)),
     ).toEqual(["/api/auth/refresh"]);
 
     fireEvent.click(screen.getByText("Khách Test"));

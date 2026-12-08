@@ -6,6 +6,7 @@ import { createApp } from "../helpers/test-app";
 const config = {
   coreUrl: "http://core",
   socialUrl: "http://social:3004",
+  notificationUrl: "http://notification:3006",
   identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
@@ -13,6 +14,7 @@ const config = {
   metricsToken: "monitor",
   timeout: 100,
   socialTimeout: 100,
+  notificationTimeout: 100,
 };
 const id = "11111111-1111-4111-8111-111111111111";
 const bearer = () =>
@@ -167,6 +169,66 @@ describe("social proxy /api/social/* → Social /api/v1/*", () => {
   });
 });
 
+describe("notification proxy /api/notifications* → Notification /api/v1/notifications*", () => {
+  it("maps unread-count, read-all and per-notification read", async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ unreadCount: 2, urgentUnreadCount: 0 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const server = createApp(config, transport);
+    await request(server)
+      .get("/api/notifications/unread-count")
+      .set("Authorization", bearer())
+      .expect(200, { unreadCount: 2, urgentUnreadCount: 0 });
+    await request(server).put("/api/notifications/read-all").set("Authorization", bearer()).expect(204);
+    await request(server).put(`/api/notifications/${id}/read`).set("Authorization", bearer()).expect(204);
+    expect(transport.mock.calls.map(([url]) => url)).toEqual([
+      "http://notification:3006/api/v1/notifications/unread-count",
+      "http://notification:3006/api/v1/notifications/read-all",
+      `http://notification:3006/api/v1/notifications/${id}/read`,
+    ]);
+  });
+
+  it("maps per-notification delete and delete-read with its query string, relaying the provider status", async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        Response.json({ code: "NOT_FOUND", message: "Không tìm thấy thông báo", requestId: "r" }, { status: 404 }),
+      )
+      .mockResolvedValueOnce(Response.json({ deletedCount: 3 }));
+    const server = createApp(config, transport);
+    await request(server).delete(`/api/notifications/${id}`).set("Authorization", bearer()).expect(204);
+    await request(server).delete(`/api/notifications/${id}`).set("Authorization", bearer()).expect(404);
+    await request(server)
+      .delete("/api/notifications?read=true")
+      .set("Authorization", bearer())
+      .expect(200, { deletedCount: 3 });
+    expect(transport.mock.calls.map(([url, init]) => `${init?.method} ${url}`)).toEqual([
+      `DELETE http://notification:3006/api/v1/notifications/${id}`,
+      `DELETE http://notification:3006/api/v1/notifications/${id}`,
+      "DELETE http://notification:3006/api/v1/notifications?read=true",
+    ]);
+    expect(call(transport).headers.Authorization).toMatch(/^Bearer /);
+  });
+
+  it("does not forward a delete with an unsafe id or without a user", async () => {
+    const transport = upstream();
+    const server = createApp(config, transport);
+    await request(server).delete("/api/notifications/..%2Fread-all").set("Authorization", bearer()).expect(404);
+    await request(server).delete(`/api/notifications/${id}`).expect(401);
+    await request(server).delete("/api/notifications?read=true").expect(401);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("requires a verified user", async () => {
+    const transport = upstream();
+    await request(createApp(config, transport)).get("/api/notifications").expect(401);
+    expect(transport).not.toHaveBeenCalled();
+  });
+});
+
 describe("pass/payment proxy /api/booking/<path> → Core /api/v1/<path>", () => {
   it("serves pass-post reads anonymously and forwards the token when present", async () => {
     const transport = upstream(() => Response.json({ items: [], nextCursor: null }));
@@ -296,7 +358,7 @@ describe("upstream failures and private routes", () => {
       throw new TypeError("connect ECONNREFUSED 10.0.0.7");
     });
     const response = await request(createApp(config, failed))
-      .get("/api/social/conversations")
+      .get("/api/notifications")
       .set("Authorization", bearer())
       .expect(502);
     expect(response.text).not.toContain("10.0.0.7");
@@ -315,6 +377,7 @@ describe("upstream failures and private routes", () => {
       `/api/internal/booking/payments/verified-events`,
       "/api/social/health/ready",
       "/api/social/internal/anything",
+      "/api/notifications/health/ready",
       "/api/booking/payments/payos/webhook/extra",
       "/api/social/conversations/..%2F..%2Finternal/messages",
     ]) {

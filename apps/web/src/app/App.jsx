@@ -31,6 +31,9 @@ const MyBookings = lazy(
 );
 const PassMarket = lazy(() => import("../features/pass/pages/PassMarket.jsx"));
 const Messages = lazy(() => import("../features/social/pages/Messages.jsx"));
+const Notifications = lazy(
+  () => import("../features/notifications/pages/Notifications.jsx"),
+);
 const PaymentResult = lazy(
   () => import("../features/payments/pages/PaymentResult.jsx"),
 );
@@ -69,6 +72,7 @@ export default function App() {
             <Route path="/pass-market" element={<PassMarket />} />
             <Route path="/messages" element={<Messages />} />
             <Route path="/messages/:conversationId" element={<Messages />} />
+            <Route path="/notifications" element={<Notifications />} />
             <Route
               path="/payments/return"
               element={<PaymentResult variant="return" />}

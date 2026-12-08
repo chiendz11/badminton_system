@@ -67,6 +67,13 @@ header.scrolled {
   margin-right: 30px;
 }
 
+/* Chợ Pass / Tin nhắn / chuông need the room on mid-size screens. */
+@media (max-width: 1399px) {
+  .header-contact {
+    display: none !important;
+  }
+}
+
 .contact-item {
   display: flex;
   align-items: center;

@@ -119,6 +119,7 @@ components:
       - content_service
       - identity_service
       - social_service
+      - notification_service
     docker: true
     enabled: true
   identity_service:
@@ -139,13 +140,26 @@ components:
       - auth_contracts
     docker: true
     enabled: true
-  # Integration tests start Mongo/RabbitMQ with Testcontainers.
+  # Integration tests start Mongo/RabbitMQ (and Mailpit for notification) with Testcontainers.
   social_service:
     path: services/social-service
     runtime: node
     database: mongodb
     depends_on:
       - social_api
+      - sockets
+      - events
+      - http_common
+      - auth_contracts
+      - observability
+    docker: true
+    enabled: true
+  notification_service:
+    path: services/notification-service
+    runtime: node
+    database: mongodb
+    depends_on:
+      - notification_api
       - sockets
       - events
       - http_common
@@ -191,6 +205,7 @@ components:
       - gateway_api
       - booking_api
       - social_api
+      - notification_api
       - sockets
       - ai_tools
     docker: false

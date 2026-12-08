@@ -1,0 +1,27 @@
+/* One Vietnamese-capable font for the whole app.
+   Be Vietnam Pro is bundled (no Google Fonts request) and covers every
+   Vietnamese glyph (ợ, ặ, ầ, ế…). The old stacks (Tahoma, Verdana, Poppins)
+   lack these glyphs on some systems, so the browser mixed fonts mid-word. */
+@import "@fontsource/be-vietnam-pro/300.css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+
+:root {
+  --font-sans:
+    "Be Vietnam Pro", "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+  --bs-body-font-family: var(--font-sans);
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}

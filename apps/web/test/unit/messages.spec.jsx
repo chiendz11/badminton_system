@@ -36,7 +36,8 @@ vi.mock("socket.io-client", () => ({
         for (const fn of handlers[event] || []) fn(payload);
       },
     };
-    sockets.push(socket);
+    // The header bell's /notifications socket is covered by notifications.spec.
+    if (options?.path !== "/notification-socket") sockets.push(socket);
     return socket;
   }),
 }));

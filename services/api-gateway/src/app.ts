@@ -20,6 +20,7 @@ import { GatewayError } from "./middleware/http-errors";
 import { telemetry } from "./middleware/request-telemetry";
 import { aiRoutes } from "./routes/ai.route";
 import { bookingRoutes } from "./routes/booking.route";
+import { notificationRoutes } from "./routes/notification.route";
 import { passPaymentRoutes, payosWebhookRoute } from "./routes/pass-payment.route";
 import { socialRoutes } from "./routes/social.route";
 import type { Upstream } from "./routes/upstream-proxy";
@@ -124,6 +125,15 @@ export function createApp(
       name: "Social Service",
       origin: config.socialUrl || "http://localhost:3004",
       timeout: config.socialTimeout || 5000,
+      transport,
+    }),
+  );
+  app.use(
+    "/api",
+    notificationRoutes({
+      name: "Notification Service",
+      origin: config.notificationUrl || "http://localhost:3006",
+      timeout: config.notificationTimeout || 5000,
       transport,
     }),
   );

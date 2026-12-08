@@ -1,5 +1,4 @@
 /* UserProfile.css */
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap");
 
 :root {
   --primary-color: #0c8040;
@@ -31,7 +30,7 @@
 .profile-container {
   max-width: 1200px;
   margin: 40px auto;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-sans);
   color: var(--text-color);
 }
 
