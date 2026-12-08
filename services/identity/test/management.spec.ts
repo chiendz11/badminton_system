@@ -7,6 +7,7 @@ import { createApp } from "../src/app";
 import { authRouter, type UserStore } from "../src/auth";
 import {
   managementRouter,
+  type DirectoryEntry,
   type DirectoryUser,
   type ManagementStore,
 } from "../src/management";
@@ -41,6 +42,12 @@ function token(
   });
 }
 let account: DirectoryUser;
+const directoryUsers: DirectoryEntry[] = Array.from({ length: 7 }, (_, i) => ({
+  userId: `d1000000-0000-4000-8000-00000000000${i}`,
+  displayName: i === 6 ? null : `Người ${i}`,
+  role: i < 2 ? "super_admin" : i < 4 ? "center_manager" : "user",
+  isActive: i !== 1 && i !== 5,
+}));
 let store: ManagementStore;
 beforeEach(() => {
   account = {
@@ -68,6 +75,18 @@ beforeEach(() => {
     profile: vi.fn(async () => account),
     updateProfile: vi.fn(async (_id, patch) => ({ ...account, ...patch })),
     list: vi.fn(async () => ({ users: [account], total: 1 })),
+    directory: vi.fn<ManagementStore["directory"]>(async (filter) =>
+      directoryUsers
+        .filter(
+          (user) =>
+            (filter.role === undefined || user.role === filter.role) &&
+            (filter.isActive === undefined ||
+              user.isActive === filter.isActive) &&
+            (filter.afterId === undefined || user.userId > filter.afterId),
+        )
+        .sort((a, b) => a.userId.localeCompare(b.userId))
+        .slice(0, filter.limit),
+    ),
     changeUser: vi.fn(async (_actor, _id, patch) => {
       Object.assign(account, patch);
       return account;
@@ -522,5 +541,222 @@ it("a repeated unchanged status or role does not revoke a newly established sess
     where: { id: userId },
     data: { role: "center_manager", version: { increment: 1 } },
     select: expect.any(Object),
+  });
+});
+
+describe("internal recipient directory for notification-service", () => {
+  const contactScope = "identity:users:contact-read";
+  const directoryScope = "identity:users:directory-read";
+  const m2m = (scope?: string) => signM2m("badminton-identity-api", scope);
+
+  it("returns contact details only with the contact-read scope", async () => {
+    const path = `/internal/identity/users/${userId}/contact`;
+    await request(app()).get(path).expect(401);
+    await request(app())
+      .get(path)
+      .auth(token(adminId), { type: "bearer" })
+      .expect(401);
+    await request(app())
+      .get(path)
+      .auth(m2m("identity:users:read"), { type: "bearer" })
+      .expect(403);
+    await request(app())
+      .get(path)
+      .auth(m2m(directoryScope), { type: "bearer" })
+      .expect(403);
+    await request(app())
+      .get(path)
+      .auth(signM2m("badminton-booking-core-api", "booking:pass-posts:read"), {
+        type: "bearer",
+      })
+      .expect(401);
+    const response = await request(app())
+      .get(path)
+      .auth(m2m(contactScope), { type: "bearer" })
+      .expect(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toEqual({
+      userId,
+      email: "customer@example.test",
+      displayName: "Customer",
+      isActive: true,
+      isVerified: true,
+    });
+    await request(app())
+      .get("/internal/identity/users/not-a-uuid/contact")
+      .auth(m2m(contactScope), { type: "bearer" })
+      .expect(400);
+    vi.mocked(store.profile).mockResolvedValueOnce(null);
+    await request(app())
+      .get(path)
+      .auth(m2m(contactScope), { type: "bearer" })
+      .expect(404);
+  });
+
+  it("keeps the account-state lookup free of contact details", async () => {
+    const response = await request(app())
+      .get(`/internal/identity/users/${userId}`)
+      .auth(m2m("identity:users:read identity:users:contact-read"), {
+        type: "bearer",
+      })
+      .expect(200);
+    expect(response.body.email).toBeUndefined();
+    expect(response.body.displayName).toBeUndefined();
+  });
+
+  it("requires the directory-read scope to list users", async () => {
+    await request(app()).get("/internal/identity/users").expect(401);
+    await request(app())
+      .get("/internal/identity/users")
+      .auth(token(adminId), { type: "bearer" })
+      .expect(401);
+    await request(app())
+      .get("/internal/identity/users")
+      .auth(m2m(contactScope), { type: "bearer" })
+      .expect(403);
+    await request(app())
+      .get("/internal/identity/users")
+      .auth(m2m("identity:users:read"), { type: "bearer" })
+      .expect(403);
+    expect(store.directory).not.toHaveBeenCalled();
+  });
+
+  it("pages by id with an opaque cursor and never returns email", async () => {
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const query: Record<string, string> = { limit: "3" };
+      if (cursor) query.cursor = cursor;
+      const response = await request(app())
+        .get("/internal/identity/users")
+        .query(query)
+        .auth(m2m(directoryScope), { type: "bearer" })
+        .expect(200);
+      pages++;
+      for (const item of response.body.items) {
+        expect(Object.keys(item).sort()).toEqual([
+          "displayName",
+          "isActive",
+          "role",
+          "userId",
+        ]);
+        seen.push(item.userId);
+      }
+      cursor = response.body.nextCursor;
+    } while (cursor);
+    expect(pages).toBe(3);
+    expect(seen).toEqual(directoryUsers.map((user) => user.userId));
+    expect(store.directory).toHaveBeenLastCalledWith(
+      expect.objectContaining({ limit: 4 }),
+    );
+
+    const all = await request(app())
+      .get("/internal/identity/users")
+      .auth(m2m(directoryScope), { type: "bearer" })
+      .expect(200);
+    expect(all.body.items).toHaveLength(7);
+    expect(all.body.nextCursor).toBeNull();
+    expect(store.directory).toHaveBeenLastCalledWith({
+      role: undefined,
+      isActive: undefined,
+      afterId: undefined,
+      limit: 101,
+    });
+    expect(JSON.stringify(all.body)).not.toContain("@");
+  });
+
+  it("filters by role and isActive", async () => {
+    const admins = await request(app())
+      .get("/internal/identity/users")
+      .query({ role: "super_admin", isActive: "true" })
+      .auth(m2m(directoryScope), { type: "bearer" })
+      .expect(200);
+    expect(admins.body).toEqual({
+      items: [
+        {
+          userId: directoryUsers[0].userId,
+          displayName: "Người 0",
+          role: "super_admin",
+          isActive: true,
+        },
+      ],
+      nextCursor: null,
+    });
+    const inactive = await request(app())
+      .get("/internal/identity/users")
+      .query({ isActive: "false" })
+      .auth(m2m(directoryScope), { type: "bearer" })
+      .expect(200);
+    expect(inactive.body.items.map((u: DirectoryEntry) => u.userId)).toEqual([
+      directoryUsers[1].userId,
+      directoryUsers[5].userId,
+    ]);
+    const players = await request(app())
+      .get("/internal/identity/users")
+      .query({ role: "user", isActive: "true" })
+      .auth(m2m(directoryScope), { type: "bearer" })
+      .expect(200);
+    expect(players.body.items).toHaveLength(2);
+  });
+
+  it.each([
+    { role: "admin" },
+    { isActive: "yes" },
+    { limit: "0" },
+    { limit: "501" },
+    { limit: "abc" },
+    { cursor: "!!" },
+    { cursor: Buffer.from("not-a-uuid").toString("base64url") },
+    { search: "a" },
+  ])("rejects invalid directory query %o", async (query) => {
+    await request(app())
+      .get("/internal/identity/users")
+      .query(query)
+      .auth(m2m(directoryScope), { type: "bearer" })
+      .expect(400);
+  });
+
+  it("accepts the maximum page size", async () => {
+    await request(app())
+      .get("/internal/identity/users")
+      .query({ limit: "500" })
+      .auth(m2m(directoryScope), { type: "bearer" })
+      .expect(200);
+    expect(store.directory).toHaveBeenLastCalledWith(
+      expect.objectContaining({ limit: 501 }),
+    );
+  });
+
+  it("queries Postgres by id order after the cursor without selecting email", async () => {
+    const findMany = vi.fn(async () => [
+      {
+        id: userId,
+        role: "user",
+        isActive: true,
+        profile: null,
+      },
+    ]);
+    const prisma = { user: { findMany } } as unknown as PrismaClient;
+    const rows = await createManagementStore(prisma).directory({
+      role: "user",
+      isActive: true,
+      afterId: adminId,
+      limit: 11,
+    });
+    expect(rows).toEqual([
+      { userId, displayName: null, role: "user", isActive: true },
+    ]);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { role: "user", isActive: true, id: { gt: adminId } },
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        profile: { select: { name: true } },
+      },
+      orderBy: { id: "asc" },
+      take: 11,
+    });
   });
 });

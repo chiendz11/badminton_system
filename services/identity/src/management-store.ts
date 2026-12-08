@@ -88,6 +88,25 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
       );
       return { users: users.map(publicUser), total };
     },
+    directory: async ({ role, isActive, afterId, limit }) => {
+      const users = await prisma.user.findMany({
+        where: { role, isActive, ...(afterId ? { id: { gt: afterId } } : {}) },
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          profile: { select: { name: true } },
+        },
+        orderBy: { id: "asc" },
+        take: limit,
+      });
+      return users.map((user) => ({
+        userId: user.id,
+        displayName: user.profile?.name ?? null,
+        role: user.role,
+        isActive: user.isActive,
+      }));
+    },
     changeUser: (actorId, userId, patch, reason, correlationId) =>
       prisma.$transaction(async (tx) => {
         // Serialize account changes with session creation and manager assignment.
