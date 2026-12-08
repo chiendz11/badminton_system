@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const gateway = env.DEV_API_GATEWAY_URL || "http://localhost:8081";
+  const notification = env.DEV_NOTIFICATION_URL || "http://localhost:3006";
   return {
     plugins: [react()],
     resolve: {
@@ -16,6 +17,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": gateway,
         "/graphql": gateway,
+        "/notification-socket": { target: notification, ws: true },
       },
     },
     build: {

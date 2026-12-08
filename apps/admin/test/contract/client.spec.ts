@@ -9,6 +9,16 @@ import {
   getAllCentersGQL,
   updateCenterGQL,
 } from "../../src/features/centers/api/center_service/graphql/center.api.js";
+import {
+  deleteNotification,
+  deleteReadNotifications,
+  getUnreadCount,
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  sendBroadcastNotification,
+  sendUrgentNotification,
+} from "../../src/shared/api/notifications.js";
 const requests: any[] = [];
 beforeEach(() => {
   requests.length = 0;
@@ -75,5 +85,52 @@ describe("upstream admin API contracts", () => {
     });
     expect(payload.variables.data).not.toHaveProperty("logoFileId");
     expect(payload.variables.data).not.toHaveProperty("imageFileIds");
+  });
+  it("calls exact gateway notification routes and forwards Idempotency-Key", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    await listNotifications({ unread: true, cursor: "c1", limit: 20 });
+    await getUnreadCount();
+    await markNotificationRead(id);
+    await markAllNotificationsRead();
+    await deleteNotification(id);
+    await deleteReadNotifications();
+    await sendBroadcastNotification(
+      {
+        title: "Bảo trì",
+        message: "Bảo trì 1h",
+        targetAudience: "ALL",
+        priority: "NORMAL",
+      },
+      "idem-broadcast-1",
+    );
+    await sendUrgentNotification(
+      {
+        centerId: id,
+        date: "2026-12-10",
+        title: "Cúp điện",
+        message: "Đóng sân hôm nay",
+        actionRequired: "NOTICE_ONLY",
+      },
+      "idem-urgent-1",
+    );
+
+    expect(requests.map((r) => [r.method?.toUpperCase(), r.url])).toEqual([
+      ["GET", "/api/notifications"],
+      ["GET", "/api/notifications/unread-count"],
+      ["PUT", `/api/notifications/${id}/read`],
+      ["PUT", "/api/notifications/read-all"],
+      ["DELETE", `/api/notifications/${id}`],
+      ["DELETE", "/api/notifications"],
+      ["POST", "/api/notifications/broadcast"],
+      ["POST", "/api/notifications/urgent"],
+    ]);
+    expect(requests[0].params).toEqual({
+      unread: "true",
+      cursor: "c1",
+      limit: 20,
+    });
+    expect(requests[5].params).toEqual({ read: "true" });
+    expect(requests[6].headers["Idempotency-Key"]).toBe("idem-broadcast-1");
+    expect(requests[7].headers["Idempotency-Key"]).toBe("idem-urgent-1");
   });
 });

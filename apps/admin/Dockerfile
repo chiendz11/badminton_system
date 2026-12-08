@@ -13,5 +13,6 @@ FROM nginx:1.28-alpine
 COPY --from=build /app/apps/admin/dist /usr/share/nginx/html
 COPY apps/admin/nginx.conf /etc/nginx/templates/default.conf.template
 ENV API_GATEWAY_URL=http://gateway:8081
-ENV NGINX_ENVSUBST_FILTER=API_GATEWAY_URL
+ENV NOTIFICATION_URL=http://notification:3006
+ENV NGINX_ENVSUBST_FILTER=^(API_GATEWAY_URL|NOTIFICATION_URL)$
 EXPOSE 80

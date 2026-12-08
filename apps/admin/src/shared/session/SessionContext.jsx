@@ -12,6 +12,7 @@ import {
   refreshSession,
 } from "../api/auth.js";
 import { ROLES } from "../constants/roles.js";
+import { setNotificationSessionUpdater } from "../notifications/notificationStream.js";
 
 export const SessionContext = createContext(null);
 export const isAdminRole = (role) =>
@@ -76,6 +77,11 @@ export function SessionProvider({ children, session }) {
     window.__BADMINTON_SESSION__ = normalized;
     setCurrent(normalized);
   }, []);
+
+  useEffect(() => {
+    setNotificationSessionUpdater(updateSession);
+    return () => setNotificationSessionUpdater(null);
+  }, [updateSession]);
 
   const setUser = useCallback(
     (userData) => {

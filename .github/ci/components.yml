@@ -215,5 +215,7 @@ components:
     runtime: web
     depends_on:
       - gateway_api
+      - notification_api
+      - sockets
     docker: false
     enabled: true
