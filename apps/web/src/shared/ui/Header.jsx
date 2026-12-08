@@ -7,6 +7,53 @@ import { login } from "../api/auth.js";
 
 import { SessionContext } from "../session/SessionContext.jsx";
 import { useChat } from "../chat/ChatContext.jsx";
+import http from "../api/http.js";
+
+/** Same name as features/social/unreadMessages.js SOCIAL_UNREAD_EVENT (shared cannot import features). */
+export const SOCIAL_UNREAD_EVENT = "badminton:social-unread";
+export const UNREAD_POLL_MS = 60_000;
+
+const hasToken = () => Boolean(window.__BADMINTON_SESSION__?.accessToken);
+
+/**
+ * Unread messages for the "Tin nhắn" badge: GET /api/social/conversations/unread-count
+ * on mount, every 60 s while the tab is visible, and whenever the chat page
+ * (which owns the /social socket) signals newMessage/readReceipt.
+ */
+function useUnreadMessages(enabled) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled || !hasToken()) {
+      setCount(0);
+      return undefined;
+    }
+    let alive = true;
+    let inFlight = false;
+    const refresh = async () => {
+      if (inFlight || !hasToken()) return;
+      inFlight = true;
+      try {
+        const { data } = await http.get("/api/social/conversations/unread-count", { skipRefresh: true });
+        if (alive && Number.isInteger(data?.unreadCount)) setCount(data.unreadCount);
+      } catch {
+        // Keep the last value; the next poll or event retries.
+      } finally {
+        inFlight = false;
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, UNREAD_POLL_MS);
+    window.addEventListener(SOCIAL_UNREAD_EVENT, refresh);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener(SOCIAL_UNREAD_EVENT, refresh);
+    };
+  }, [enabled]);
+  return count;
+}
 
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -19,6 +66,7 @@ const Header = () => {
   const { user, loading, updateSession, logout } =
     useContext(SessionContext) || {};
   const { openChat } = useChat();
+  const unreadMessages = useUnreadMessages(Boolean(user));
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -157,6 +205,32 @@ const Header = () => {
                     Chợ Pass
                   </Link>
                 </li>
+
+                {user && (
+                  <li>
+                    <Link
+                      to="/messages"
+                      onClick={closeMenu}
+                      className={`${navLinkClass} relative`}
+                      aria-label={
+                        unreadMessages > 0
+                          ? `Tin nhắn, ${unreadMessages} tin chưa đọc`
+                          : undefined
+                      }
+                    >
+                      Tin nhắn
+                      {unreadMessages > 0 && (
+                        <span
+                          aria-hidden="true"
+                          data-testid="messages-unread-badge"
+                          className="absolute -top-1 -right-2 min-w-[1.25rem] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-bold leading-5 text-center"
+                        >
+                          {unreadMessages > 99 ? "99+" : unreadMessages}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                )}
 
                 {/* --- PHẦN NÚT THÔNG BÁO & USER --- */}
                 {user ? (

@@ -2,13 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Badminton Social API",
-    "version": "0.1.0-proposed",
-    "description": "PROPOSED provider API, not implemented. Public Gateway routes are recorded as x-gateway-path. Decisions remain subject to ADR review."
+    "version": "0.5.0",
+    "description": "Social provider API implemented by services/social-service (NestJS + MongoDB, Socket.IO namespace /social). Public Gateway routes are recorded as x-gateway-path. Realtime protocol: contracts/sockets/social-event.schema.json."
   },
   "servers": [
     {
       "url": "http://social-service:3004/api/v1",
-      "description": "Proposed provider base URL; no deployed host is claimed."
+      "description": "Provider base URL inside the private network."
     }
   ],
   "paths": {
@@ -19,12 +19,12 @@
           "Social"
         ],
         "summary": "List own friendships",
-        "description": "PROPOSED — not implemented. Authenticated actor own relationships.",
-        "x-delivery-status": "proposed",
+        "description": "Authenticated actor own relationships.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Authenticated actor own relationships.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -87,7 +87,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -102,12 +102,12 @@
           "Social"
         ],
         "summary": "Request friendship",
-        "description": "PROPOSED — not implemented. Authenticated actor != target.",
-        "x-delivery-status": "proposed",
+        "description": "Authenticated actor != target. targetUserId must be an Identity user UUID (trimmed, compared lower-cased; the actor's own id in any letter case is 400 SELF_FRIENDSHIP). The target must exist in the user directory and be active: unknown or locked users are 404 USER_NOT_FOUND; if the directory (Meilisearch) cannot answer the request fails closed with 503 DIRECTORY_UNAVAILABLE and nothing is stored. A user can have at most 100 sent requests still PENDING: one more is 429 TOO_MANY_PENDING_REQUESTS with details {limit} (repeating an existing request is not counted). Repeating one's own pending request returns it; any other existing relationship returns 409 with details {friendshipId, status}.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Authenticated actor != target.",
         "responses": {
           "201": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -139,6 +139,9 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
           "429": {
             "$ref": "#/components/responses/Error429"
           },
@@ -164,7 +167,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -181,12 +184,12 @@
           "Social"
         ],
         "summary": "Accept friendship",
-        "description": "PROPOSED — not implemented. Only target; idempotent.",
-        "x-delivery-status": "proposed",
+        "description": "Only target; idempotent. Requester gets 403; anyone else 404. Re-opens the pair's PRIVATE conversation (writeAllowed=true, conversationUpdated to both). The update is conditional on PENDING: a request withdrawn by the requester meanwhile is 404 FRIENDSHIP_NOT_FOUND, any other concurrent change 409 FRIENDSHIP_STATE_CHANGED with details {friendshipId, status}.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Only target; idempotent.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -239,7 +242,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -249,6 +252,132 @@
         "x-gateway-path": "/api/social/friendships/{friendshipId}/accept"
       }
     },
+    "/directory/me": {
+      "put": {
+        "operationId": "upsertMyDirectoryEntry",
+        "tags": [
+          "Social"
+        ],
+        "summary": "Index the caller for friend search",
+        "description": "Upserts the caller into the Meilisearch user directory from the verified access token only: id = sub, displayName = claim name, role = claim role. No request body; nothing else is stored (no email/phone). Idempotent; the web calls it once per session. An existing entry keeps isActive/role from identity.user-updated.v1, so a locked user cannot re-activate itself. Meilisearch unavailable -> 503 DIRECTORY_UNAVAILABLE.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Self only; identity from token claims.",
+        "responses": {
+          "204": {
+            "description": "Indexed (searchable when the response returns)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 3",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/social/directory/me"
+      }
+    },
+    "/users/search": {
+      "get": {
+        "operationId": "searchUsers",
+        "tags": [
+          "Social"
+        ],
+        "summary": "Find people to befriend",
+        "description": "Full-text search on displayName (Meilisearch; accent-insensitive, e.g. 'nguyen' matches 'Nguyễn', typo tolerant). Excludes the caller and users Identity reports inactive. friendStatus is computed from the caller's friendships: NONE (no relationship), FRIENDS (ACCEPTED), REQUESTED (caller's pending request), INCOMING (pending request to the caller); friendshipId is present unless NONE. Pairs whose friendship is REJECTED/BLOCKED are omitted. Control characters are removed from q and it is trimmed; q shorter than 2 or longer than 100 characters, or with fewer than 2 letters or digits (e.g. '..', '!!', '@@' - punctuation alone would match the whole directory), -> 400 VALIDATION_FAILED. Meilisearch unavailable -> 503 DIRECTORY_UNAVAILABLE.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Authenticated users; results never include email or phone.",
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSearchPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Control characters removed, then trimmed: length 2..100 with at least 2 letters or digits (Unicode \\p{L}/\\p{N})",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 10
+            }
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 3",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/social/users/search"
+      }
+    },
     "/conversations": {
       "get": {
         "operationId": "listConversations",
@@ -256,12 +385,12 @@
           "Social"
         ],
         "summary": "List own conversations",
-        "description": "PROPOSED — not implemented. Membership filtered server-side.",
-        "x-delivery-status": "proposed",
+        "description": "Membership filtered server-side. Sorted by updatedAt desc. Each item carries member display names (null when the directory is unavailable), the caller's unreadCount and a lastMessage preview.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Membership filtered server-side.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -324,7 +453,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -339,12 +468,12 @@
           "Social"
         ],
         "summary": "Create/reuse conversation",
-        "description": "PROPOSED — not implemented. PRIVATE requires friendship; PASS_BOOKING from active post, server derives seller and buyer.",
-        "x-delivery-status": "proposed",
+        "description": "PRIVATE requires friendship; PASS_BOOKING from active post, server derives seller and buyer. Returns the existing room when it already exists (also for a closed PASS_BOOKING post, read-only).",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "PRIVATE requires friendship; PASS_BOOKING from active post, server derives seller and buyer.",
         "responses": {
           "201": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -376,6 +505,9 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
           "429": {
             "$ref": "#/components/responses/Error429"
           },
@@ -401,7 +533,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -411,6 +543,72 @@
         "x-gateway-path": "/api/social/conversations"
       }
     },
+    "/conversations/unread-count": {
+      "get": {
+        "operationId": "getUnreadCount",
+        "tags": [
+          "Social"
+        ],
+        "summary": "Unread message totals",
+        "description": "Messages from other members after the caller's read cursor (PUT /conversations/{id}/read), over every conversation the caller belongs to.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Authenticated actor own conversations.",
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 3",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/social/conversations/unread-count"
+      }
+    },
     "/conversations/{conversationId}/messages": {
       "get": {
         "operationId": "listMessages",
@@ -418,12 +616,12 @@
           "Social"
         ],
         "summary": "Read message history",
-        "description": "PROPOSED — not implemented. Conversation member; cursor persisted Mongo history.",
-        "x-delivery-status": "proposed",
+        "description": "Conversation member; cursor persisted Mongo history. Newest first; nextCursor walks back in history. Unknown conversation ids and rooms the actor is not a member of both return 403.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Conversation member; cursor persisted Mongo history.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -495,7 +693,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -510,12 +708,12 @@
           "Social"
         ],
         "summary": "Persist message",
-        "description": "PROPOSED — not implemented. Member and writeAllowed/context ACTIVE; sender from token, dedupe clientMessageId.",
-        "x-delivery-status": "proposed",
+        "description": "Member and writeAllowed/context ACTIVE; sender from token, dedupe clientMessageId. Replaying the same clientMessageId with the same content returns the stored message; different content returns 409. PASS_BOOKING rooms are read-only (403 CONVERSATION_READ_ONLY) once the post is SOLD/CANCELLED/EXPIRED; if Core cannot confirm the post is ACTIVE the send fails closed with 503. content is 1..4000 Unicode code points with at least one non-whitespace character (the same rule as the sendMessage socket event); whitespace-only is 400 VALIDATION_FAILED.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Member and writeAllowed/context ACTIVE; sender from token, dedupe clientMessageId.",
         "responses": {
           "201": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -546,6 +744,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -578,7 +779,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -595,8 +796,8 @@
           "Social"
         ],
         "summary": "Advance read cursor",
-        "description": "PROPOSED — not implemented. Member; message belongs to conversation; monotonic cursor.",
-        "x-delivery-status": "proposed",
+        "description": "Member; message belongs to conversation; monotonic cursor.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Member; message belongs to conversation; monotonic cursor.",
         "responses": {
           "204": {
@@ -624,6 +825,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -656,7 +860,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "security": [
           {
@@ -673,12 +877,12 @@
           "Operations"
         ],
         "summary": "Liveness per service",
-        "description": "PROPOSED — not implemented. Private network only; planned for new skeleton services.",
-        "x-delivery-status": "proposed",
+        "description": "Private network only; planned for new skeleton services.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network only; planned for new skeleton services.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -723,7 +927,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "servers": [
           {
@@ -740,12 +944,12 @@
           "Operations"
         ],
         "summary": "Readiness per service",
-        "description": "PROPOSED — not implemented. Private network, fail when mandatory store unavailable.",
-        "x-delivery-status": "proposed",
+        "description": "Private network, fail when mandatory store unavailable.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network, fail when mandatory store unavailable.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Success response",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -790,7 +994,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 3",
         "servers": [
           {
@@ -798,6 +1002,148 @@
             "description": "Proposed private service origin"
           }
         ]
+      }
+    },
+    "/friendships/{friendshipId}/decline": {
+      "put": {
+        "operationId": "declineFriend",
+        "tags": [
+          "Social"
+        ],
+        "summary": "Decline friendship request",
+        "description": "Only the target, only while PENDING. The request is deleted (not kept as REJECTED) so either side can send a new request later and search shows NONE again. Requester gets 403 FRIENDSHIP_DECLINE_FORBIDDEN, anyone else 404 FRIENDSHIP_NOT_FOUND, an ACCEPTED friendship 409 FRIENDSHIP_NOT_PENDING. A request withdrawn by the requester between read and delete is 404 FRIENDSHIP_NOT_FOUND (not 204); a concurrent accept is 409 FRIENDSHIP_STATE_CHANGED. Replaying the same Idempotency-Key returns 204 again.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Only target; PENDING only.",
+        "responses": {
+          "204": {
+            "description": "Declined; the request no longer exists",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "friendshipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 3",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/social/friendships/{friendshipId}/decline"
+      }
+    },
+    "/friendships/{friendshipId}": {
+      "delete": {
+        "operationId": "removeFriend",
+        "tags": [
+          "Social"
+        ],
+        "summary": "Cancel a sent request or unfriend",
+        "description": "PENDING: only the requester may cancel (the target gets 403 FRIENDSHIP_CANCEL_FORBIDDEN and should decline). ACCEPTED: either side unfriends; their PRIVATE conversation becomes writeAllowed=false (sending answers 403 FRIENDSHIP_REQUIRED) and both members receive conversationUpdated; becoming friends again reopens it. The relationship is deleted, so a new request is possible. Strangers and unknown ids get 404; a concurrent state change gets 409 FRIENDSHIP_STATE_CHANGED. Replaying the same Idempotency-Key returns 204 again.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Requester for PENDING; either side for ACCEPTED.",
+        "responses": {
+          "204": {
+            "description": "Removed",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "friendshipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 3",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/social/friendships/{friendshipId}"
       }
     }
   },
@@ -842,6 +1188,21 @@
             "minLength": 1,
             "maxLength": 128
           },
+          "requesterDisplayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "From the user directory; null when unknown or the directory is unavailable."
+          },
+          "targetDisplayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -856,6 +1217,8 @@
           "id",
           "requesterUserId",
           "targetUserId",
+          "requesterDisplayName",
+          "targetDisplayName",
           "status"
         ],
         "additionalProperties": false
@@ -868,8 +1231,8 @@
         "properties": {
           "targetUserId": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 128
+            "format": "uuid",
+            "description": "Identity user id (UUID). The server trims it and compares it lower-cased, so letter case does not create a different person."
           }
         },
         "required": [
@@ -928,8 +1291,31 @@
             "maxItems": 2,
             "uniqueItems": true
           },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationMember"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
           "writeAllowed": {
             "type": "boolean"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Messages from other members after the caller's read cursor."
+          },
+          "lastMessage": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LastMessagePreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "updatedAt": {
             "type": "string",
@@ -940,7 +1326,10 @@
           "id",
           "type",
           "memberUserIds",
+          "members",
           "writeAllowed",
+          "unreadCount",
+          "lastMessage",
           "updatedAt"
         ],
         "additionalProperties": false
@@ -1061,7 +1450,9 @@
           "content": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 4000
+            "maxLength": 4000,
+            "pattern": "\\S",
+            "description": "1..4000 Unicode code points (an emoji counts as 1) with at least one non-whitespace character; whitespace-only content is 400 VALIDATION_FAILED. Stored exactly as sent (not trimmed)."
           }
         },
         "required": [
@@ -1096,6 +1487,151 @@
         },
         "required": [
           "status"
+        ],
+        "additionalProperties": false
+      },
+      "UserSearchResult": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "friendStatus": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "FRIENDS",
+              "REQUESTED",
+              "INCOMING"
+            ]
+          },
+          "friendshipId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "userId",
+          "displayName",
+          "friendStatus"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "friendStatus": {
+                  "const": "NONE"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "friendshipId"
+                ]
+              }
+            },
+            "else": {
+              "required": [
+                "friendshipId"
+              ]
+            }
+          }
+        ]
+      },
+      "UserSearchPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/UserSearchResult"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ConversationMember": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "null when unknown or the directory is unavailable."
+          }
+        },
+        "required": [
+          "userId",
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "LastMessagePreview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "senderUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Message content cut to 120 characters (ending with … when cut)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "senderUserId",
+          "body",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "UnreadCount": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "conversationsWithUnread": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "unreadCount",
+          "conversationsWithUnread"
         ],
         "additionalProperties": false
       }
@@ -1170,6 +1706,16 @@
             }
           }
         }
+      },
+      "Error413": {
+        "description": "Request body larger than the server accepts (code PAYLOAD_TOO_LARGE)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     },
     "parameters": {
@@ -1206,5 +1752,5 @@
     }
   },
   "x-owner": "Người 3",
-  "x-implementation-status": "proposed"
+  "x-implementation-status": "implemented"
 }

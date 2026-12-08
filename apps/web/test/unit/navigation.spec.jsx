@@ -43,6 +43,8 @@ describe("upstream customer navigation without excluded flows", () => {
       screen.getByRole("button", { name: /Đăng nhập/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Chợ Pass" })).toHaveAttribute("href", "/pass-market");
+    expect(screen.queryByRole("link", { name: "Tin nhắn" })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href="/notifications"]')).toBeNull();
     expect(
       screen.queryByText(/Tin Tức|Chính Sách|Liên Hệ/i),
     ).not.toBeInTheDocument();
@@ -51,5 +53,6 @@ describe("upstream customer navigation without excluded flows", () => {
     header({ profile: { userId: "customer-1", name: "Khách hàng" } });
     expect(screen.getByText("Khách hàng")).toBeInTheDocument();
     expect(document.querySelector('a[href="/notifications"]')).toBeNull();
+    expect(screen.getByRole("link", { name: "Tin nhắn" })).toHaveAttribute("href", "/messages");
   });
 });

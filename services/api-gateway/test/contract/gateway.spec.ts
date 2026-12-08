@@ -128,6 +128,7 @@ describe("gateway x-upstreams marked implemented are wired to the provider nativ
   const gateway = load("gateway/openapi.json");
   const origins: Record<string, string> = {
     "booking-core": "http://core",
+    "social-service": "http://social:3004",
   };
   const id = "11111111-1111-4111-8111-111111111111";
   const entries = Object.entries(
@@ -140,8 +141,8 @@ describe("gateway x-upstreams marked implemented are wired to the provider nativ
       upstream.status === "implemented" && origins[upstream.service],
   );
 
-  it("covers every Pass/Payment public path", () => {
-    expect(entries.length).toBe(9);
+  it("covers every Pass/Payment and Social public path", () => {
+    expect(entries.length).toBe(19);
   });
 
   it.each(entries)("%s", async (publicPath, upstream) => {
@@ -165,6 +166,7 @@ describe("gateway x-upstreams marked implemented are wired to the provider nativ
       const app = createApp(
         {
           coreUrl: origins["booking-core"],
+          socialUrl: origins["social-service"],
           identityJwksUrl: jwksUrl,
           issuer: "badminton-identity",
           audience: "badminton-system",

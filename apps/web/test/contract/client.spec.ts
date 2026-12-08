@@ -11,6 +11,7 @@ import { getCenterInfoByIdGQL } from "../../src/features/centers/api/center_serv
 import { getBookingHistory } from "../../src/features/booking/api/booking_service/rest/user.api.js";
 import * as pass from "../../src/features/pass/api/passPosts.js";
 import * as payments from "../../src/features/payments/api/payments.js";
+import * as social from "../../src/features/social/api/social.js";
 const requests: any[] = [];
 beforeEach(() => {
   requests.length = 0;
@@ -150,9 +151,10 @@ function expectContract(config: any) {
   else expect(config.data ?? null).toBeNull();
 }
 
-describe("M5 gateway clients (pass, payments)", () => {
+describe("M5 gateway clients (pass, payments, social)", () => {
   const POST = "11111111-1111-4111-8111-111111111111";
   const BOOKING = "55555555-5555-4555-8555-555555555555";
+  const CONV = "66666666-6666-4666-8666-666666666666";
 
   it("pass market endpoints use x-gateway-path and contract payloads", async () => {
     await pass.listPassPosts({ mine: true, date: "2030-01-07", centerId: BOOKING, cursor: "c1" });
@@ -197,6 +199,61 @@ describe("M5 gateway clients (pass, payments)", () => {
     ]);
     expect(JSON.parse(requests[0].data)).toEqual({ bookingId: BOOKING });
     requests.forEach(expectContract);
+  });
+
+  it("social endpoints open PASS_BOOKING/PRIVATE rooms and page messages", async () => {
+    await social.listConversations({ cursor: "c1" });
+    await social.openPassConversation(POST);
+    await social.openPrivateConversation("friend-1");
+    await social.listMessages(CONV, { cursor: "c2" });
+    await social.listFriendships();
+    await social.acceptFriendship("77777777-7777-4777-8777-777777777777");
+    expect(JSON.parse(requests[1].data)).toEqual({ type: "PASS_BOOKING", postId: POST });
+    expect(JSON.parse(requests[2].data)).toEqual({ type: "PRIVATE", peerUserId: "friend-1" });
+    expect(requests[3].url).toBe(`/api/social/conversations/${CONV}/messages`);
+    requests.forEach(expectContract);
+  });
+
+  it("friend decline, cancel/unfriend and unread-count use the social contract", async () => {
+    const FRIENDSHIP = "77777777-7777-4777-8777-777777777777";
+    await social.declineFriendship(FRIENDSHIP);
+    await social.removeFriendship(FRIENDSHIP);
+    await social.getUnreadCount();
+    expect(requests.map((r) => `${r.method.toUpperCase()} ${r.url}`)).toEqual([
+      `PUT /api/social/friendships/${FRIENDSHIP}/decline`,
+      `DELETE /api/social/friendships/${FRIENDSHIP}`,
+      "GET /api/social/conversations/unread-count",
+    ]);
+    requests.forEach(expectContract);
+    for (const request of requests.slice(0, 2))
+      expect(request.headers["Idempotency-Key"]).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
+    const unread = findOperation("get", "/api/social/conversations/unread-count")!;
+    const schema = deref(unread.doc, unread.op.responses["200"].content["application/json"].schema);
+    expect(schema.required).toEqual(["unreadCount", "conversationsWithUnread"]);
+    const conversation = deref(unread.doc, { $ref: "#/components/schemas/Conversation" });
+    expect(conversation.required).toEqual(expect.arrayContaining(["members", "unreadCount", "lastMessage"]));
+    const friendship = deref(unread.doc, { $ref: "#/components/schemas/Friendship" });
+    expect(friendship.required).toEqual(expect.arrayContaining(["requesterDisplayName", "targetDisplayName"]));
+  });
+
+  it("friend search endpoints: directory upsert, user search and friend request", async () => {
+    await social.syncDirectoryEntry();
+    await social.searchUsers("  nguyen ", { limit: 5 });
+    await social.requestFriendship("friend-2");
+    expect(requests.map((r) => `${r.method.toUpperCase()} ${r.url}`)).toEqual([
+      "PUT /api/social/directory/me",
+      "GET /api/social/users/search",
+      "POST /api/social/friendships",
+    ]);
+    expect(requests[0].data ?? null).toBeNull();
+    expect(requests[1].params).toEqual({ q: "nguyen", limit: 5 });
+    expect(JSON.parse(requests[2].data)).toEqual({ targetUserId: "friend-2" });
+    requests.forEach(expectContract);
+    const search = findOperation("get", "/api/social/users/search")!;
+    const q = search.op.parameters.map((p: any) => deref(search.doc, p)).find((p: any) => p.name === "q");
+    expect(q.schema).toMatchObject({ minLength: 2, maxLength: 100 });
+    const item = deref(search.doc, { $ref: "#/components/schemas/UserSearchResult" });
+    expect(item.properties.friendStatus.enum).toEqual(["NONE", "FRIENDS", "REQUESTED", "INCOMING"]);
   });
 
 });

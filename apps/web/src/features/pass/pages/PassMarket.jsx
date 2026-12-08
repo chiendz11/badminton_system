@@ -7,6 +7,7 @@ import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 import { apiErrorMessage, apiErrorStatus, newIdempotencyKey } from "../../../shared/api/errors.js";
 import ModalConfirmation from "../../booking/ui/ModalConfirmation.jsx";
 import { getAllCentersGQL } from "../../centers/api/center_service/grahql/center.api.js";
+import { openPassConversation } from "../../social/api/social.js";
 import {
   addInterest,
   cancelPassPost,
@@ -186,6 +187,19 @@ export default function PassMarket() {
     }
   };
 
+  const handleMessage = async (post) => {
+    if (!userId) return promptLogin();
+    setBusyPostId(post.id);
+    setNotice(null);
+    try {
+      const conversation = await openPassConversation(post.id);
+      navigate(`/messages/${conversation.id}`);
+    } catch (error) {
+      setNotice({ type: "error", text: apiErrorMessage(error, "Không mở được cuộc trò chuyện.") });
+      setBusyPostId(null);
+    }
+  };
+
   const handleCancelAction = async (action) => {
     const target = cancelTarget;
     setCancelTarget(null);
@@ -241,6 +255,7 @@ export default function PassMarket() {
       highlighted={highlighted}
       busy={busyPostId === post.id}
       onToggleInterest={handleToggleInterest}
+      onMessage={handleMessage}
       onShowInterests={(p) => setInterestsFor(p)}
       onEdit={(p) => setEditTarget(p)}
       onCancel={(p) => setCancelTarget(p)}
