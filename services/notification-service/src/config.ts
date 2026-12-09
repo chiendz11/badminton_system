@@ -24,6 +24,9 @@ export interface NotificationConfig {
   corsOrigins: string[];
   /** Browser origins allowed to open the /notifications Socket.IO namespace (exact match). */
   socketAllowedOrigins: string[];
+  /** Optional Redis/Valkey URL for multi-replica Socket.IO broadcast adapter. */
+  redisUrl?: string;
+  socketIoRedisAdapterEnabled: boolean;
 }
 
 export const NOTIFICATION_CONFIG = Symbol("NOTIFICATION_CONFIG");
@@ -121,5 +124,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NotificationCo
       .map((s) => s.trim())
       .filter(Boolean)
       .map(socketOrigin),
+    redisUrl: env.REDIS_URL?.trim() || undefined,
+    socketIoRedisAdapterEnabled: env.SOCKET_IO_REDIS_ADAPTER_ENABLED !== "false",
   };
 }

@@ -17,6 +17,7 @@ import { configuration, type GatewayConfig } from "./configs/environment";
 import { BookingCoreClient } from "./clients/booking-core.client";
 import { authenticate } from "./middleware/authenticate.middleware";
 import { GatewayError } from "./middleware/http-errors";
+import { createRateLimitMiddleware } from "./middleware/rate-limit.middleware";
 import { telemetry } from "./middleware/request-telemetry";
 import { aiRoutes } from "./routes/ai.route";
 import { bookingRoutes } from "./routes/booking.route";
@@ -75,6 +76,7 @@ export function createApp(
   );
   // Public PayOS webhook: raw body, no user token, before the JSON parser and authenticate.
   app.use(payosWebhookRoute(coreUpstream));
+  app.use(createRateLimitMiddleware(config.rateLimit, config.redisUrl));
   app.use(express.json({ limit: "256kb" }));
   app.get("/health/live", (_req, res) => res.json({ status: "live" }));
   app.get("/health/ready", async (req, res) => {

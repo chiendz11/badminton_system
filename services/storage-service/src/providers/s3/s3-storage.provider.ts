@@ -20,12 +20,14 @@ import type {
 export class S3StorageProvider implements ObjectStorageProvider {
   readonly name = "s3";
   private readonly client: S3Client;
+  private readonly presignClient: S3Client;
   private readonly presigner: typeof getSignedUrl;
 
   constructor(
     private readonly s3Config: StorageConfig["s3"],
     client?: S3Client,
     presigner?: typeof getSignedUrl,
+    presignClient?: S3Client,
   ) {
     this.client =
       client ??
@@ -35,6 +37,15 @@ export class S3StorageProvider implements ObjectStorageProvider {
           ? { endpoint: s3Config.endpoint, forcePathStyle: s3Config.forcePathStyle }
           : {}),
       });
+    this.presignClient =
+      presignClient ??
+      (s3Config.presignEndpoint && s3Config.presignEndpoint !== s3Config.endpoint
+        ? new S3Client({
+            region: s3Config.region,
+            endpoint: s3Config.presignEndpoint,
+            forcePathStyle: s3Config.forcePathStyle,
+          })
+        : this.client);
     this.presigner = presigner ?? getSignedUrl;
   }
 
@@ -63,7 +74,7 @@ export class S3StorageProvider implements ObjectStorageProvider {
       return options.publicUrl ?? `${this.s3Config.publicBaseUrl}/${objectKey}`;
     }
     return this.presigner(
-      this.client,
+      this.presignClient,
       new GetObjectCommand({
         Bucket: this.s3Config.bucket,
         Key: objectKey,

@@ -78,8 +78,7 @@ const Header = () => {
     navigate({ pathname, search, hash }, { replace: true, state: null });
   }, [openLogin, navigate, pathname, search, hash]);
 
-  const DEFAULT_AVATAR_URL =
-    "https://res.cloudinary.com/dm4uxmmtg/image/upload/v1762859721/badminton_app/avatars/default_user_avatar.png";
+  const DEFAULT_AVATAR_URL = "/default-avatar.svg";
 
   const getAvatarImagePath = (path) => {
     if (path && path.trim() !== "") {

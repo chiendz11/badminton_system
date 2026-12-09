@@ -3,8 +3,7 @@ import { listInterests } from "../api/passPosts.js";
 import { apiErrorMessage } from "../../../shared/api/errors.js";
 import { shortId } from "./passFormat.js";
 
-const DEFAULT_AVATAR =
-  "https://res.cloudinary.com/dm4uxmmtg/image/upload/v1762859721/badminton_app/avatars/default_user_avatar.png";
+const DEFAULT_AVATAR = "/default-avatar.svg";
 
 export default function InterestedUsersModal({ post, onClose, onSelect }) {
   const [items, setItems] = useState([]);

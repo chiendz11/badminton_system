@@ -1,8 +1,10 @@
 import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 import { randomUUID } from "node:crypto";
+import { createAdapter } from "@socket.io/redis-adapter";
 import type { IncomingMessage, Server as HttpServer } from "node:http";
-import { Server, type Socket } from "socket.io";
+import { createClient, type RedisClientType } from "redis";
+import { Server, type Namespace, type Socket } from "socket.io";
 import { SocketAuthError, type SocketActor, type SocketTokenVerifier } from "../common/auth/verify-actor";
 import { Telemetry } from "../common/telemetry";
 import { NOTIFICATION_CONFIG, type NotificationConfig } from "../config";
@@ -36,6 +38,8 @@ export function handshakeToken(handshake: { auth?: unknown; query?: Record<strin
 @Injectable()
 export class NotificationGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private io?: Server;
+  private namespace?: Namespace;
+  private redisClients?: { pub: RedisClientType; sub: RedisClientType };
 
   constructor(
     @Inject(HttpAdapterHost) private readonly adapterHost: HttpAdapterHost,
@@ -65,20 +69,56 @@ export class NotificationGateway implements OnApplicationBootstrap, OnModuleDest
       },
     });
     this.io.of("/").use((_socket, next) => next(new Error("NAMESPACE_NOT_FOUND")));
-    const namespace = this.io.of(SOCKET_NAMESPACE);
-    namespace.use((socket, next) => void this.authenticate(socket as NotificationSocket, next));
-    namespace.on("connection", (socket) => this.onConnection(socket as NotificationSocket));
-    this.realtime.attach(namespace);
+    this.namespace = this.io.of(SOCKET_NAMESPACE);
+    this.namespace.use((socket, next) => void this.authenticate(socket as NotificationSocket, next));
+    this.namespace.on("connection", (socket) => this.onConnection(socket as NotificationSocket));
+    this.realtime.attach(this.namespace, false);
+    if (this.config.redisUrl && this.config.socketIoRedisAdapterEnabled) {
+      void this.enableRedisAdapter(this.config.redisUrl);
+    }
     return this.io;
+  }
+
+  async enableRedisAdapter(
+    redisUrl: string,
+    factory: (opts: { url: string }) => RedisClientType = (opts) => createClient(opts) as RedisClientType,
+  ): Promise<boolean> {
+    if (!this.io || !this.namespace) return false;
+    const pub = factory({ url: redisUrl });
+    const sub = pub.duplicate() as RedisClientType;
+    pub.on("error", (err: unknown) => {
+      this.telemetry.logger.warn({ err: String(err) }, "notification.socket_redis_pub_error");
+    });
+    sub.on("error", (err: unknown) => {
+      this.telemetry.logger.warn({ err: String(err) }, "notification.socket_redis_sub_error");
+    });
+    try {
+      await Promise.all([pub.connect(), sub.connect()]);
+      this.io.adapter(createAdapter(pub, sub));
+      this.redisClients = { pub, sub };
+      this.realtime.attach(this.namespace, true);
+      this.telemetry.logger.info("notification.socket_redis_adapter_enabled");
+      return true;
+    } catch (err) {
+      this.telemetry.logger.warn({ err: String(err) }, "notification.socket_redis_adapter_failed");
+      await Promise.allSettled([pub.quit(), sub.quit()]);
+      return false;
+    }
   }
 
   async onModuleDestroy() {
     if (!this.io) return;
-    this.realtime.attach(undefined);
+    this.realtime.attach(undefined, false);
     this.io.disconnectSockets(true);
     // The HTTP server itself is closed by Nest; only the engine is shut down here.
     this.io.engine.close();
     this.io = undefined;
+    this.namespace = undefined;
+    if (this.redisClients) {
+      const { pub, sub } = this.redisClients;
+      this.redisClients = undefined;
+      await Promise.allSettled([pub.quit(), sub.quit()]);
+    }
   }
 
   private async authenticate(socket: NotificationSocket, next: (error?: Error) => void) {

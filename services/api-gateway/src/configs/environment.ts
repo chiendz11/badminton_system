@@ -1,5 +1,14 @@
 import { configuredM2m, JWKS_PATH, validateJwksUrl, type M2mCredentials } from "@badminton/auth-contracts";
 
+export interface RateLimitConfig {
+  enabled: boolean;
+  windowMs: number;
+  authMax: number;
+  aiMax: number;
+  storageMax: number;
+  generalMax: number;
+}
+
 export interface GatewayConfig {
   coreUrl: string;
   identityUrl?: string;
@@ -14,6 +23,8 @@ export interface GatewayConfig {
   notificationTimeout?: number;
   storageUrl?: string;
   storageTimeout?: number;
+  redisUrl?: string;
+  rateLimit?: RateLimitConfig;
   identityJwksUrl: string;
   issuer: string;
   audience: string;
@@ -123,6 +134,17 @@ export function configuration(): GatewayConfig {
     throw Error("Invalid upstream timeout");
   }
 
+  const rateLimitRaw = process.env.RATE_LIMIT_ENABLED?.trim().toLowerCase();
+  const rateLimitEnabled =
+    rateLimitRaw === "true" || (rateLimitRaw !== "false" && process.env.NODE_ENV !== "test");
+  const rateLimitPositiveInt = (name: string, fallback: number): number => {
+    const raw = process.env[name];
+    if (!raw?.trim()) return fallback;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 1) throw Error(`Invalid ${name}`);
+    return value;
+  };
+
   return {
     coreUrl,
     identityUrl,
@@ -137,6 +159,15 @@ export function configuration(): GatewayConfig {
     notificationTimeout: upstreamTimeout("NOTIFICATION_UPSTREAM_TIMEOUT_MS", 5000),
     storageUrl,
     storageTimeout: upstreamTimeout("STORAGE_UPSTREAM_TIMEOUT_MS", 15000),
+    redisUrl: process.env.REDIS_URL?.trim() || undefined,
+    rateLimit: {
+      enabled: rateLimitEnabled,
+      windowMs: rateLimitPositiveInt("RATE_LIMIT_WINDOW_MS", 60_000),
+      authMax: rateLimitPositiveInt("RATE_LIMIT_AUTH_MAX", 30),
+      aiMax: rateLimitPositiveInt("RATE_LIMIT_AI_MAX", 30),
+      storageMax: rateLimitPositiveInt("RATE_LIMIT_STORAGE_MAX", 30),
+      generalMax: rateLimitPositiveInt("RATE_LIMIT_GENERAL_MAX", 300),
+    },
     identityJwksUrl,
     metricsToken,
     timeout,

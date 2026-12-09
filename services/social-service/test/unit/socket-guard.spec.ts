@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { handshakeToken, originAllowed } from "../../src/gateway/social.gateway";
+import { createServer } from "node:http";
+import { describe, expect, it, vi } from "vitest";
+import { Telemetry } from "../../src/common/observability/telemetry";
+import { RealtimeHub } from "../../src/gateway/realtime";
+import { handshakeToken, originAllowed, SocialGateway } from "../../src/gateway/social.gateway";
 import { parseClientEvent } from "../../src/gateway/socket-payloads";
 
 const conversationId = "a1104000-0000-4000-8000-000000000005";
@@ -24,6 +27,28 @@ describe("socket handshake guard", () => {
     expect(originAllowed("http://evil.example", allowed)).toBe(false);
     expect(originAllowed(undefined, allowed)).toBe(false);
     expect(originAllowed("http://localhost:5173/", allowed)).toBe(false);
+  });
+
+  it("attaches and tears down the Socket.IO Redis adapter cleanly", async () => {
+    const telemetry = new Telemetry();
+    const hub = new RealtimeHub();
+    const gateway = new SocialGateway({ httpAdapter: undefined } as never, telemetry, {} as never, {} as never, hub);
+    const http = createServer();
+    (gateway as unknown as { adapterHost: { httpAdapter: { getHttpServer: () => unknown } } }).adapterHost = {
+      httpAdapter: { getHttpServer: () => http },
+    };
+    gateway.onApplicationBootstrap();
+    const quit = vi.fn(async () => "OK");
+    const sub = { on: vi.fn(), connect: vi.fn(async () => undefined), quit, pSubscribe: vi.fn(async () => undefined), pUnsubscribe: vi.fn(async () => undefined), publish: vi.fn(async () => 0) };
+    const pub = { on: vi.fn(), connect: vi.fn(async () => undefined), quit, duplicate: vi.fn(() => sub), publish: vi.fn(async () => 0) };
+    const ioRef = (gateway as unknown as { io: { adapter: (...args: unknown[]) => unknown } }).io;
+    const adapterSpy = vi.spyOn(ioRef, "adapter").mockImplementation(() => ioRef);
+
+    expect(await gateway.enableRedisAdapter("redis://localhost:6379", () => pub as never)).toBe(true);
+    expect(adapterSpy).toHaveBeenCalledTimes(1);
+    await gateway.onModuleDestroy();
+    expect(quit).toHaveBeenCalledTimes(2);
+    http.close();
   });
 });
 

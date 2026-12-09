@@ -16,7 +16,7 @@ async function bootstrap() {
         }),
     );
 
-    const port = Number(process.env.CONTENT_PORT ?? 3001);
+    const port = Number(process.env.CONTENT_PORT ?? process.env.PORT ?? 3001);
 
     await app.listen(port, '0.0.0.0');
     console.log(`Content Service running on port ${port}`);
