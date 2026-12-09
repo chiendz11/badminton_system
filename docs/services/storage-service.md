@@ -5,9 +5,9 @@
 | **DRI / Owner** | Người 4 (API / ACL) phối hợp Người 5 (Platform / Secrets) |
 | **Thư mục mục tiêu** | [`services/storage-service/`](../../services/storage-service/README.md) |
 | **CI Component** | `@badminton/storage-service` (`storage_service` trong `.github/ci/components.yml`) |
-| **Port / DB** | Port `3007` · **MongoDB 8** (metadata) + **Pluggable Object Storage (`s3` / `cloudinary` / `memory`)** |
+| **Port / DB** | Port `3007` · **MongoDB 8** (metadata) + **Object Storage (`s3` / `memory`)** |
 | **Contract & ADR** | [contracts/storage/openapi.json](../../contracts/storage/openapi.json) · [ADR-009](../week-5/adr/ADR-009.md) · [W04-N4 (`AD-06`)](../week-4/W04-N4_identity-commerce-content.md) |
-| **Trạng thái hiện tại** | **Implemented** (`NestJS 11 + Mongoose + AWS S3 / Cloudinary`) |
+| **Trạng thái hiện tại** | **Implemented** (`NestJS 11 + Mongoose + AWS S3 / LocalStack S3`) |
 
 ---
 
@@ -17,10 +17,9 @@
 
 > **Nguyên tắc an toàn bắt buộc:**
 > - **Không gửi API secret / IAM credential ra trình duyệt:** Mọi upload/xóa đều đi qua backend xác thực JWT (`AuthGuard`).
-> - **Pluggable Storage Backend (`STORAGE_PROVIDER`):**
->   - **`s3` (khuyến nghị trên AWS EKS):** Dùng `@aws-sdk/client-s3` + IAM Role (IRSA) trên AWS S3 (hoặc LocalStack S3 khi test local), trả Presigned URL ngắn hạn cho file riêng tư (`INVOICE`, `OTHER`) hoặc CDN/public base URL (`S3_PUBLIC_BASE_URL`) cho ảnh public — **không cần Cloudinary khi chạy trên AWS**.
->   - **`cloudinary`:** Dùng khi muốn dùng CDN xử lý ảnh Cloudinary với chữ ký SHA-1 phía server.
->   - **`memory`:** Chế độ mặc định cho Docker Compose local không cần cloud key.
+> - **Object Storage Backend (`STORAGE_PROVIDER`):**
+>   - **`s3` (mặc định cho Production EKS & Local k3d):** Dùng `@aws-sdk/client-s3` + IAM Role (IRSA) trên AWS S3 (không cần access key tĩnh) hoặc LocalStack S3 (`S3_ENDPOINT`, `S3_FORCE_PATH_STYLE=true`) ở local `k3d`; trả Presigned URL ngắn hạn cho file riêng tư (`INVOICE`, `OTHER`) hoặc CDN/public base URL (`S3_PUBLIC_BASE_URL`) cho ảnh public.
+>   - **`memory`:** Chế độ offline cho Docker Compose và automated tests khi không chạy S3/LocalStack.
 > - **Không dùng chung 1 transaction DB + Object Storage:** Quản lý máy trạng thái metadata **`PENDING` → `READY` | `FAILED`** kèm vòng lặp đối soát (`reconcilePending`) dọn file mồ côi khi upload lỗi hoặc xóa thất bại.
 > - **File nhạy cảm / hóa đơn luôn Private:** `INVOICE` và `OTHER` chỉ `uploaderUserId` hoặc `super_admin` được đọc/xóa.
 

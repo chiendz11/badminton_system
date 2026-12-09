@@ -239,9 +239,9 @@
           "Storage"
         ],
         "summary": "Resolve authorized file URLs",
-        "description": "PROPOSED — not implemented. Authorize every file independently, no arbitrary Cloudinary identifiers.",
+        "description": "Implemented — authorize every file independently by fileId; no raw S3 object keys or external provider identifiers accepted.",
         "x-delivery-status": "implemented",
-        "x-owner-policy": "Authorize every file independently, no arbitrary Cloudinary identifiers.",
+        "x-owner-policy": "Authorize every file independently by fileId; never accept raw S3 object keys.",
         "responses": {
           "200": {
             "description": "Proposed success response",

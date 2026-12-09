@@ -1,4 +1,4 @@
-export type StorageProviderKind = "s3" | "cloudinary" | "memory";
+export type StorageProviderKind = "s3" | "memory";
 
 export interface StorageConfig {
   nodeEnv: string;
@@ -15,11 +15,6 @@ export interface StorageConfig {
     forcePathStyle: boolean;
     publicBaseUrl?: string;
     presignTtlSeconds: number;
-  };
-  cloudinary: {
-    cloudName: string;
-    apiKey: string;
-    apiSecret: string;
   };
   maxFileSizeBytes: number;
   reconcileIntervalMs: number;
@@ -49,7 +44,7 @@ function parseOrigins(raw: string | undefined): string[] {
 /** Parses and validates runtime configuration for storage-service (fail-closed). */
 export function loadStorageConfig(env: NodeJS.ProcessEnv = process.env): StorageConfig {
   const providerRaw = (env.STORAGE_PROVIDER || "s3").trim().toLowerCase();
-  if (providerRaw !== "s3" && providerRaw !== "cloudinary" && providerRaw !== "memory") {
+  if (providerRaw !== "s3" && providerRaw !== "memory") {
     throw new Error(`STORAGE_PROVIDER không hợp lệ: ${providerRaw}`);
   }
   const provider = providerRaw as StorageProviderKind;
@@ -57,17 +52,9 @@ export function loadStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
   const region = (env.S3_REGION || env.AWS_REGION || "ap-southeast-1").trim();
   const endpoint = env.S3_ENDPOINT?.trim() || undefined;
   const publicBaseUrl = env.S3_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "") || undefined;
-  const cloudName = (env.CLOUDINARY_CLOUD_NAME || "").trim();
-  const apiKey = (env.CLOUDINARY_API_KEY || "").trim();
-  const apiSecret = (env.CLOUDINARY_API_SECRET || "").trim();
 
   if (provider === "s3" && !bucket) {
     throw new Error("Thiếu S3_BUCKET khi STORAGE_PROVIDER=s3");
-  }
-  if (provider === "cloudinary" && (!cloudName || !apiKey || !apiSecret)) {
-    throw new Error(
-      "Thiếu CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET khi STORAGE_PROVIDER=cloudinary",
-    );
   }
 
   return {
@@ -87,11 +74,6 @@ export function loadStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
       forcePathStyle: (env.S3_FORCE_PATH_STYLE || "").trim().toLowerCase() === "true",
       publicBaseUrl,
       presignTtlSeconds: parsePositiveInt(env.S3_PRESIGN_TTL_SECONDS, 300, "S3_PRESIGN_TTL_SECONDS"),
-    },
-    cloudinary: {
-      cloudName,
-      apiKey,
-      apiSecret,
     },
     maxFileSizeBytes: parsePositiveInt(
       env.MAX_FILE_SIZE_BYTES,

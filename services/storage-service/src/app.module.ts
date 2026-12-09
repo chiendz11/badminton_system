@@ -9,7 +9,6 @@ import { FilesController } from "./files/files.controller";
 import { FilesService } from "./files/files.service";
 import { HealthController } from "./health/health.controller";
 import { FILE_ASSET_MODEL, FileAssetSchema } from "./metadata/file-asset.schema";
-import { CloudinaryStorageProvider } from "./providers/cloudinary/cloudinary-storage.provider";
 import { MemoryStorageProvider } from "./providers/memory/memory-storage.provider";
 import { S3StorageProvider } from "./providers/s3/s3-storage.provider";
 import { STORAGE_PROVIDER_TOKEN } from "./providers/storage-provider.interface";
@@ -46,9 +45,6 @@ import { STORAGE_PROVIDER_TOKEN } from "./providers/storage-provider.interface";
       inject: [STORAGE_CONFIG],
       useFactory: (config: StorageConfig) => {
         if (config.provider === "s3") return new S3StorageProvider(config.s3);
-        if (config.provider === "cloudinary") {
-          return new CloudinaryStorageProvider(config.cloudinary);
-        }
         return new MemoryStorageProvider();
       },
     },

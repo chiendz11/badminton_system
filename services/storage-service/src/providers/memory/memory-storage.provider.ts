@@ -4,7 +4,7 @@ import type {
   UploadObjectResult,
 } from "../storage-provider.interface";
 
-/** Deterministic in-memory backend for local dev without S3/Cloudinary and automated tests. */
+/** Deterministic in-memory backend for local dev without S3 and automated tests. */
 export class MemoryStorageProvider implements ObjectStorageProvider {
   readonly name = "memory";
   readonly objects = new Map<string, UploadObjectInput>();

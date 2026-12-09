@@ -1,5 +1,4 @@
 import type { Actor } from "@badminton/auth-contracts";
-import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
   canDeleteAsset,
@@ -9,7 +8,6 @@ import {
 import { loadStorageConfig } from "../../src/config";
 import { Telemetry } from "../../src/common/telemetry";
 import { FilesService } from "../../src/files/files.service";
-import { CloudinaryStorageProvider } from "../../src/providers/cloudinary/cloudinary-storage.provider";
 import { S3StorageProvider } from "../../src/providers/s3/s3-storage.provider";
 import {
   detectMagicBytes,
@@ -88,11 +86,19 @@ describe("authorization policies", () => {
 describe("config & providers", () => {
   it("validates required env per provider", () => {
     expect(() => loadStorageConfig({ STORAGE_PROVIDER: "s3" })).toThrow("S3_BUCKET");
-    expect(() => loadStorageConfig({ STORAGE_PROVIDER: "cloudinary" })).toThrow("CLOUDINARY");
+    expect(() => loadStorageConfig({ STORAGE_PROVIDER: "cloudinary" })).toThrow(
+      "STORAGE_PROVIDER không hợp lệ",
+    );
     expect(loadStorageConfig({ STORAGE_PROVIDER: "memory" }).provider).toBe("memory");
-    expect(
-      loadStorageConfig({ STORAGE_PROVIDER: "s3", S3_BUCKET: "badminton-media" }).s3.bucket,
-    ).toBe("badminton-media");
+    const localS3 = loadStorageConfig({
+      STORAGE_PROVIDER: "s3",
+      S3_BUCKET: "badminton-media-local",
+      S3_ENDPOINT: "http://localstack.localstack.svc.cluster.local:4566",
+      S3_FORCE_PATH_STYLE: "true",
+    });
+    expect(localS3.s3.bucket).toBe("badminton-media-local");
+    expect(localS3.s3.endpoint).toBe("http://localstack.localstack.svc.cluster.local:4566");
+    expect(localS3.s3.forcePathStyle).toBe(true);
   });
 
   it("S3StorageProvider uploads, resolves public vs presigned URLs, deletes, and checks readiness", async () => {
@@ -129,42 +135,6 @@ describe("config & providers", () => {
     await provider.delete("avatar/u1/f1.png");
     expect(await provider.isReady()).toBe(true);
     expect(send).toHaveBeenCalledTimes(3);
-  });
-
-  it("CloudinaryStorageProvider signs requests and handles public vs authenticated uploads", async () => {
-    const transport = vi.fn<typeof fetch>(async () =>
-      Response.json({ secure_url: "https://res.cloudinary.com/demo/image/upload/avatar.png" }),
-    );
-    const provider = new CloudinaryStorageProvider(
-      { cloudName: "demo", apiKey: "k1", apiSecret: "secret-1" },
-      transport,
-    );
-
-    const res = await provider.upload({
-      objectKey: "avatar/u1/f1.png",
-      buffer: PNG,
-      mimeType: "image/png",
-      resourceType: "image",
-      isPublic: true,
-    });
-    expect(res.publicUrl).toBe("https://res.cloudinary.com/demo/image/upload/avatar.png");
-    const [, init] = transport.mock.calls[0] as [string, RequestInit];
-    const form = init.body as FormData;
-    const timestamp = String(form.get("timestamp"));
-    const expectedSig = createHash("sha1")
-      .update(`public_id=avatar/u1/f1.png&timestamp=${timestamp}&type=uploadsecret-1`)
-      .digest("hex");
-    expect(form.get("signature")).toBe(expectedSig);
-
-    const priv = await provider.upload({
-      objectKey: "invoice/m1/f2.pdf",
-      buffer: PDF,
-      mimeType: "application/pdf",
-      resourceType: "raw",
-      isPublic: false,
-    });
-    expect(priv.publicUrl).toBeUndefined();
-    expect(transport.mock.calls[1][0]).toContain("/raw/upload");
   });
 });
 
