@@ -39,7 +39,7 @@ export async function forward(
   req: Request,
   res: Response,
   path: string,
-  options: { forwardAuthorization: boolean; body?: string | Buffer },
+  options: { forwardAuthorization: boolean; body?: string | Buffer; contentType?: string },
 ) {
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -49,7 +49,9 @@ export async function forward(
     headers.Authorization = req.headers.authorization;
   const idempotencyKey = req.get("idempotency-key");
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.body !== undefined) {
+    headers["Content-Type"] = options.contentType || "application/json";
+  }
 
   let response: globalThis.Response;
   try {

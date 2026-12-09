@@ -120,6 +120,7 @@ components:
       - identity_service
       - social_service
       - notification_service
+      - storage_service
     docker: true
     enabled: true
   identity_service:
@@ -162,6 +163,17 @@ components:
       - notification_api
       - sockets
       - events
+      - http_common
+      - auth_contracts
+      - observability
+    docker: true
+    enabled: true
+  storage_service:
+    path: services/storage-service
+    runtime: node
+    database: mongodb
+    depends_on:
+      - storage_api
       - http_common
       - auth_contracts
       - observability

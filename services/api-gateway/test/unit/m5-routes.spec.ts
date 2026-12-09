@@ -7,6 +7,7 @@ const config = {
   coreUrl: "http://core",
   socialUrl: "http://social:3004",
   notificationUrl: "http://notification:3006",
+  storageUrl: "http://storage:3007",
   identityJwksUrl: jwksUrl,
   issuer: "badminton-identity",
   audience: "badminton-system",
@@ -15,6 +16,7 @@ const config = {
   timeout: 100,
   socialTimeout: 100,
   notificationTimeout: 100,
+  storageTimeout: 100,
 };
 const id = "11111111-1111-4111-8111-111111111111";
 const bearer = () =>
@@ -393,5 +395,64 @@ describe("upstream failures and private routes", () => {
       .send({})
       .expect(404);
     expect(transport).not.toHaveBeenCalled();
+  });
+});
+
+describe("storage proxy /api/storage/* → Storage /api/v1/*", () => {
+  it("forwards multipart binary uploads with exact boundary header and Idempotency-Key", async () => {
+    const transport = upstream(() =>
+      Response.json(
+        {
+          id,
+          uploaderUserId: "customer",
+          type: "AVATAR",
+          mimeType: "image/png",
+          sizeBytes: 8,
+          status: "READY",
+        },
+        { status: 201 },
+      ),
+    );
+    const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    await request(createApp(config, transport))
+      .post("/api/storage/files")
+      .set("Authorization", bearer())
+      .set("Idempotency-Key", "upload-key-001")
+      .field("type", "AVATAR")
+      .attach("file", pngHeader, { filename: "avatar.png", contentType: "image/png" })
+      .expect(201);
+
+    const { url, init, headers } = call(transport);
+    expect(url).toBe("http://storage:3007/api/v1/files");
+    expect(init.method).toBe("POST");
+    expect(headers["Idempotency-Key"]).toBe("upload-key-001");
+    expect(headers["Content-Type"]).toMatch(/^multipart\/form-data; boundary=/);
+    expect(Buffer.isBuffer(init.body) || init.body instanceof Uint8Array).toBe(true);
+    expect(Buffer.from(init.body as Uint8Array).includes(pngHeader)).toBe(true);
+  });
+
+  it("maps get, bulk-urls, and delete and rejects unauthenticated requests", async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ id, status: "READY" }))
+      .mockResolvedValueOnce(Response.json({ items: [], nextCursor: null }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const server = createApp(config, transport);
+    const auth = bearer();
+
+    await request(server).post("/api/storage/files").expect(401);
+    await request(server).get(`/api/storage/files/${id}`).set("Authorization", auth).expect(200);
+    await request(server)
+      .post("/api/storage/files/bulk-urls")
+      .set("Authorization", auth)
+      .send({ fileIds: [id] })
+      .expect(200);
+    await request(server).delete(`/api/storage/files/${id}`).set("Authorization", auth).expect(204);
+
+    expect(transport.mock.calls.map(([url, init]) => `${init?.method} ${url}`)).toEqual([
+      `GET http://storage:3007/api/v1/files/${id}`,
+      "POST http://storage:3007/api/v1/files/bulk-urls",
+      `DELETE http://storage:3007/api/v1/files/${id}`,
+    ]);
   });
 });

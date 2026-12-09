@@ -18,6 +18,7 @@ on:
       - 'services/identity/**'
       - 'services/social-service/**'
       - 'services/notification-service/**'
+      - 'services/storage-service/**'
       - 'apps/web/**'
       - 'apps/admin/**'
       - 'packages/**'
@@ -86,6 +87,12 @@ jobs:
             context: .
             dockerfile: services/notification-service/Dockerfile
             image: badminton-notification-service
+            target: ""
+            build_args: ""
+          - name: storage-service
+            context: .
+            dockerfile: services/storage-service/Dockerfile
+            image: badminton-storage-service
             target: ""
             build_args: ""
           - name: web
