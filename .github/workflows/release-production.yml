@@ -1,0 +1,115 @@
+name: Release Production Images to AWS ECR
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'SemVer release tag to publish on AWS ECR (e.g. v1.0.0)'
+        required: true
+      source_sha:
+        description: '40-character main commit SHA already built and verified on GHCR'
+        required: true
+      services:
+        description: 'Services to promote (comma-separated or "all")'
+        required: true
+        default: 'all'
+
+permissions:
+  id-token: write
+  contents: read
+  packages: read
+
+jobs:
+  promote-to-ecr:
+    name: Promote GHCR -> AWS ECR (${{ github.event.inputs.version }})
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate release inputs and environment configuration
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          SOURCE_SHA="${{ github.event.inputs.source_sha }}"
+          ROLE_ARN="${{ vars.AWS_APP_PUBLISHER_ROLE_ARN }}"
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid version '$VERSION' (expected SemVer tag like v1.0.0)"
+            exit 1
+          fi
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid source_sha '$SOURCE_SHA' (expected 40-char lowercase hex commit SHA)"
+            exit 1
+          fi
+          if [[ -z "$ROLE_ARN" ]]; then
+            echo "::error::Missing repository/environment variable AWS_APP_PUBLISHER_ROLE_ARN"
+            exit 1
+          fi
+
+      - name: Install crane (checksum-verified)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bin"
+          curl -fsSL "https://github.com/google/go-containerregistry/releases/download/v0.20.3/go-containerregistry_Linux_x86_64.tar.gz" -o "${RUNNER_TEMP}/crane.tar.gz"
+          echo "36c67a932f489b3f2724b64af90b599a8ef2aa7b004872597373c0ad694dc059  ${RUNNER_TEMP}/crane.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/crane.tar.gz" -C "${RUNNER_TEMP}/bin" crane
+          chmod +x "${RUNNER_TEMP}/bin/crane"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APP_PUBLISHER_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Log in to GHCR
+        run: |
+          printf '%s' "${{ secrets.GITHUB_TOKEN }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Copy immutable image digests from GHCR to AWS ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX || 'badminton-prod' }}
+          GHCR_OWNER: ${{ github.repository_owner }}
+          SOURCE_SHA: ${{ github.event.inputs.source_sha }}
+          VERSION: ${{ github.event.inputs.version }}
+          SELECTED: ${{ github.event.inputs.services }}
+        run: |
+          set -euo pipefail
+          DEFAULT_SERVICES=(
+            api-gateway
+            identity-service
+            identity-service-migrations
+            booking-core
+            booking-core-migrations
+            content-service
+            ai-service
+            social-service
+            notification-service
+            storage-service
+            web
+            admin
+          )
+          if [ "$SELECTED" = "all" ]; then
+            TARGETS=("${DEFAULT_SERVICES[@]}")
+          else
+            IFS=',' read -ra TARGETS <<< "$SELECTED"
+          fi
+
+          {
+            echo "## Production Image Promotion (\`${VERSION}\`)"
+            echo ""
+            echo "| Service | Source (GHCR) | Destination (AWS ECR) | Digest |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for svc in "${TARGETS[@]}"; do
+            svc="${svc// /}"
+            [ -n "$svc" ] || continue
+            src="ghcr.io/${GHCR_OWNER}/badminton-${svc}:sha-${SOURCE_SHA}"
+            dst="${ECR_REGISTRY}/${ECR_PREFIX}/${svc}:${VERSION}"
+            echo "Promoting ${src} -> ${dst}"
+            crane copy "$src" "$dst"
+            digest="$(crane digest "$dst")"
+            echo "| \`${svc}\` | \`${src}\` | \`${dst}\` | \`${digest}\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
