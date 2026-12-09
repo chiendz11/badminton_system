@@ -284,6 +284,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-ap-southeast-1}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_PRESIGN_ENDPOINT: ${S3_PRESIGN_ENDPOINT:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
       S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-}
       METRICS_TOKEN: ${STORAGE_METRICS_TOKEN:-local-storage-monitoring-only}
@@ -496,7 +497,7 @@ services:
       args:
         VITE_CLIENT_ID: ${VITE_CLIENT_ID:-}
     ports:
-      - "127.0.0.1:8082:80"
+      - "127.0.0.1:8082:8080"
     environment:
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8081}
       # /socket.io (namespace /social) → social-service, WebSocket upgrade in nginx.conf
@@ -523,7 +524,7 @@ services:
       args:
         VITE_CLIENT_ID: ${VITE_CLIENT_ID:-}
     ports:
-      - "127.0.0.1:8083:80"
+      - "127.0.0.1:8083:8080"
     environment:
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8081}
       NOTIFICATION_URL: ${NOTIFICATION_URL:-http://notification:3006}

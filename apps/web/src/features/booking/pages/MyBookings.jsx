@@ -92,8 +92,7 @@ const MyBookings = () => {
   const [chartFilter, setChartFilter] = useState("all");
   const [animateStats, setAnimateStats] = useState(false);
 
-  const DEFAULT_AVATAR_URL =
-    "https://res.cloudinary.com/dm4uxmmtg/image/upload/v1762859721/badminton_app/avatars/default_user_avatar.png";
+  const DEFAULT_AVATAR_URL = "/default-avatar.svg";
 
   const getAvatarImagePath = (path) =>
     path && path.trim() !== "" ? path : DEFAULT_AVATAR_URL;

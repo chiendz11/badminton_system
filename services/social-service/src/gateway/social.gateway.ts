@@ -1,7 +1,9 @@
 import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
+import { createAdapter } from "@socket.io/redis-adapter";
 import type { IncomingMessage, Server as HttpServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import { createClient, type RedisClientType } from "redis";
 import { Server, type Namespace, type Socket } from "socket.io";
 import { socketAllowedOrigins } from "../common/config/environment";
 import { ActorVerificationError, verifyAccessToken, type VerifiedActor } from "../common/auth/verify-actor";
@@ -39,6 +41,7 @@ export function handshakeToken(handshake: { auth?: unknown; query?: Record<strin
 export class SocialGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private io?: Server;
   private namespace?: Namespace;
+  private redisClients?: { pub: RedisClientType; sub: RedisClientType };
 
   constructor(
     @Inject(HttpAdapterHost) private readonly adapterHost: HttpAdapterHost,
@@ -69,6 +72,36 @@ export class SocialGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.namespace.use((socket, next) => void this.authenticate(socket as SocialSocket, next));
     this.hub.attach(this.namespace);
     this.namespace.on("connection", (socket) => this.onConnection(socket as SocialSocket));
+    const redisUrl = process.env.REDIS_URL?.trim();
+    if (redisUrl && process.env.SOCKET_IO_REDIS_ADAPTER_ENABLED !== "false") {
+      void this.enableRedisAdapter(redisUrl);
+    }
+  }
+
+  async enableRedisAdapter(
+    redisUrl: string,
+    factory: (opts: { url: string }) => RedisClientType = (opts) => createClient(opts) as RedisClientType,
+  ): Promise<boolean> {
+    if (!this.io) return false;
+    const pub = factory({ url: redisUrl });
+    const sub = pub.duplicate() as RedisClientType;
+    pub.on("error", (err: unknown) => {
+      this.telemetry.logger.warn({ err: String(err) }, "social.socket_redis_pub_error");
+    });
+    sub.on("error", (err: unknown) => {
+      this.telemetry.logger.warn({ err: String(err) }, "social.socket_redis_sub_error");
+    });
+    try {
+      await Promise.all([pub.connect(), sub.connect()]);
+      this.io.adapter(createAdapter(pub, sub));
+      this.redisClients = { pub, sub };
+      this.telemetry.logger.info("social.socket_redis_adapter_enabled");
+      return true;
+    } catch (err) {
+      this.telemetry.logger.warn({ err: String(err) }, "social.socket_redis_adapter_failed");
+      await Promise.allSettled([pub.quit(), sub.quit()]);
+      return false;
+    }
   }
 
   async onModuleDestroy() {
@@ -78,6 +111,11 @@ export class SocialGateway implements OnApplicationBootstrap, OnModuleDestroy {
     // The HTTP server itself is closed by Nest; only the engine is shut down here.
     this.io.engine.close();
     this.io = undefined;
+    if (this.redisClients) {
+      const { pub, sub } = this.redisClients;
+      this.redisClients = undefined;
+      await Promise.allSettled([pub.quit(), sub.quit()]);
+    }
   }
 
   private async authenticate(socket: SocialSocket, next: (error?: Error) => void) {

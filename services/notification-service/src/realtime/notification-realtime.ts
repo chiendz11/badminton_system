@@ -34,19 +34,33 @@ export type ReadStateChange = { notificationIds: string[] } | { all: true };
 @Injectable()
 export class NotificationRealtime {
   private namespace?: Namespace;
+  private clusterAdapter = false;
 
   constructor(
     @InjectModel(NOTIFICATION_MODEL) private readonly notifications: Model<NotificationDoc>,
     @Inject(Telemetry) private readonly telemetry: Telemetry,
   ) {}
 
-  attach(namespace: Namespace | undefined) {
+  attach(namespace: Namespace | undefined, clusterAdapter = false) {
     this.namespace = namespace;
+    this.clusterAdapter = clusterAdapter;
   }
 
   /** Counts are only queried for recipients that have a socket here, so a large broadcast stays cheap. */
   online(userId: string) {
     return this.namespace?.adapter.rooms.has(userRoom(userId)) ?? false;
+  }
+
+  async isOnline(userId: string): Promise<boolean> {
+    if (this.clusterAdapter && this.namespace && typeof this.namespace.in === "function") {
+      try {
+        const sockets = await this.namespace.in(userRoom(userId)).fetchSockets();
+        return sockets.length > 0;
+      } catch {
+        // Fall through to local room check when Redis adapter query fails.
+      }
+    }
+    return this.online(userId);
   }
 
   counts(userId: string): Promise<UnreadCounts> {
@@ -55,7 +69,9 @@ export class NotificationRealtime {
 
   /** After IN_APP rows were inserted: one `notification.created` per new row, with the totals after the insert. */
   async notifyCreated(docs: NotificationDoc[]): Promise<void> {
-    const targets = docs.filter((doc) => doc.channel === "IN_APP" && this.online(doc.recipientUserId));
+    const inApp = docs.filter((doc) => doc.channel === "IN_APP");
+    const onlineFlags = await Promise.all(inApp.map((doc) => this.isOnline(doc.recipientUserId)));
+    const targets = inApp.filter((_doc, idx) => onlineFlags[idx]);
     await Promise.all(
       targets.map((doc) =>
         this.guard(NOTIFICATION_CREATED, async () => {
@@ -68,7 +84,7 @@ export class NotificationRealtime {
 
   /** After PUT read / read-all, so the user's other tabs and devices follow. */
   async notifyReadState(userId: string, change?: ReadStateChange): Promise<void> {
-    if (!this.online(userId)) return;
+    if (!(await this.isOnline(userId))) return;
     await this.guard(NOTIFICATION_READ_STATE, async () => {
       this.emit(userId, NOTIFICATION_READ_STATE, { ...(await this.counts(userId)), ...change });
     });
@@ -79,7 +95,7 @@ export class NotificationRealtime {
    * `notification.read-state` because deleting an unread notification lowers the totals.
    */
   async notifyDeleted(userId: string, ids: string[]): Promise<void> {
-    if (ids.length === 0 || !this.online(userId)) return;
+    if (ids.length === 0 || !(await this.isOnline(userId))) return;
     await this.guard(NOTIFICATION_DELETED, async () => {
       this.emit(userId, NOTIFICATION_DELETED, { ids });
     });

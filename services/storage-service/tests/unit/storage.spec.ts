@@ -94,11 +94,37 @@ describe("config & providers", () => {
       STORAGE_PROVIDER: "s3",
       S3_BUCKET: "badminton-media-local",
       S3_ENDPOINT: "http://localstack.localstack.svc.cluster.local:4566",
+      S3_PRESIGN_ENDPOINT: "https://s3.badminton.local",
       S3_FORCE_PATH_STYLE: "true",
     });
     expect(localS3.s3.bucket).toBe("badminton-media-local");
     expect(localS3.s3.endpoint).toBe("http://localstack.localstack.svc.cluster.local:4566");
+    expect(localS3.s3.presignEndpoint).toBe("https://s3.badminton.local");
     expect(localS3.s3.forcePathStyle).toBe(true);
+  });
+
+  it("S3StorageProvider uses presignEndpoint for signed URLs when configured", async () => {
+    const presign = vi.fn(async (client: { config: { endpoint?: () => Promise<{ hostname: string }> } }) => {
+      const ep = await client.config.endpoint?.();
+      return `https://${ep?.hostname}/signed`;
+    });
+    const provider = new S3StorageProvider(
+      {
+        bucket: "badminton-media-local",
+        region: "ap-southeast-1",
+        endpoint: "http://localstack.localstack.svc.cluster.local:4566",
+        presignEndpoint: "https://s3.badminton.local",
+        forcePathStyle: true,
+        presignTtlSeconds: 300,
+      },
+      undefined,
+      presign as never,
+    );
+    const url = await provider.resolveUrl("invoice/m1/f2.pdf", {
+      mimeType: "application/pdf",
+      isPublic: false,
+    });
+    expect(url).toBe("https://s3.badminton.local/signed");
   });
 
   it("S3StorageProvider uploads, resolves public vs presigned URLs, deletes, and checks readiness", async () => {

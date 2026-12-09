@@ -12,6 +12,7 @@ export interface StorageConfig {
     bucket: string;
     region: string;
     endpoint?: string;
+    presignEndpoint?: string;
     forcePathStyle: boolean;
     publicBaseUrl?: string;
     presignTtlSeconds: number;
@@ -51,6 +52,7 @@ export function loadStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
   const bucket = (env.S3_BUCKET || "").trim();
   const region = (env.S3_REGION || env.AWS_REGION || "ap-southeast-1").trim();
   const endpoint = env.S3_ENDPOINT?.trim() || undefined;
+  const presignEndpoint = env.S3_PRESIGN_ENDPOINT?.trim() || undefined;
   const publicBaseUrl = env.S3_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "") || undefined;
 
   if (provider === "s3" && !bucket) {
@@ -71,6 +73,7 @@ export function loadStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
       bucket,
       region,
       endpoint,
+      presignEndpoint,
       forcePathStyle: (env.S3_FORCE_PATH_STYLE || "").trim().toLowerCase() === "true",
       publicBaseUrl,
       presignTtlSeconds: parsePositiveInt(env.S3_PRESIGN_TTL_SECONDS, 300, "S3_PRESIGN_TTL_SECONDS"),

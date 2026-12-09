@@ -106,6 +106,27 @@ describe("handshake helpers", () => {
     expect(() => loadConfig({ SOCKET_ALLOWED_ORIGINS: "*" })).toThrow(/SOCKET_ALLOWED_ORIGINS/);
     expect(() => loadConfig({ SOCKET_ALLOWED_ORIGINS: "http://localhost:5173/app" })).toThrow(/SOCKET_ALLOWED_ORIGINS/);
     expect(loadConfig({}).socketAllowedOrigins).toEqual(["http://localhost:5173"]);
+    expect(loadConfig({ REDIS_URL: "redis://redis:6379/0" }).redisUrl).toBe("redis://redis:6379/0");
+    expect(loadConfig({ SOCKET_IO_REDIS_ADAPTER_ENABLED: "false" }).socketIoRedisAdapterEnabled).toBe(false);
+  });
+
+  it("enables and tears down the Socket.IO Redis adapter cleanly", async () => {
+    const t = new Telemetry();
+    const cfg = loadConfig({ SOCKET_ALLOWED_ORIGINS: ORIGIN });
+    const rt = new NotificationRealtime({} as never, t);
+    const gw = new NotificationGateway({ httpAdapter: undefined } as never, t, cfg, rt, verify);
+    const srv = createServer();
+    const io = gw.attach(srv);
+    const quit = vi.fn(async () => "OK");
+    const sub = { on: vi.fn(), connect: vi.fn(async () => undefined), quit, pSubscribe: vi.fn(async () => undefined), pUnsubscribe: vi.fn(async () => undefined), publish: vi.fn(async () => 0) };
+    const pub = { on: vi.fn(), connect: vi.fn(async () => undefined), quit, duplicate: vi.fn(() => sub), publish: vi.fn(async () => 0) };
+    const adapterSpy = vi.spyOn(io, "adapter").mockImplementation(() => io as never);
+
+    expect(await gw.enableRedisAdapter("redis://localhost:6379", () => pub as never)).toBe(true);
+    expect(adapterSpy).toHaveBeenCalledTimes(1);
+    await gw.onModuleDestroy();
+    expect(quit).toHaveBeenCalledTimes(2);
+    srv.close();
   });
 });
 

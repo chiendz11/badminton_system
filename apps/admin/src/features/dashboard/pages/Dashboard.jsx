@@ -33,12 +33,11 @@ const getFeatureIcon = (title) => {
   }
 };
 
-const DEFAULT_AVATAR_URL =
-  "https://res.cloudinary.com/dm4uxmmtg/image/upload/v1762859721/badminton_app/avatars/default_user_avatar.png";
+const DEFAULT_AVATAR_URL = "/default-avatar.svg";
 
 // --- Logic xử lý Avatar ---
 
-// Backend (UserService) luôn trả về URL đầy đủ (Cloudinary URL).
+// Backend (UserService/Storage) luôn trả về URL đầy đủ.
 // 💡 SỬA LOGIC HIỂN THỊ:
 const getAvatarImagePath = (path) => {
   // Nếu path có giá trị (khác null/undefined/empty) -> Dùng path
