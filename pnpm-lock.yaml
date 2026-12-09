@@ -81,6 +81,9 @@ importers:
       react-toastify:
         specifier: ^11.0.5
         version: 11.1.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      socket.io-client:
+        specifier: ^4.8.1
+        version: 4.8.4
     devDependencies:
       '@testing-library/jest-dom':
         specifier: ^6.8.0

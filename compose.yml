@@ -240,9 +240,9 @@ services:
       SMTP_PORT: "1025"
       MAIL_FROM: Badminton System <noreply@badminton.local>
       METRICS_TOKEN: ${NOTIFICATION_METRICS_TOKEN:-local-notification-monitoring-only}
-      CORS_ORIGINS: http://localhost:8082,http://127.0.0.1:8082,http://localhost:5173,http://127.0.0.1:5173
-      # Socket.IO /notifications (path /notification-socket): web image 8082 and Vite dev 5173
-      SOCKET_ALLOWED_ORIGINS: http://localhost:8082,http://127.0.0.1:8082,http://localhost:5173,http://127.0.0.1:5173
+      CORS_ORIGINS: http://localhost:8082,http://127.0.0.1:8082,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8083,http://127.0.0.1:8083,http://localhost:5174,http://127.0.0.1:5174
+      # Socket.IO /notifications (path /notification-socket): web (8082/5173) and admin (8083/5174)
+      SOCKET_ALLOWED_ORIGINS: http://localhost:8082,http://127.0.0.1:8082,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8083,http://127.0.0.1:8083,http://localhost:5174,http://127.0.0.1:5174
     ports:
       - "127.0.0.1:3006:3006"
     depends_on:
@@ -481,6 +481,7 @@ services:
       - "127.0.0.1:8083:80"
     environment:
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8081}
+      NOTIFICATION_URL: ${NOTIFICATION_URL:-http://notification:3006}
     depends_on:
       gateway:
         condition: service_healthy
