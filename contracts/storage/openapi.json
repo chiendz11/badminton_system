@@ -2,13 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Badminton Storage API",
-    "version": "0.1.0-proposed",
-    "description": "PROPOSED provider API, not implemented. Public Gateway routes are recorded as x-gateway-path. Decisions remain subject to ADR review."
+    "version": "1.0.0",
+    "description": "Implemented Storage Service API (services/storage-service). Public Gateway routes are recorded as x-gateway-path."
   },
   "servers": [
     {
       "url": "http://storage-service:3007/api/v1",
-      "description": "Proposed provider base URL; no deployed host is claimed."
+      "description": "Internal service base URL inside cluster / Docker network."
     }
   ],
   "paths": {
@@ -20,7 +20,7 @@
         ],
         "summary": "Upload file",
         "description": "PROPOSED — not implemented. Authenticated uploader + domain/center ACL, MIME/content/size allowlist; pending/cleanup for provider failures.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Authenticated uploader + domain/center ACL, MIME/content/size allowlist; pending/cleanup for provider failures.",
         "responses": {
           "201": {
@@ -81,7 +81,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Proposed: Người 4 API + Người 5 platform",
         "security": [
           {
@@ -99,7 +99,7 @@
         ],
         "summary": "Read authorized file metadata",
         "description": "PROPOSED — not implemented. Public asset policy or uploader/domain ACL; invoice assets always private.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Public asset policy or uploader/domain ACL; invoice assets always private.",
         "responses": {
           "200": {
@@ -156,7 +156,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Proposed: Người 4 API + Người 5 platform",
         "security": [
           {
@@ -172,7 +172,7 @@
         ],
         "summary": "Delete file",
         "description": "PROPOSED — not implemented. Uploader/domain owner; reconcile provider/metadata, audit.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Uploader/domain owner; reconcile provider/metadata, audit.",
         "responses": {
           "204": {
@@ -222,7 +222,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Proposed: Người 4 API + Người 5 platform",
         "security": [
           {
@@ -240,7 +240,7 @@
         ],
         "summary": "Resolve authorized file URLs",
         "description": "PROPOSED — not implemented. Authorize every file independently, no arbitrary Cloudinary identifiers.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Authorize every file independently, no arbitrary Cloudinary identifiers.",
         "responses": {
           "200": {
@@ -298,7 +298,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Proposed: Người 4 API + Người 5 platform",
         "security": [
           {
@@ -316,7 +316,7 @@
         ],
         "summary": "Liveness per service",
         "description": "PROPOSED — not implemented. Private network only; planned for new skeleton services.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network only; planned for new skeleton services.",
         "responses": {
           "200": {
@@ -365,7 +365,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Proposed: Người 4 API + Người 5 platform",
         "servers": [
           {
@@ -383,7 +383,7 @@
         ],
         "summary": "Readiness per service",
         "description": "PROPOSED — not implemented. Private network, fail when mandatory store unavailable.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network, fail when mandatory store unavailable.",
         "responses": {
           "200": {
@@ -432,7 +432,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Proposed: Người 4 API + Người 5 platform",
         "servers": [
           {
@@ -695,5 +695,5 @@
     }
   },
   "x-owner": "Proposed: Người 4 API + Người 5 platform",
-  "x-implementation-status": "proposed"
+  "x-implementation-status": "implemented"
 }

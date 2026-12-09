@@ -1,0 +1,14 @@
+import swc from "unplugin-swc";
+import { defineConfig } from "vitest/config";
+
+// SWC preserves emitDecoratorMetadata for NestJS DI & ValidationPipe.
+export default defineConfig({
+  plugins: [swc.vite({ module: { type: "es6" } })],
+  test: {
+    environment: "node",
+    testTimeout: 30_000,
+    hookTimeout: 240_000,
+    pool: "forks",
+    fileParallelism: false,
+  },
+});

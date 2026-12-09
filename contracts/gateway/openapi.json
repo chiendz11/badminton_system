@@ -1308,17 +1308,17 @@
     "/api/storage/files": {
       "service": "storage-service",
       "path": "/files",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/storage/files/{fileId}": {
       "service": "storage-service",
       "path": "/files/{fileId}",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/storage/files/bulk-urls": {
       "service": "storage-service",
       "path": "/files/bulk-urls",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/ai/v1/chat": {
       "service": "ai-service",
