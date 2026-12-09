@@ -9,13 +9,13 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY services/storage-service ./services/storage-service
 
-RUN pnpm install --frozen-lockfile --filter @badminton/storage-service...
+RUN pnpm install --frozen-lockfile --filter @badminton/storage-service... --ignore-scripts
 
 RUN pnpm --filter @badminton/auth-contracts --filter @badminton/observability build
 
 RUN pnpm --filter @badminton/storage-service build
 
-RUN pnpm --filter @badminton/storage-service deploy --legacy --prod /out
+RUN pnpm --filter @badminton/storage-service deploy --legacy --prod --ignore-scripts /out
 
 
 FROM node:22-alpine AS runtime
