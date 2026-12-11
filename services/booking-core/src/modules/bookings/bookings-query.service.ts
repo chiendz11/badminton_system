@@ -7,7 +7,9 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "../../../generated/client";
-import { assertCenterManager } from "../../common/auth/center-access";
+import {
+  assertCenterStaffOrManager,
+} from "../../common/auth/center-access";
 import { calendarDate, vietnamDate } from "../../common/domain/calendar";
 import { effectivePassStatus } from "../../common/domain/pass";
 import { Clock } from "../../common/observability/telemetry";
@@ -52,7 +54,10 @@ export class BookingsQueryService {
       throw new ForbiddenException("Cần quyền quản lý");
     const selectedCenter = centerId ?? query.centerId;
     if (centerId || (admin && selectedCenter))
-      assertCenterManager(actor, await this.centers.center(selectedCenter!));
+      assertCenterStaffOrManager(
+        actor,
+        await this.centers.center(selectedCenter!),
+      );
     const where: Prisma.BookingWhereInput = {
       ...(query.status ? { status: query.status } : {}),
       ...(query.type ? { type: query.type } : {}),
@@ -78,15 +83,22 @@ export class BookingsQueryService {
       reservation: {
         ...(!admin && !centerId
           ? {}
-          : actor.role === "center_manager"
+          : actor.role === "staff"
             ? {
-                center: {
-                  managerId: actor.userId,
-                  managerAuthVersion: actor.authVersion ?? 0,
-                },
+                centerId:
+                  actor.centerId ?? "00000000-0000-0000-0000-000000000000",
               }
-            : {}),
-        ...(selectedCenter ? { centerId: selectedCenter } : {}),
+            : actor.role === "center_manager"
+              ? {
+                  center: {
+                    managerId: actor.userId,
+                    managerAuthVersion: actor.authVersion ?? 0,
+                  },
+                }
+              : {}),
+        ...(selectedCenter && actor.role !== "staff"
+          ? { centerId: selectedCenter }
+          : {}),
         ...(query.date
           ? { date: query.date }
           : query.dateFrom || query.dateTo
@@ -121,7 +133,7 @@ export class BookingsQueryService {
     });
     if (!row) throw new NotFoundException("Không tìm thấy booking");
     if (row.ownerUserId !== actor.userId) {
-      assertCenterManager(actor, row.reservation.center);
+      assertCenterStaffOrManager(actor, row.reservation.center);
       return bookingView(row);
     }
     return (await this.ownerViews([row], actor.userId))[0];

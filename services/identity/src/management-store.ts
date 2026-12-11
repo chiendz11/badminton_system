@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma, PrismaClient } from "../generated/client";
+import { Prisma, type PrismaClient } from "../generated/client";
 import type { DirectoryUser, ManagementStore } from "./management";
 
 const selectUser = {
@@ -8,12 +8,28 @@ const selectUser = {
   role: true,
   isActive: true,
   isVerified: true,
+  mustChangePassword: true,
   version: true,
   authVersion: true,
   profile: { select: { name: true, phone: true } },
+  staffAssignment: { select: { centerId: true, active: true } },
+  centerAssignments: {
+    where: { active: true },
+    select: { centerId: true },
+  },
 } satisfies Prisma.UserSelect;
 type SelectedUser = Prisma.UserGetPayload<{ select: typeof selectUser }>;
-function publicUser(user: SelectedUser): DirectoryUser {
+function publicUser(
+  user: Partial<SelectedUser> & {
+    id: string;
+    email: string;
+    role: DirectoryUser["role"];
+    isActive: boolean;
+    isVerified: boolean;
+    version: number;
+    authVersion: number;
+  },
+): DirectoryUser {
   return {
     userId: user.id,
     email: user.email,
@@ -24,13 +40,26 @@ function publicUser(user: SelectedUser): DirectoryUser {
     authVersion: user.authVersion,
     name: user.profile?.name ?? user.email,
     phone: user.profile?.phone ?? null,
+    mustChangePassword: Boolean(user.mustChangePassword),
+    staffCenterId: user.staffAssignment?.active
+      ? user.staffAssignment.centerId
+      : null,
+    managedCenterIds: Array.isArray(user.centerAssignments)
+      ? user.centerAssignments.map((item) => item.centerId)
+      : [],
   };
 }
 
 export function createManagementStore(prisma: PrismaClient): ManagementStore {
   return {
     byId: (id) =>
-      prisma.user.findUnique({ where: { id }, include: { profile: true } }),
+      prisma.user.findUnique({
+        where: { id },
+        include: {
+          profile: true,
+          staffAssignment: { select: { centerId: true, active: true } },
+        },
+      }),
     profile: async (id) => {
       const user = await prisma.user.findUnique({
         where: { id },
@@ -146,6 +175,16 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
             data: { active: false },
           });
         }
+        if (
+          before.role === "staff" &&
+          (patch.isActive === false ||
+            (patch.role !== undefined && patch.role !== "staff"))
+        ) {
+          await tx.staffAssignment.updateMany({
+            where: { userId, active: true },
+            data: { active: false },
+          });
+        }
         await tx.identityAudit.create({
           data: {
             actorId,
@@ -195,6 +234,219 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
           update: { ...assignment, assignedBy: actorId },
         });
         return true;
+      }),
+
+    listStaff: async ({ centerIds, isActive, search, offset, limit }) => {
+      if (centerIds && !centerIds.length) return { items: [], total: 0 };
+      const where: Prisma.UserWhereInput = {
+        role: "staff",
+        ...(isActive === undefined ? {} : { isActive }),
+        staffAssignment: centerIds
+          ? { centerId: { in: centerIds } }
+          : { isNot: null },
+        ...(search
+          ? {
+              OR: [
+                { email: { contains: search, mode: "insensitive" } },
+                {
+                  profile: { name: { contains: search, mode: "insensitive" } },
+                },
+                {
+                  profile: { phone: { contains: search, mode: "insensitive" } },
+                },
+              ],
+            }
+          : {}),
+      };
+      const [users, total] = await prisma.$transaction(
+        [
+          prisma.user.findMany({
+            where,
+            select: selectUser,
+            skip: offset,
+            take: limit,
+            orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          }),
+          prisma.user.count({ where }),
+        ],
+        { isolationLevel: "RepeatableRead" },
+      );
+      return { items: users.map(publicUser), total };
+    },
+
+    createStaff: async (actorId, input, correlationId) => {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const user = await tx.user.create({
+            data: {
+              email: input.email,
+              passwordHash: input.passwordHash,
+              role: "staff",
+              isActive: true,
+              isVerified: true,
+              mustChangePassword: true,
+              profile: {
+                create: {
+                  name: input.name,
+                  ...(input.phone !== undefined ? { phone: input.phone } : {}),
+                },
+              },
+              staffAssignment: {
+                create: {
+                  centerId: input.centerId,
+                  active: true,
+                  assignedBy: actorId,
+                },
+              },
+            },
+            select: selectUser,
+          });
+          const id = randomUUID();
+          const now = new Date();
+          await tx.identityAudit.create({
+            data: {
+              id: randomUUID(),
+              actorId,
+              userId: user.id,
+              action: "staff_create",
+              reason: `Tạo tài khoản nhân viên cho cụm sân ${input.centerId}`,
+              before: {},
+              after: {
+                role: "staff",
+                isActive: true,
+                centerId: input.centerId,
+                mustChangePassword: true,
+              },
+            },
+          });
+          await tx.identityOutbox.create({
+            data: {
+              id,
+              userId: user.id,
+              version: user.version,
+              event: {
+                id,
+                type: "identity.user-updated.v1",
+                aggregateId: user.id,
+                createdAt: now.toISOString(),
+                schemaVersion: 1,
+                producer: "identity-service",
+                correlationId: correlationId?.slice(0, 128) || id,
+                payload: {
+                  userId: user.id,
+                  isActive: user.isActive,
+                  role: user.role,
+                  version: user.version,
+                },
+              },
+            },
+          });
+          return publicUser(user);
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    updateStaff: (actorId, userId, patch, reason, correlationId) =>
+      prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<
+          { id: string }[]
+        >`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+        if (!rows.length) return null;
+        const before = await tx.user.findUniqueOrThrow({
+          where: { id: userId },
+          select: selectUser,
+        });
+        if (before.role !== "staff") return null;
+
+        const activeChanged =
+          patch.isActive !== undefined && patch.isActive !== before.isActive;
+        if (patch.name !== undefined || patch.phone !== undefined) {
+          await tx.profile.upsert({
+            where: { userId },
+            create: {
+              userId,
+              name: patch.name ?? before.email,
+              phone: patch.phone ?? null,
+            },
+            update: {
+              ...(patch.name !== undefined ? { name: patch.name } : {}),
+              ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+            },
+          });
+        }
+        if (patch.isActive !== undefined) {
+          await tx.staffAssignment.updateMany({
+            where: { userId },
+            data: { active: patch.isActive },
+          });
+        }
+        const now = new Date();
+        if (activeChanged && patch.isActive === false) {
+          await tx.session.updateMany({
+            where: { userId, revokedAt: null, expiresAt: { gt: now } },
+            data: { revokedAt: now },
+          });
+        }
+        const updated = await tx.user.update({
+          where: { id: userId },
+          data: {
+            ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+            version: { increment: 1 },
+            ...(activeChanged ? { authVersion: { increment: 1 } } : {}),
+          },
+          select: selectUser,
+        });
+        await tx.identityAudit.create({
+          data: {
+            id: randomUUID(),
+            actorId,
+            userId,
+            action: activeChanged ? "status" : "staff_update",
+            reason,
+            before: {
+              name: before.profile?.name ?? before.email,
+              phone: before.profile?.phone ?? null,
+              isActive: before.isActive,
+            },
+            after: {
+              name: updated.profile?.name ?? updated.email,
+              phone: updated.profile?.phone ?? null,
+              isActive: updated.isActive,
+            },
+          },
+        });
+        const id = randomUUID();
+        await tx.identityOutbox.create({
+          data: {
+            id,
+            userId,
+            version: updated.version,
+            event: {
+              id,
+              type: "identity.user-updated.v1",
+              aggregateId: userId,
+              createdAt: now.toISOString(),
+              schemaVersion: 1,
+              producer: "identity-service",
+              correlationId: correlationId?.slice(0, 128) || id,
+              payload: {
+                userId,
+                isActive: updated.isActive,
+                role: updated.role,
+                version: updated.version,
+              },
+            },
+          },
+        });
+        return publicUser(updated);
       }),
   };
 }

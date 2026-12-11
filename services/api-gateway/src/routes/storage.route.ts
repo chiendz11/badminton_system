@@ -2,7 +2,7 @@ import express, { Router } from "express";
 import { authorize } from "../middleware/authorize.middleware";
 import { forward, proxyRoutes, type ProxyRoute, type Upstream } from "./upstream-proxy";
 
-const requireActor = authorize(["user", "center_manager", "super_admin"]);
+const requireActor = authorize(["user", "staff", "center_manager", "super_admin"]);
 
 /** Public /api/storage/* → Storage /api/v1/* (contracts/storage/openapi.json x-gateway-path). */
 const routes: readonly ProxyRoute[] = [

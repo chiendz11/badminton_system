@@ -46,10 +46,12 @@ export class CentersService {
       ...(query.managed === "true"
         ? actor?.role === "super_admin"
           ? {}
-          : {
-              managerId: actor?.userId,
-              managerAuthVersion: actor?.authVersion ?? 0,
-            }
+          : actor?.role === "staff"
+            ? { id: actor.centerId ?? "00000000-0000-0000-0000-000000000000" }
+            : {
+                managerId: actor?.userId,
+                managerAuthVersion: actor?.authVersion ?? 0,
+              }
         : { isActive: true }),
       ...(query.search
         ? {

@@ -26,7 +26,7 @@ export class CenterAdapter {
   }
   requireManager(req: Request) {
     if (!req.actor) throw new GatewayError(401, "Cần bearer token");
-    if (req.actor.role === "user")
+    if (req.actor.role !== "center_manager" && req.actor.role !== "super_admin")
       throw new GatewayError(403, "Cần quyền quản lý");
   }
   async create(req: Request, data: any) {

@@ -236,7 +236,7 @@ export class FriendshipService {
    * still gated by areFriends(), so a crash before this update cannot let a non-friend write.
    */
   async setPrivateWritable(a: string, b: string, writeAllowed: boolean): Promise<void> {
-    const filter = { type: "PRIVATE", contextId: null, pairKey: pairKey(a, b), writeAllowed: !writeAllowed };
+    const filter = { type: "PRIVATE" as const, contextId: null, pairKey: pairKey(a, b), writeAllowed: !writeAllowed };
     const room = await this.conversations.findOneAndUpdate(filter, { $set: { writeAllowed } }, { new: true }).lean<ConversationDoc>();
     if (room) this.realtime.conversationUpdated({ id: room.id, participants: room.participants, writeAllowed });
   }
