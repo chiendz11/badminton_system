@@ -165,6 +165,84 @@ const routes: readonly ProxyRoute[] = [
     upstream: (p) => `/api/v1/bookings/${p.bookingId}/force-cancel`,
     auth: "required",
   },
+  {
+    method: "POST",
+    path: "/centers/:centerId/publish",
+    upstream: (p) => `/api/v1/centers/${p.centerId}/publish`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/partner-applications/branch",
+    upstream: () => "/api/v1/partner-applications/branch",
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/partner-applications/mine",
+    upstream: () => "/api/v1/partner-applications/mine",
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/partner-applications",
+    upstream: () => "/api/v1/partner-applications",
+    auth: "none",
+  },
+  {
+    method: "GET",
+    path: "/partner-applications",
+    upstream: () => "/api/v1/partner-applications",
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/partner-applications/:applicationId/approve",
+    upstream: (p) => `/api/v1/partner-applications/${p.applicationId}/approve`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/partner-applications/:applicationId/reject",
+    upstream: (p) => `/api/v1/partner-applications/${p.applicationId}/reject`,
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/subscription-plans",
+    upstream: () => "/api/v1/subscription-plans",
+    auth: "optional",
+  },
+  {
+    method: "POST",
+    path: "/subscription-plans",
+    upstream: () => "/api/v1/subscription-plans",
+    auth: "required",
+  },
+  {
+    method: "PATCH",
+    path: "/subscription-plans/:planId",
+    upstream: (p) => `/api/v1/subscription-plans/${p.planId}`,
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/subscriptions",
+    upstream: () => "/api/v1/subscriptions",
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/centers/:centerId/subscription",
+    upstream: (p) => `/api/v1/centers/${p.centerId}/subscription`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/centers/:centerId/subscription/checkout",
+    upstream: (p) => `/api/v1/centers/${p.centerId}/subscription/checkout`,
+    auth: "required",
+  },
 ];
 
 export function passPaymentRoutes(upstream: Upstream) {
@@ -172,6 +250,8 @@ export function passPaymentRoutes(upstream: Upstream) {
 }
 
 export const PAYOS_WEBHOOK_PATH = "/api/booking/payments/payos/webhook";
+export const SUBSCRIPTION_PAYOS_WEBHOOK_PATH =
+  "/api/booking/subscriptions/payos/webhook";
 
 /**
  * PayOS server-to-server webhook. Mounted before the JSON parser and before authentication:
@@ -180,15 +260,18 @@ export const PAYOS_WEBHOOK_PATH = "/api/booking/payments/payos/webhook";
  */
 export function payosWebhookRoute(upstream: Upstream) {
   const router = Router();
-  router.post(
-    PAYOS_WEBHOOK_PATH,
-    express.raw({ type: () => true, limit: "64kb" }),
-    async (req, res) => {
-      await forward(upstream, req, res, "/api/v1/payments/payos/webhook", {
-        forwardAuthorization: false,
-        body: Buffer.isBuffer(req.body) && req.body.length ? req.body : undefined,
-      });
-    },
-  );
+  const rawBody = express.raw({ type: () => true, limit: "64kb" });
+  router.post(PAYOS_WEBHOOK_PATH, rawBody, async (req, res) => {
+    await forward(upstream, req, res, "/api/v1/payments/payos/webhook", {
+      forwardAuthorization: false,
+      body: Buffer.isBuffer(req.body) && req.body.length ? req.body : undefined,
+    });
+  });
+  router.post(SUBSCRIPTION_PAYOS_WEBHOOK_PATH, rawBody, async (req, res) => {
+    await forward(upstream, req, res, "/api/v1/subscriptions/payos/webhook", {
+      forwardAuthorization: false,
+      body: Buffer.isBuffer(req.body) && req.body.length ? req.body : undefined,
+    });
+  });
   return router;
 }

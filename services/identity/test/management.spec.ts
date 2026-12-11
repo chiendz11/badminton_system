@@ -895,4 +895,117 @@ describe("multi-branch manager and center-scoped staff CRUD", () => {
     expect(internal.body.managedCenterIds).toEqual([branchA, branchB]);
     expect(internal.body.mustChangePassword).toBe(false);
   });
+
+  it("provisions new center_manager with temp password, links existing partner, and blocks non-partner or non-admin", async () => {
+    const partnerUserId = "e1000000-0000-4000-8000-000000000001";
+    const partnerCenterA = "e2000000-0000-4000-8000-000000000001";
+    const partnerCenterB = "e2000000-0000-4000-8000-000000000002";
+    const invalidated = vi.fn(async () => {});
+
+    const customStore: ManagementStore = {
+      ...store,
+      provisionPartnerManager: vi.fn<NonNullable<ManagementStore["provisionPartnerManager"]>>(
+        async (_actorId, input) => {
+          if (input.email === "customer@example.test") {
+            return "CONFLICT";
+          }
+          if (input.email === "existing-partner@example.test") {
+            return {
+              created: false,
+              user: {
+                userId: partnerUserId,
+                email: input.email,
+                name: input.name,
+                phone: input.phone ?? null,
+                role: "center_manager" as const,
+                isActive: true,
+                isVerified: true,
+                mustChangePassword: false,
+                version: 2,
+                authVersion: 0,
+                staffCenterId: null,
+                managedCenterIds: [partnerCenterA, input.centerId],
+              },
+            };
+          }
+          return {
+            created: true,
+            user: {
+              userId: partnerUserId,
+              email: input.email,
+              name: input.name,
+              phone: input.phone ?? null,
+              role: "center_manager" as const,
+              isActive: true,
+              isVerified: true,
+              mustChangePassword: true,
+              version: 1,
+              authVersion: 0,
+              staffCenterId: null,
+              managedCenterIds: [input.centerId],
+            },
+          };
+        },
+      ),
+    };
+
+    const server = createApp(
+      async () => {},
+      undefined,
+      1,
+      config.metricsToken,
+      managementRouter(customStore, config, undefined, invalidated),
+    );
+
+    await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(userId, "user"), { type: "bearer" })
+      .send({
+        email: "newpartner@example.test",
+        name: "Chủ sân Mới",
+        phone: "0901234567",
+        centerId: partnerCenterA,
+      })
+      .expect(403);
+
+    await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(adminId, "super_admin"), { type: "bearer" })
+      .send({
+        email: "customer@example.test",
+        name: "Khách trùng email",
+        centerId: partnerCenterA,
+      })
+      .expect(409);
+
+    const createdRes = await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(adminId, "super_admin"), { type: "bearer" })
+      .send({
+        email: "newpartner@example.test",
+        name: "Chủ sân Mới",
+        phone: "0901234567",
+        centerId: partnerCenterA,
+      })
+      .expect(201);
+    expect(createdRes.body.created).toBe(true);
+    expect(typeof createdRes.body.temporaryPassword).toBe("string");
+    expect(createdRes.body.temporaryPassword.length).toBeGreaterThanOrEqual(10);
+    expect(createdRes.body.user.role).toBe("center_manager");
+    expect(createdRes.body.user.mustChangePassword).toBe(true);
+    expect(invalidated).toHaveBeenCalledWith(partnerUserId);
+
+    const linkedRes = await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(adminId, "super_admin"), { type: "bearer" })
+      .send({
+        email: "existing-partner@example.test",
+        name: "Chủ sân Cũ",
+        centerId: partnerCenterB,
+      })
+      .expect(200);
+    expect(linkedRes.body.created).toBe(false);
+    expect(linkedRes.body.temporaryPassword).toBeNull();
+    expect(linkedRes.body.user.managedCenterIds).toContain(partnerCenterB);
+  });
 });

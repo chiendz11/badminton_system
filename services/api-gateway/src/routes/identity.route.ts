@@ -160,6 +160,7 @@ export function identityManagementRoutes(
     { method: "GET", pattern: /^\/staff$/ },
     { method: "POST", pattern: /^\/staff$/ },
     { method: "PATCH", pattern: /^\/staff\/[0-9a-f-]{36}$/i },
+    { method: "POST", pattern: /^\/partners\/provision$/ },
     { method: "GET", pattern: /^\/users$/ },
     { method: "PATCH", pattern: /^\/users\/[0-9a-f-]{36}\/status$/i },
     { method: "PUT", pattern: /^\/users\/[0-9a-f-]{36}\/role$/i },

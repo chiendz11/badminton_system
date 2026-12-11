@@ -448,5 +448,147 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
         });
         return publicUser(updated);
       }),
+
+    provisionPartnerManager: (actorId, input, correlationId) =>
+      prisma.$transaction(async (tx) => {
+        const now = new Date();
+        const existing = await tx.user.findUnique({
+          where: { email: input.email },
+          select: selectUser,
+        });
+
+        if (existing) {
+          if (existing.role !== "center_manager" || !existing.isActive) {
+            return "CONFLICT" as const;
+          }
+          await tx.centerAssignment.upsert({
+            where: { centerId: input.centerId },
+            create: {
+              centerId: input.centerId,
+              userId: existing.id,
+              active: true,
+              assignedBy: actorId,
+            },
+            update: {
+              userId: existing.id,
+              active: true,
+              assignedBy: actorId,
+            },
+          });
+          const updated = await tx.user.update({
+            where: { id: existing.id },
+            data: { version: { increment: 1 } },
+            select: selectUser,
+          });
+          await tx.identityAudit.create({
+            data: {
+              id: randomUUID(),
+              actorId,
+              userId: existing.id,
+              action: "partner_branch",
+              reason: `Gắn chi nhánh ${input.centerId} cho đối tác`,
+              before: {
+                managedCenterIds: existing.centerAssignments.map(
+                  (a) => a.centerId,
+                ),
+              },
+              after: {
+                managedCenterIds: updated.centerAssignments.map(
+                  (a) => a.centerId,
+                ),
+              },
+            },
+          });
+          const id = randomUUID();
+          await tx.identityOutbox.create({
+            data: {
+              id,
+              userId: updated.id,
+              version: updated.version,
+              event: {
+                id,
+                type: "identity.user-updated.v1",
+                aggregateId: updated.id,
+                createdAt: now.toISOString(),
+                schemaVersion: 1,
+                producer: "identity-service",
+                correlationId: correlationId?.slice(0, 128) || id,
+                payload: {
+                  userId: updated.id,
+                  isActive: updated.isActive,
+                  role: updated.role,
+                  version: updated.version,
+                },
+              },
+            },
+          });
+          return { user: publicUser(updated), created: false };
+        }
+
+        const created = await tx.user.create({
+          data: {
+            email: input.email,
+            passwordHash: input.passwordHash,
+            role: "center_manager",
+            isActive: true,
+            isVerified: true,
+            mustChangePassword: true,
+            profile: {
+              create: {
+                name: input.name,
+                ...(input.phone !== undefined ? { phone: input.phone } : {}),
+              },
+            },
+            centerAssignments: {
+              create: {
+                centerId: input.centerId,
+                active: true,
+                assignedBy: actorId,
+              },
+            },
+          },
+          select: selectUser,
+        });
+        await tx.identityAudit.create({
+          data: {
+            id: randomUUID(),
+            actorId,
+            userId: created.id,
+            action: "partner_provision",
+            reason: `Cấp tài khoản center_manager cho cụm sân ${input.centerId}`,
+            before: {},
+            after: {
+              role: "center_manager",
+              isActive: true,
+              centerId: input.centerId,
+              mustChangePassword: true,
+            },
+          },
+        });
+        const id = randomUUID();
+        await tx.identityOutbox.create({
+          data: {
+            id,
+            userId: created.id,
+            version: created.version,
+            event: {
+              id,
+              type: "identity.user-updated.v1",
+              aggregateId: created.id,
+              createdAt: now.toISOString(),
+              schemaVersion: 1,
+              producer: "identity-service",
+              correlationId: correlationId?.slice(0, 128) || id,
+              payload: {
+                userId: created.id,
+                isActive: created.isActive,
+                role: created.role,
+                version: created.version,
+              },
+            },
+          },
+        });
+        return { user: publicUser(created), created: true };
+      }),
   };
 }

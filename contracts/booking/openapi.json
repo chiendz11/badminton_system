@@ -2553,6 +2553,230 @@
           }
         ]
       }
+    },
+    "/centers/{id}/publish": {
+      "post": {
+        "operationId": "publishCenter",
+        "summary": "Công khai cụm sân lên hệ thống đặt sân sau khi cấu hình thanh toán và gói SaaS hợp lệ",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/publish",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Cụm sân đã được công khai" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/partner-applications": {
+      "post": {
+        "operationId": "submitPartnerApplication",
+        "summary": "Gửi hồ sơ đăng ký mở đối tác cụm sân mới từ trang /partner",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/partner-applications",
+        "x-public": true,
+        "security": [],
+        "responses": {
+          "201": { "description": "Đã tiếp nhận hồ sơ đối tác" },
+          "400": { "$ref": "#/components/responses/Error400" }
+        }
+      },
+      "get": {
+        "operationId": "listPartnerApplications",
+        "summary": "Danh sách hồ sơ đối tác (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/partner-applications",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Danh sách hồ sơ" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/partner-applications/branch": {
+      "post": {
+        "operationId": "submitBranchApplication",
+        "summary": "Chủ sân gửi yêu cầu mở thêm chi nhánh mới",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/partner-applications/branch",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Đã tạo yêu cầu mở thêm chi nhánh" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/partner-applications/mine": {
+      "get": {
+        "operationId": "listMyPartnerApplications",
+        "summary": "Xem lịch sử yêu cầu mở chi nhánh của quản lý cơ sở",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/partner-applications/mine",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Danh sách yêu cầu" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/partner-applications/{id}/approve": {
+      "post": {
+        "operationId": "approvePartnerApplication",
+        "summary": "Super Admin duyệt hồ sơ đối tác, cấp Center nháp + Subscription + tài khoản center_manager",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/partner-applications/{applicationId}/approve",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Duyệt hồ sơ thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/partner-applications/{id}/reject": {
+      "post": {
+        "operationId": "rejectPartnerApplication",
+        "summary": "Super Admin từ chối hồ sơ đối tác kèm lý do",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/partner-applications/{applicationId}/reject",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Từ chối hồ sơ thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/subscription-plans": {
+      "get": {
+        "operationId": "listSubscriptionPlans",
+        "summary": "Danh sách gói dịch vụ SaaS công khai",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/subscription-plans",
+        "x-public": true,
+        "security": [],
+        "responses": {
+          "200": { "description": "Danh sách gói SaaS" }
+        }
+      },
+      "post": {
+        "operationId": "createSubscriptionPlan",
+        "summary": "Tạo gói dịch vụ SaaS mới (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/subscription-plans",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Đã tạo gói" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/subscription-plans/{id}": {
+      "patch": {
+        "operationId": "updateSubscriptionPlan",
+        "summary": "Cập nhật gói dịch vụ SaaS (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/subscription-plans/{planId}",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã cập nhật gói" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/subscriptions": {
+      "get": {
+        "operationId": "listCenterSubscriptions",
+        "summary": "Theo dõi tất cả thuê bao SaaS của các cơ sở (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/subscriptions",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Danh sách thuê bao" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/centers/{centerId}/subscription": {
+      "get": {
+        "operationId": "getCenterSubscription",
+        "summary": "Xem gói thuê bao SaaS, hóa đơn và điều kiện mở bán của cụm sân",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/subscription",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "centerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Thông tin thuê bao cơ sở" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/centers/{centerId}/subscription/checkout": {
+      "post": {
+        "operationId": "checkoutCenterSubscription",
+        "summary": "Tạo link thanh toán PayOS nền tảng để gia hạn hoặc nâng cấp gói SaaS",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/subscription/checkout",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "name": "centerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "201": { "description": "Đã tạo hóa đơn và link PayOS" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/subscriptions/payos/webhook": {
+      "post": {
+        "operationId": "subscriptionPayosWebhook",
+        "summary": "Webhook PayOS nền tảng cho giao dịch gia hạn gói SaaS B2B",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/subscriptions/payos/webhook",
+        "x-public": true,
+        "security": [],
+        "responses": {
+          "200": { "description": "Đã xử lý webhook" },
+          "400": { "$ref": "#/components/responses/Error400" }
+        }
+      }
     }
   },
   "components": {

@@ -11,6 +11,7 @@ import {
 import { Prisma } from "../../../generated/client";
 import { assertCenterManager } from "../../common/auth/center-access";
 import { encryptCenterSecret } from "../../common/domain/center-payment";
+import { canPublishCenter } from "../../common/domain/subscription";
 import { validateBands } from "../../common/domain/pricing";
 import { ListDto } from "../../common/http/list.dto";
 import { Clock, Telemetry } from "../../common/observability/telemetry";
@@ -368,5 +369,61 @@ export class CentersService {
     });
 
     return this.sanitizePaymentConfig(centerId, saved, true);
+  }
+
+  async publishCenter(actor: Actor, centerId: string) {
+    const result = await this.transactions.run("center_publish", async (tx) => {
+      await this.transactions.lock(tx, centerId);
+      const center = await tx.center.findUnique({
+        where: { id: centerId },
+        include: {
+          ...CENTER_INCLUDE,
+          paymentConfig: true,
+          subscription: true,
+        },
+      });
+      if (!center) throw new NotFoundException("Không tìm thấy trung tâm");
+      assertCenterManager(actor, center);
+
+      const readiness = canPublishCenter({
+        paymentConfig: center.paymentConfig,
+        subscription: center.subscription,
+        now: this.clock.now(),
+      });
+      if (!readiness.ok) {
+        throw new BadRequestException(readiness.reasons.join(". "));
+      }
+
+      const updated = await tx.center.update({
+        where: { id: centerId },
+        data: { isActive: true },
+        include: CENTER_INCLUDE,
+      });
+
+      await tx.bookingAuditLog.create({
+        data: {
+          centerId,
+          action: "CENTER_PUBLISHED",
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          metadata: { wasActive: center.isActive },
+        },
+      });
+
+      await this.outbox.recordCenterAssigned(tx, {
+        centerId: updated.id,
+        centerName: updated.name,
+        managerId: updated.managerId,
+        isActive: updated.isActive,
+      });
+
+      return updated;
+    });
+
+    this.telemetry.event("center_published", {
+      centerId,
+      actorId: actor.userId,
+    });
+    return { ...result, published: true };
   }
 }

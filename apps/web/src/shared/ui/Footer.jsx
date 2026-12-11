@@ -105,6 +105,9 @@ const Footer = () => {
                 <li>
                   <Link to="/booking-assistant">Trợ lý đặt sân</Link>
                 </li>
+                <li>
+                  <Link to="/partner">Hợp tác chủ sân</Link>
+                </li>
               </ul>
             </div>
             <div className="footer-categories">

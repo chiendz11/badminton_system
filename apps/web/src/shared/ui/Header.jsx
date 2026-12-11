@@ -207,6 +207,16 @@ const Header = () => {
                   </Link>
                 </li>
 
+                <li>
+                  <Link
+                    to="/partner"
+                    onClick={closeMenu}
+                    className={navLinkClass}
+                  >
+                    Hợp tác chủ sân
+                  </Link>
+                </li>
+
                 {user && (
                   <li>
                     <Link

@@ -40,6 +40,12 @@ const CenterStatus = lazy(
 const CenterManagement = lazy(
   () => import("../features/centers/pages/CenterManagement.jsx"),
 );
+const PartnerApplicationsPage = lazy(
+  () => import("../features/partner/pages/PartnerApplicationsPage"),
+);
+const SubscriptionManagementPage = lazy(
+  () => import("../features/partner/pages/SubscriptionManagementPage"),
+);
 
 function ForceChangePasswordRoute() {
   const { admin, loading } = useContext(SessionContext) || {};
@@ -82,6 +88,14 @@ export default function App() {
                 <Route path="/admin-bill-list" element={<BillManage />} />
                 <Route path="/center-status" element={<CenterStatus />} />
                 <Route path="/center-management" element={<CenterManagement />} />
+                <Route
+                  path="/partner-applications"
+                  element={<PartnerApplicationsPage />}
+                />
+                <Route
+                  path="/subscriptions"
+                  element={<SubscriptionManagementPage />}
+                />
                 <Route
                   path="/create-fixed-booking"
                   element={<CreateFixedBooking />}

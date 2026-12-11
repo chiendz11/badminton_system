@@ -2042,6 +2042,67 @@
           }
         }
       }
+    },
+    "/partners/provision": {
+      "post": {
+        "operationId": "provisionPartnerManager",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Provision a center_manager account or link a branch for an approved partner",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/identity/partners/provision",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvisionPartnerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Linked existing center_manager to new center",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionPartnerResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created new center_manager with temporaryPassword and mustChangePassword=true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionPartnerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2846,6 +2907,61 @@
         "required": [
           "items",
           "total"
+        ],
+        "additionalProperties": false
+      },
+      "ProvisionPartnerRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\+?[0-9 ()-]{3,32}$",
+            "maxLength": 32
+          },
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "centerId"
+        ],
+        "additionalProperties": false
+      },
+      "ProvisionPartnerResponse": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/DirectoryUser"
+          },
+          "temporaryPassword": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "user",
+          "temporaryPassword",
+          "created"
         ],
         "additionalProperties": false
       }

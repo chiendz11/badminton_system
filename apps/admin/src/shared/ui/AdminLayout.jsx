@@ -2,7 +2,9 @@ import { useContext } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
   Bell,
+  Building2,
   CalendarDays,
+  CreditCard,
   LayoutDashboard,
   LogOut,
   ShieldCheck,
@@ -24,6 +26,8 @@ const STAFF_BLOCKED_PREFIXES = [
   "/create-fixed-booking",
   "/staff",
   "/users",
+  "/partner-applications",
+  "/subscriptions",
 ];
 
 function navLinkClass(active) {
@@ -97,6 +101,24 @@ function AdminLayoutShell({ admin, logout }) {
                 >
                   <UserCog size={15} aria-hidden="true" />
                   <span>Nhân viên</span>
+                </Link>
+              )}
+              {!isStaff && (
+                <Link
+                  to="/subscriptions"
+                  className={navLinkClass(location.pathname.startsWith("/subscriptions"))}
+                >
+                  <CreditCard size={15} aria-hidden="true" />
+                  <span>Gói SaaS</span>
+                </Link>
+              )}
+              {isSuperAdmin && (
+                <Link
+                  to="/partner-applications"
+                  className={navLinkClass(location.pathname.startsWith("/partner-applications"))}
+                >
+                  <Building2 size={15} aria-hidden="true" />
+                  <span>Đối tác</span>
                 </Link>
               )}
               <Link
