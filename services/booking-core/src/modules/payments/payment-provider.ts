@@ -1,5 +1,8 @@
 import { PayOS } from "@payos/node";
-import type { PayosWebhookData } from "../../common/domain/payment";
+import {
+  payosLinkExpiredAtUnix,
+  type PayosWebhookData,
+} from "../../common/domain/payment";
 
 export const PAYMENT_PROVIDER = Symbol("PAYMENT_PROVIDER");
 
@@ -27,8 +30,16 @@ export interface PaymentProvider {
   readonly name: string;
   isConfigured(): boolean;
   createPaymentLink(input: CreateLinkInput): Promise<CreatedLink>;
+  createPaymentLinkForConfig?(
+    input: CreateLinkInput,
+    config: PayosConfig,
+  ): Promise<CreatedLink>;
   /** Verifies the raw webhook signature and returns the signed data. */
   verifyWebhook(body: unknown): Promise<PayosWebhookData>;
+  verifyWebhookForConfig?(
+    body: unknown,
+    config: PayosConfig,
+  ): Promise<PayosWebhookData>;
 }
 
 export type PayosConfig = {
@@ -92,6 +103,29 @@ export class PayosPaymentProvider implements PaymentProvider {
 
   async createPaymentLink(input: CreateLinkInput): Promise<CreatedLink> {
     const { client, config } = this.requireClient();
+    return this.createLinkWithClient(client, config, input);
+  }
+
+  async createPaymentLinkForConfig(
+    input: CreateLinkInput,
+    config: PayosConfig,
+  ): Promise<CreatedLink> {
+    const client = new PayOS({
+      clientId: config.clientId,
+      apiKey: config.apiKey,
+      checksumKey: config.checksumKey,
+      logger: null,
+      maxRetries: 0,
+      timeout: 10_000,
+    });
+    return this.createLinkWithClient(client, config, input);
+  }
+
+  private async createLinkWithClient(
+    client: PayOS,
+    config: PayosConfig,
+    input: CreateLinkInput,
+  ): Promise<CreatedLink> {
     try {
       const link = await client.paymentRequests.create({
         orderCode: input.orderCode,
@@ -99,7 +133,7 @@ export class PayosPaymentProvider implements PaymentProvider {
         description: input.description,
         returnUrl: config.returnUrl,
         cancelUrl: config.cancelUrl,
-        expiredAt: Math.floor(input.expiresAt.getTime() / 1000),
+        expiredAt: payosLinkExpiredAtUnix(input.expiresAt, new Date()),
       });
       if (!link?.checkoutUrl) throw new Error("PayOS returned no checkoutUrl");
       return {
@@ -122,6 +156,28 @@ export class PayosPaymentProvider implements PaymentProvider {
 
   async verifyWebhook(body: unknown): Promise<PayosWebhookData> {
     const { client } = this.requireClient();
+    return this.verifyWebhookWithClient(client, body);
+  }
+
+  async verifyWebhookForConfig(
+    body: unknown,
+    config: PayosConfig,
+  ): Promise<PayosWebhookData> {
+    const client = new PayOS({
+      clientId: config.clientId,
+      apiKey: config.apiKey,
+      checksumKey: config.checksumKey,
+      logger: null,
+      maxRetries: 0,
+      timeout: 10_000,
+    });
+    return this.verifyWebhookWithClient(client, body);
+  }
+
+  private async verifyWebhookWithClient(
+    client: PayOS,
+    body: unknown,
+  ): Promise<PayosWebhookData> {
     if (
       !isRecord(body) ||
       !isRecord(body.data) ||

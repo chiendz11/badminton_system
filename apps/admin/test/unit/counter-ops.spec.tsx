@@ -6,6 +6,7 @@ import {
   BookingActionControls,
   CounterBookingModal,
 } from "../../src/features/booking/ui/CounterOpsModals";
+import ReconciliationModal from "../../src/features/booking/ui/ReconciliationModal";
 
 const centerId = "11111111-1111-4111-8111-111111111111";
 const courtId = "22222222-2222-4222-8222-222222222222";
@@ -176,5 +177,74 @@ describe("Wave 1 PR #3: Admin CounterOps UI & role gating", () => {
     );
     expect(calls[0].url).toBe("/api/booking/bookings/counter");
     expect(calls[0].headers?.["Idempotency-Key"]).toBeTruthy();
+  });
+
+  it("loads REQUIRES_RECONCILIATION attempts and submits reconciliation decision", async () => {
+    const attemptId = "55555555-5555-4555-8555-555555555555";
+    const calls: Array<{ url?: string; method?: string; data?: string }> = [];
+    http.defaults.adapter = async (config) => {
+      calls.push({ url: config.url, method: config.method, data: config.data as string });
+      if (config.url === "/api/booking/payments/reconciliations") {
+        return {
+          data: {
+            items: [
+              {
+                paymentAttemptId: attemptId,
+                bookingId,
+                amount: 120000,
+                currency: "VND",
+                status: "REQUIRES_RECONCILIATION",
+                expiresAt: "2030-01-10T10:15:00Z",
+                settledAt: "2030-01-10T10:16:00Z",
+                centerId,
+                centerName: "Cụm Sân Cầu Giấy",
+                bookingDate: "2030-01-10",
+                customerName: "Nguyễn Văn A",
+                selections: [],
+              },
+            ],
+          },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      return {
+        data: { paymentAttemptId: attemptId, status: "RECONCILED" },
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      };
+    };
+
+    const onReconciled = vi.fn();
+    render(
+      <ReconciliationModal
+        open
+        onClose={vi.fn()}
+        centerId={centerId}
+        onReconciled={onReconciled}
+      />,
+    );
+
+    expect(await screen.findByText(/Nguyễn Văn A/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Ghi chú đối soát/i), {
+      target: { value: "Đã đối soát VCB và khôi phục lịch" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Xác nhận đối soát/i }),
+    );
+
+    await waitFor(() => {
+      const postCall = calls.find((c) => c.method === "post");
+      expect(postCall?.url).toBe(`/api/booking/payments/${attemptId}/reconcile`);
+      expect(JSON.parse(postCall!.data!)).toEqual({
+        resolution: "RESTORE_BOOKING",
+        reason: "Đã đối soát VCB và khôi phục lịch",
+      });
+      expect(onReconciled).toHaveBeenCalledTimes(1);
+    });
   });
 });

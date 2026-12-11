@@ -22,6 +22,7 @@ import {
   VerifiedPaymentEvent,
 } from "../../common/domain/payment";
 import { slotTime } from "../../common/domain/calendar";
+import { decryptCenterSecret } from "../../common/domain/center-payment";
 import { fingerprint } from "../../common/domain/selections";
 import { idempotencyKey } from "../../common/http/idempotency-key";
 import { Clock, Telemetry } from "../../common/observability/telemetry";
@@ -35,10 +36,43 @@ import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { OutboxService } from "../../infrastructure/outbox/outbox.service";
 import {
   PAYMENT_PROVIDER,
+  PayosConfig,
   PaymentOrderCodeTaken,
   PaymentProvider,
   PaymentProviderUnavailable,
 } from "./payment-provider";
+
+type RawCenterPaymentConfig = {
+  mode: string;
+  payosClientId: string | null;
+  payosApiKeyEnc: string | null;
+  payosChecksumKeyEnc: string | null;
+};
+
+function centerPayosConfig(
+  raw: RawCenterPaymentConfig | null | undefined,
+): PayosConfig | null {
+  if (
+    !raw ||
+    raw.mode !== "PAYOS_AUTO" ||
+    !raw.payosClientId ||
+    !raw.payosApiKeyEnc ||
+    !raw.payosChecksumKeyEnc
+  ) {
+    return null;
+  }
+  return {
+    clientId: raw.payosClientId,
+    apiKey: decryptCenterSecret(raw.payosApiKeyEnc),
+    checksumKey: decryptCenterSecret(raw.payosChecksumKeyEnc),
+    returnUrl:
+      process.env.PAYOS_RETURN_URL?.trim() ||
+      "https://datsan247.vn/payments/return",
+    cancelUrl:
+      process.env.PAYOS_CANCEL_URL?.trim() ||
+      "https://datsan247.vn/payments/cancel",
+  };
+}
 
 type AttemptRow = {
   id: string;
@@ -143,10 +177,6 @@ export class PaymentsService {
 
   async checkout(actor: Actor, bookingId: string, key?: string) {
     const idem = idempotencyKey(key);
-    if (!this.provider.isConfigured())
-      throw new ServiceUnavailableException(
-        "Cổng thanh toán chưa được cấu hình, vui lòng thử lại sau",
-      );
     const hash = fingerprint({ bookingId });
     const prepared = await this.transactions.run(
       "payment_checkout",
@@ -159,13 +189,29 @@ export class PaymentsService {
               idempotencyKey: idem,
             },
           },
+          include: {
+            booking: {
+              include: {
+                reservation: {
+                  include: { center: { include: { paymentConfig: true } } },
+                },
+              },
+            },
+          },
         });
         if (replay) {
           if (replay.fingerprint !== hash)
             throw new ConflictException(
               "Idempotency-Key đã được dùng cho nội dung khác",
             );
-          if (this.reusable(replay)) return { attempt: replay, created: false };
+          if (this.reusable(replay))
+            return {
+              attempt: replay,
+              created: false,
+              payosConfig: centerPayosConfig(
+                replay.booking?.reservation?.center?.paymentConfig,
+              ),
+            };
           throw new ConflictException(
             replay.status === "SUCCEEDED"
               ? "Booking đã được thanh toán"
@@ -174,7 +220,11 @@ export class PaymentsService {
         }
         const booking = await tx.booking.findUnique({
           where: { id: bookingId },
-          include: { reservation: true },
+          include: {
+            reservation: {
+              include: { center: { include: { paymentConfig: true } } },
+            },
+          },
         });
         if (!booking) throw new NotFoundException("Không tìm thấy booking");
         if (booking.ownerUserId !== actor.userId)
@@ -183,6 +233,13 @@ export class PaymentsService {
           throw new ConflictException("Booking không ở trạng thái đã xác nhận");
         if (booking.paymentStatus === "PAID")
           throw new ConflictException("Booking đã được thanh toán");
+        const payosConfig = centerPayosConfig(
+          booking.reservation?.center?.paymentConfig,
+        );
+        if (!payosConfig && !this.provider.isConfigured())
+          throw new ServiceUnavailableException(
+            "Cổng thanh toán chưa được cấu hình, vui lòng thử lại sau",
+          );
         const startsAt = bookingStartsAt(
           booking.reservation.date,
           booking.reservation.selections,
@@ -198,7 +255,7 @@ export class PaymentsService {
         });
         if (open) {
           if (open.userId === actor.userId && this.reusable(open))
-            return { attempt: open, created: false };
+            return { attempt: open, created: false, payosConfig };
           throw new ConflictException(
             "Booking đang có một phiên thanh toán khác, vui lòng thử lại sau",
           );
@@ -220,7 +277,7 @@ export class PaymentsService {
             fingerprint: hash,
           },
         });
-        return { attempt, created: true };
+        return { attempt, created: true, payosConfig };
       },
     );
     if (!prepared.created) return this.checkoutView(prepared.attempt);
@@ -232,12 +289,19 @@ export class PaymentsService {
       let link: Awaited<ReturnType<PaymentProvider["createPaymentLink"]>>;
       for (let tries = 1; ; tries += 1) {
         try {
-          link = await this.provider.createPaymentLink({
+          const linkInput = {
             orderCode,
             amount: attempt.amount,
             description: payosDescription(orderCode),
             expiresAt: attempt.expiresAt,
-          });
+          };
+          link =
+            prepared.payosConfig && this.provider.createPaymentLinkForConfig
+              ? await this.provider.createPaymentLinkForConfig(
+                  linkInput,
+                  prepared.payosConfig,
+                )
+              : await this.provider.createPaymentLink(linkInput);
           break;
         } catch (error) {
           if (
@@ -334,15 +398,41 @@ export class PaymentsService {
     };
   }
 
-  /** Raw PayOS webhook: verify signature, map, then the shared apply path. */
+  /** Raw PayOS webhook: verify signature (per-center config if configured), map, then apply. */
   async handlePayosWebhook(body: unknown) {
-    const data = await this.provider.verifyWebhook(body);
-    const attempt = Number.isSafeInteger(data.orderCode)
-      ? await this.prisma.paymentAttempt.findUnique({
-          where: { providerOrderCode: BigInt(data.orderCode) },
-          select: { id: true },
-        })
-      : null;
+    const rawOrderCode = (body as { data?: { orderCode?: unknown } } | null)
+      ?.data?.orderCode;
+    const preAttempt =
+      typeof rawOrderCode === "number" && Number.isSafeInteger(rawOrderCode)
+        ? await this.prisma.paymentAttempt.findUnique({
+            where: { providerOrderCode: BigInt(rawOrderCode) },
+            include: {
+              booking: {
+                include: {
+                  reservation: {
+                    include: { center: { include: { paymentConfig: true } } },
+                  },
+                },
+              },
+            },
+          })
+        : null;
+    const centerCfg = centerPayosConfig(
+      preAttempt?.booking?.reservation?.center?.paymentConfig,
+    );
+    const data =
+      centerCfg && this.provider.verifyWebhookForConfig
+        ? await this.provider.verifyWebhookForConfig(body, centerCfg)
+        : await this.provider.verifyWebhook(body);
+    const attempt =
+      preAttempt && Number(preAttempt.providerOrderCode) === data.orderCode
+        ? preAttempt
+        : Number.isSafeInteger(data.orderCode)
+          ? await this.prisma.paymentAttempt.findUnique({
+              where: { providerOrderCode: BigInt(data.orderCode) },
+              select: { id: true },
+            })
+          : null;
     if (!attempt) {
       // Signed but unknown order (e.g. PayOS confirm-webhook test payload).
       this.telemetry.logger.warn(
@@ -616,5 +706,59 @@ export class PaymentsService {
         resolution: data.resolution,
       };
     });
+  }
+
+  async listReconciliations(actor: Actor, centerId?: string) {
+    if (actor.role !== "super_admin" && actor.role !== "center_manager") {
+      throw new ForbiddenException(
+        "Chỉ Quản lý cơ sở hoặc Super Admin được xem danh sách đối soát thanh toán",
+      );
+    }
+    if (centerId) {
+      const center = await this.prisma.center.findUnique({
+        where: { id: centerId },
+        select: { id: true, managerId: true, managerAuthVersion: true },
+      });
+      if (!center) throw new NotFoundException("Không tìm thấy trung tâm");
+      assertCenterManager(actor, center);
+    }
+    const items = await this.prisma.paymentAttempt.findMany({
+      where: {
+        status: "REQUIRES_RECONCILIATION",
+        booking: {
+          reservation: {
+            ...(centerId ? { centerId } : {}),
+            ...(actor.role === "center_manager"
+              ? {
+                  center: {
+                    managerId: actor.userId,
+                    managerAuthVersion: actor.authVersion ?? 0,
+                  },
+                }
+              : {}),
+          },
+        },
+      },
+      include: {
+        booking: {
+          include: {
+            reservation: { include: { center: true } },
+          },
+        },
+      },
+      orderBy: [{ settledAt: "desc" }, { createdAt: "desc" }],
+      take: 100,
+    });
+    return {
+      items: items.map((attempt) => ({
+        ...this.statusView(attempt),
+        settledAt: attempt.settledAt?.toISOString() ?? null,
+        centerId: attempt.booking.reservation.centerId,
+        centerName: attempt.booking.reservation.center.name,
+        bookingDate: attempt.booking.reservation.date,
+        customerName: attempt.booking.ownerUserName,
+        selections: attempt.booking.reservation.selections,
+      })),
+    };
   }
 }

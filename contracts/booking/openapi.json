@@ -1702,6 +1702,23 @@
         "x-gateway-path": "/api/booking/payments/{paymentAttemptId}"
       }
     },
+    "/payments/reconciliations": {
+      "get": {
+        "operationId": "listPaymentReconciliations",
+        "summary": "Danh sách giao dịch chuyển khoản muộn chờ đối soát",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/payments/reconciliations",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "centerId", "in": "query", "required": false, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Danh sách phiên thanh toán REQUIRES_RECONCILIATION" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
     "/payments/{paymentAttemptId}/reconcile": {
       "post": {
         "operationId": "reconcileLatePayment",
@@ -1826,6 +1843,24 @@
           "401": { "$ref": "#/components/responses/Error401" },
           "403": { "$ref": "#/components/responses/Error403" },
           "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/manual-payment-info": {
+      "get": {
+        "operationId": "getManualPaymentInfo",
+        "summary": "Lấy thông tin VietQR thủ công để khách hàng thanh toán",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/manual-payment-info",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Thông tin VietQR & nội dung chuyển khoản" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
         }
       }
     },

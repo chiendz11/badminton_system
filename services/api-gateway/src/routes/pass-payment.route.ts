@@ -65,6 +65,12 @@ const routes: readonly ProxyRoute[] = [
   },
   {
     method: "GET",
+    path: "/payments/reconciliations",
+    upstream: () => "/api/v1/payments/reconciliations",
+    auth: "required",
+  },
+  {
+    method: "GET",
     path: "/payments/:paymentAttemptId",
     upstream: (p) => `/api/v1/payments/${p.paymentAttemptId}`,
     auth: "required",
@@ -109,6 +115,12 @@ const routes: readonly ProxyRoute[] = [
     method: "POST",
     path: "/bookings/counter",
     upstream: () => "/api/v1/bookings/counter",
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/bookings/:bookingId/manual-payment-info",
+    upstream: (p) => `/api/v1/bookings/${p.bookingId}/manual-payment-info`,
     auth: "required",
   },
   {

@@ -25,6 +25,7 @@ import { getAllCentersGQL } from "../../centers/api/center_service/graphql/cente
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
 import { BookingActionControls } from "../ui/CounterOpsModals";
+import ReconciliationModal from "../ui/ReconciliationModal";
 
 const AdminBillList = () => {
   const navigate = useNavigate();
@@ -49,8 +50,11 @@ const AdminBillList = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedBill, setSelectedBill] = useState(null);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
 
   const isSuperAdmin = admin?.role === ROLES.SUPER_ADMIN;
+  const isManagerOrSuper =
+    admin?.role === ROLES.CENTER_MANAGER || isSuperAdmin;
 
   // 1. Fetch danh sách Center
   useEffect(() => {
@@ -195,23 +199,34 @@ const AdminBillList = () => {
       <div className="bg-white w-full shadow-md overflow-hidden pb-4">
         {/* HEADER: Gọn gàng, không nút thừa */}
         <div className="bg-emerald-700 text-white p-4 shadow-md sticky top-0 z-10">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleBack}
-              className="hover:bg-emerald-600 rounded-full p-2 transition-colors"
-            >
-              <ArrowLeftIcon className="h-6 w-6" />
-            </button>
-            <div>
-              <h1 className="text-xl font-bold leading-none">
-                Quản lý Đơn đặt sân
-              </h1>
-              <p className="text-emerald-100 text-sm mt-1 opacity-90">
-                {isSuperAdmin
-                  ? "Toàn bộ hệ thống"
-                  : getCenterName(selectedCenterId)}
-              </p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleBack}
+                className="hover:bg-emerald-600 rounded-full p-2 transition-colors"
+              >
+                <ArrowLeftIcon className="h-6 w-6" />
+              </button>
+              <div>
+                <h1 className="text-xl font-bold leading-none">
+                  Quản lý Đơn đặt sân
+                </h1>
+                <p className="text-emerald-100 text-sm mt-1 opacity-90">
+                  {isSuperAdmin
+                    ? "Toàn bộ hệ thống"
+                    : getCenterName(selectedCenterId)}
+                </p>
+              </div>
             </div>
+            {isManagerOrSuper && (
+              <button
+                type="button"
+                onClick={() => setReconcileOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-900 text-xs font-bold hover:bg-amber-300 shadow-xs cursor-pointer"
+              >
+                Đối soát CK muộn
+              </button>
+            )}
           </div>
         </div>
 
@@ -657,6 +672,13 @@ const AdminBillList = () => {
           </div>
         </Dialog>
       )}
+
+      <ReconciliationModal
+        open={reconcileOpen}
+        onClose={() => setReconcileOpen(false)}
+        centerId={selectedCenterId || undefined}
+        onReconciled={() => void fetchBillsData()}
+      />
     </div>
   );
 };
