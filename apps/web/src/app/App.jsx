@@ -41,6 +41,9 @@ const PaymentResult = lazy(
 const BookingAssistant = lazy(
   () => import("../features/assistant/pages/BookingAssistant.tsx"),
 );
+const PartnerRegister = lazy(
+  () => import("../features/partner/pages/PartnerRegisterPage"),
+);
 
 export default function App() {
   return (
@@ -84,6 +87,16 @@ export default function App() {
               element={<PaymentResult variant="cancel" />}
             />
             <Route path="/booking-assistant" element={<BookingAssistant />} />
+            <Route
+              path="/partner"
+              element={
+                <>
+                  <Header />
+                  <PartnerRegister />
+                  <Footer />
+                </>
+              }
+            />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="*" element={<Navigate to="/centers" replace />} />

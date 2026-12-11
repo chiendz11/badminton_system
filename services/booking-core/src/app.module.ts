@@ -11,8 +11,10 @@ import { HealthModule } from "./modules/health/health.module";
 import { InternalModule } from "./modules/internal/internal.module";
 import { PassPostsModule } from "./modules/pass-posts/pass-posts.module";
 import { PaymentsModule } from "./modules/payments/payments.module";
+import { PartnersModule } from "./modules/partners/partners.module";
 import { PricingModule } from "./modules/pricing/pricing.module";
 import { ReservationsModule } from "./modules/reservations/reservations.module";
+import { SubscriptionsModule } from "./modules/subscriptions/subscriptions.module";
 @Module({
   imports: [
     ObservabilityModule,
@@ -28,6 +30,8 @@ import { ReservationsModule } from "./modules/reservations/reservations.module";
     ReservationsModule,
     PassPostsModule,
     PaymentsModule,
+    PartnersModule,
+    SubscriptionsModule,
     HealthModule,
   ],
   providers: [],

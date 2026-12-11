@@ -91,6 +91,14 @@ export type PaymentSucceededPayload = {
   paidAt: string;
 };
 
+export type ContractExpiryReminderPayload = {
+  contractId: string;
+  centerId: string;
+  managerId: string;
+  daysRemaining: 7 | 3 | 1;
+  endDate: string;
+};
+
 const BASELINE_BOOKING_EVENT_TYPES = new Set([
   "booking.confirmed.v1",
   "booking.cancelled.v1",
@@ -247,6 +255,18 @@ export class OutboxService {
       "booking.payment-reconciliation.v1",
       payload.paymentAttemptId,
       { ...payload, reason: payload.reason.slice(0, 500) },
+    );
+  }
+
+  async recordContractExpiryReminder(
+    tx: Tx,
+    payload: ContractExpiryReminderPayload,
+  ) {
+    await this.recordDomainEvent(
+      tx,
+      "contract.expiry-reminder.v1",
+      payload.contractId,
+      payload as Prisma.InputJsonValue,
     );
   }
 }

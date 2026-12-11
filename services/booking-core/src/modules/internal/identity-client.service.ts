@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   type OnModuleDestroy,
@@ -82,5 +84,133 @@ export class IdentityClientService implements OnModuleDestroy {
       );
     }
     return user;
+  }
+
+  private identityBaseUrl(): string {
+    const raw = process.env.IDENTITY_INTERNAL_URL?.trim();
+    if (!raw) {
+      throw new ServiceUnavailableException(
+        "Chưa cấu hình kết nối Identity service",
+      );
+    }
+    return raw.replace(/\/+$/, "");
+  }
+
+  async provisionPartnerManager(
+    authorization: string | undefined,
+    input: {
+      email: string;
+      name: string;
+      phone?: string | null;
+      centerId: string;
+    },
+    requestId?: string,
+  ): Promise<{
+    user: {
+      userId: string;
+      email: string;
+      name: string;
+      phone: string | null;
+      role: string;
+      authVersion: number;
+      mustChangePassword?: boolean;
+      managedCenterIds?: string[];
+    };
+    temporaryPassword: string | null;
+    created: boolean;
+  }> {
+    if (!authorization) {
+      throw new ForbiddenException("Thiếu token xác thực quản trị");
+    }
+    const baseUrl = this.identityBaseUrl();
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/api/v1/partners/provision`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: authorization,
+          ...(requestId ? { "X-Request-Id": requestId } : {}),
+        },
+        body: JSON.stringify(input),
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      this.telemetry.logger.warn("identity.partner_provision.unavailable");
+      throw new ServiceUnavailableException(
+        "Không thể kết nối Identity để cấp tài khoản đối tác",
+      );
+    }
+    const payload = (await response.json().catch(() => ({}))) as {
+      message?: string;
+    };
+    if (response.status === 409) {
+      throw new ConflictException(
+        payload.message || "Email đối tác đang xung đột với tài khoản khác",
+      );
+    }
+    if (response.status === 400) {
+      throw new BadRequestException(
+        payload.message || "Thông tin cấp tài khoản đối tác không hợp lệ",
+      );
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new ForbiddenException(
+        payload.message || "Không có quyền cấp tài khoản đối tác",
+      );
+    }
+    if (!response.ok) {
+      throw new ServiceUnavailableException(
+        payload.message || "Identity không phản hồi hợp lệ",
+      );
+    }
+    return payload as Awaited<
+      ReturnType<IdentityClientService["provisionPartnerManager"]>
+    >;
+  }
+
+  async assignCenterManager(
+    authorization: string | undefined,
+    input: { userId: string; centerId: string; active: boolean },
+    requestId?: string,
+  ): Promise<void> {
+    if (!authorization) {
+      throw new ForbiddenException("Thiếu token xác thực quản trị");
+    }
+    const baseUrl = this.identityBaseUrl();
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/api/v1/center-assignments`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: authorization,
+          ...(requestId ? { "X-Request-Id": requestId } : {}),
+        },
+        body: JSON.stringify(input),
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      this.telemetry.logger.warn("identity.center_assignment.unavailable");
+      throw new ServiceUnavailableException(
+        "Không thể kết nối Identity để gán quyền chi nhánh",
+      );
+    }
+    if (response.status === 409 || response.status === 400) {
+      const payload = (await response.json().catch(() => ({}))) as {
+        message?: string;
+      };
+      throw new ConflictException(
+        payload.message || "Tài khoản quản lý không hợp lệ để gán chi nhánh",
+      );
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new ForbiddenException("Không có quyền gán chi nhánh cho đối tác");
+    }
+    if (!response.ok) {
+      throw new ServiceUnavailableException(
+        "Identity không phản hồi khi gán quyền chi nhánh",
+      );
+    }
   }
 }

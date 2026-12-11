@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createM2mJwtVerifier, M2mAuthorizationError, M2M_AUDIENCES, M2M_SCOPES, requireM2m } from "@badminton/auth-contracts";
 import { hash } from "bcryptjs";
 import { Router, type RequestHandler } from "express";
@@ -39,6 +40,17 @@ export interface UpdateStaffPatch {
   name?: string;
   phone?: string | null;
   isActive?: boolean;
+}
+export interface ProvisionPartnerInput {
+  email: string;
+  name: string;
+  phone?: string | null;
+  centerId: string;
+  passwordHash: string;
+}
+export interface ProvisionPartnerResult {
+  user: DirectoryUser;
+  created: boolean;
 }
 export interface UserFilter {
   role?: UserRole;
@@ -96,6 +108,11 @@ export interface ManagementStore {
     reason: string,
     correlationId?: string,
   ): Promise<DirectoryUser | null>;
+  provisionPartnerManager?(
+    actorId: string,
+    input: ProvisionPartnerInput,
+    correlationId?: string,
+  ): Promise<ProvisionPartnerResult | "CONFLICT">;
 }
 
 const roles = ["user", "staff", "center_manager", "super_admin"];
@@ -131,6 +148,29 @@ function validReason(reason: unknown): reason is string {
     reason.trim().length > 0 &&
     reason.length <= 1000
   );
+}
+
+function generateTemporaryPassword(length = 12): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%^&*";
+  const all = upper + lower + digits + symbols;
+  const bytes = randomBytes(length + 4);
+  const chars = [
+    upper[bytes[0] % upper.length],
+    lower[bytes[1] % lower.length],
+    digits[bytes[2] % digits.length],
+    symbols[bytes[3] % symbols.length],
+  ];
+  for (let i = chars.length; i < length; i += 1) {
+    chars.push(all[bytes[i] % all.length]);
+  }
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = bytes[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
 }
 
 export function managementRouter(
@@ -527,6 +567,67 @@ export function managementRouter(
       res.json({ staff: updated });
     },
   );
+  router.post("/api/v1/partners/provision", adminAccess, async (req, res) => {
+    const actor = res.locals.actor as AuthUser;
+    const body = req.body;
+    if (!validBody(body, ["email", "name", "phone", "centerId"])) {
+      res.status(400).json({ message: "Thông tin cấp tài khoản đối tác không hợp lệ" });
+      return;
+    }
+    const email = normalizeEmailAddress(body.email);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const centerId = body.centerId;
+    if (
+      !email ||
+      !name ||
+      name.length > 150 ||
+      (body.phone !== undefined && !validPhone(body.phone)) ||
+      typeof centerId !== "string" ||
+      !uuidPattern.test(centerId)
+    ) {
+      res.status(400).json({
+        message: "Vui lòng cung cấp email, họ tên và centerId hợp lệ",
+      });
+      return;
+    }
+    if (!store.provisionPartnerManager) {
+      res.status(501).json({ message: "Chức năng cấp tài khoản đối tác chưa khả dụng" });
+      return;
+    }
+    const temporaryPassword = generateTemporaryPassword(12);
+    const result = await store.provisionPartnerManager(
+      actor.id,
+      {
+        email,
+        name,
+        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        centerId,
+        passwordHash: await hash(temporaryPassword, 10),
+      },
+      req.get("x-request-id"),
+    );
+    if (result === "CONFLICT") {
+      res.status(409).json({
+        message:
+          "Email này đã thuộc một tài khoản khác (không phải center_manager đang hoạt động)",
+      });
+      return;
+    }
+    await onAccountChanged?.(result.user.userId).catch(() => undefined);
+    if (result.created) {
+      res.status(201).json({
+        user: result.user,
+        temporaryPassword,
+        created: true,
+      });
+      return;
+    }
+    res.status(200).json({
+      user: result.user,
+      temporaryPassword: null,
+      created: false,
+    });
+  });
   const verifyM2m = createM2mJwtVerifier({
     jwks: config.signing.jwks,
     issuer: config.issuer,

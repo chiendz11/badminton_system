@@ -66,6 +66,34 @@ enum PassPostStatus {
   EXPIRED
   CANCELLED
 }
+enum PartnerApplicationStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+enum PartnerApplicationType {
+  NEW_PARTNER
+  ADD_BRANCH
+}
+enum SubscriptionBillingCycle {
+  TRIAL
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+enum CenterSubscriptionStatus {
+  TRIAL
+  PENDING_PAYMENT
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+}
+enum SubscriptionInvoiceStatus {
+  PENDING
+  PAID
+  EXPIRED
+  FAILED
+}
 model Center {
   id String @id @default(uuid()) @db.Uuid
   managerId String
@@ -89,6 +117,8 @@ model Center {
   reservations Reservation[]
   paymentConfig CenterPaymentConfig?
   courtBlocks CourtBlock[]
+  subscription CenterSubscription?
+  subscriptionInvoices SubscriptionInvoice[]
   @@index([managerId])
 }
 model Court {
@@ -348,4 +378,95 @@ model BookingAuditLog {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@index([centerId,createdAt])
   @@index([bookingId,createdAt])
+}
+model SubscriptionPlan {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique
+  name String
+  description String @default("")
+  billingCycle SubscriptionBillingCycle
+  priceVnd Int
+  durationDays Int
+  maxCourts Int?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  subscriptions CenterSubscription[]
+  invoices SubscriptionInvoice[]
+}
+model CenterSubscription {
+  id String @id @default(uuid()) @db.Uuid
+  centerId String @unique @db.Uuid
+  center Center @relation(fields:[centerId],references:[id],onDelete:Cascade)
+  planId String @db.Uuid
+  plan SubscriptionPlan @relation(fields:[planId],references:[id])
+  status CenterSubscriptionStatus
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  graceEndsAt DateTime @db.Timestamptz(3)
+  autoHiddenAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  invoices SubscriptionInvoice[]
+  reminders SubscriptionReminder[]
+  @@index([status,endsAt])
+  @@index([status,graceEndsAt])
+}
+model SubscriptionInvoice {
+  id String @id @default(uuid()) @db.Uuid
+  subscriptionId String @db.Uuid
+  subscription CenterSubscription @relation(fields:[subscriptionId],references:[id],onDelete:Cascade)
+  centerId String @db.Uuid
+  center Center @relation(fields:[centerId],references:[id],onDelete:Cascade)
+  planId String @db.Uuid
+  plan SubscriptionPlan @relation(fields:[planId],references:[id])
+  userId String
+  amount Int
+  currency String @default("VND")
+  status SubscriptionInvoiceStatus @default(PENDING)
+  providerOrderCode BigInt @unique
+  checkoutUrl String?
+  providerPaymentLinkId String?
+  expiresAt DateTime @db.Timestamptz(3)
+  idempotencyKey String?
+  fingerprint String
+  paidAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([userId,idempotencyKey])
+  @@index([centerId,status])
+  @@index([status,expiresAt])
+}
+model SubscriptionReminder {
+  subscriptionId String @db.Uuid
+  cycleEndsAt DateTime @db.Timestamptz(3)
+  daysRemaining Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  subscription CenterSubscription @relation(fields:[subscriptionId],references:[id],onDelete:Cascade)
+  @@id([subscriptionId,cycleEndsAt,daysRemaining])
+}
+model PartnerApplication {
+  id String @id @default(uuid()) @db.Uuid
+  type PartnerApplicationType @default(NEW_PARTNER)
+  status PartnerApplicationStatus @default(PENDING_REVIEW)
+  applicantUserId String?
+  applicantName String
+  applicantEmail String
+  applicantPhone String
+  centerName String
+  address String
+  totalCourts Int
+  documentFileIds String[] @default([])
+  requestedPlanCode String?
+  notes String @default("")
+  createdCenterId String? @db.Uuid
+  provisionedUserId String?
+  reviewedBy String?
+  reviewNote String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@index([status,createdAt])
+  @@index([applicantUserId,createdAt])
+  @@index([applicantEmail])
 }
