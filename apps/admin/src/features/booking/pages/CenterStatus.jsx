@@ -11,12 +11,21 @@ import "react-datepicker/dist/react-datepicker.css";
 import BookingTable from "../ui/BookingTable.jsx";
 import Legend from "../ui/legend.jsx";
 import {
+  CenterPaymentConfigModal,
+  CounterBookingModal,
+  CourtBlockModal,
+} from "../ui/CounterOpsModals";
+import {
   Calendar as FaCalendarAlt,
   Home as FaHome,
   ArrowLeft as FaArrowLeft,
+  PhoneCall,
+  QrCode,
   RefreshCw as FaSyncAlt,
+  Wrench,
 } from "lucide-react";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
+import { useBranch } from "../../../shared/branch/BranchContext";
 import { ROLES } from "../../../shared/constants/roles.js";
 import LoadingSpinner from "../../../shared/ui/LoadingSpinner.jsx";
 
@@ -72,6 +81,7 @@ function applyLockedLogic(mapping, selectedDate, courts) {
 const CourtStatusPage = () => {
   const navigate = useNavigate();
   const { admin, loading: authLoading } = useContext(SessionContext);
+  const branchCtx = useBranch();
 
   const [tempSelectedDates, setTempSelectedDates] = useState([new Date()]);
   const [displayDates, setDisplayDates] = useState([new Date()]);
@@ -89,6 +99,12 @@ const CourtStatusPage = () => {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isLoadingCourts, setIsLoadingCourts] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [counterModalOpen, setCounterModalOpen] = useState(false);
+  const [blockModalOpen, setBlockModalOpen] = useState(false);
+  const [paymentCfgOpen, setPaymentCfgOpen] = useState(false);
+
+  const isManagerOrSuper =
+    admin?.role === ROLES.CENTER_MANAGER || admin?.role === ROLES.SUPER_ADMIN;
 
   // 1. KHỞI TẠO: LẤY LIST CENTER & CHECK QUYỀN
   useEffect(() => {
@@ -105,19 +121,42 @@ const CourtStatusPage = () => {
           if (allCenters.length > 0) {
             setCenterId((current) => current || allCenters[0].centerId);
           }
+        } else if (admin?.role === ROLES.STAFF) {
+          const staffBranchId = admin.staffCenterId || admin.centerId;
+          const assigned = allCenters.find(
+            (c) => c.centerId === staffBranchId,
+          );
+          if (assigned) {
+            setCentersList([assigned]);
+            setCenterId(assigned.centerId);
+          } else if (staffBranchId) {
+            setCentersList([
+              { centerId: staffBranchId, name: "Chi nhánh trực quầy" },
+            ]);
+            setCenterId(staffBranchId);
+          } else {
+            setError("Tài khoản Nhân viên chưa được gán chi nhánh làm việc.");
+            setCentersList([]);
+          }
         } else if (admin?.role === ROLES.CENTER_MANAGER) {
-          // 💡 LOGIC MỚI: Tìm center có centerManagerId trùng với ID của admin hiện tại
           const myId = admin.userId || admin._id;
-
-          const myCenter = allCenters.find(
+          const myCenters = allCenters.filter(
             (c) =>
               c.centerManagerId &&
               c.centerManagerId.toString() === myId.toString(),
           );
-
-          if (myCenter) {
-            setCentersList([myCenter]); // Chỉ hiện center của họ trong dropdown
-            setCenterId(myCenter.centerId);
+          if (myCenters.length > 0) {
+            setCentersList(myCenters);
+            setCenterId((current) => {
+              if (
+                branchCtx?.selectedBranchId &&
+                branchCtx.selectedBranchId !== "ALL" &&
+                myCenters.some((c) => c.centerId === branchCtx.selectedBranchId)
+              ) {
+                return branchCtx.selectedBranchId;
+              }
+              return current || myCenters[0].centerId;
+            });
           } else {
             setError(
               "Tài khoản Manager này chưa được phân công quản lý trung tâm nào.",
@@ -131,7 +170,7 @@ const CourtStatusPage = () => {
       }
     };
     initData();
-  }, [admin, authLoading]); // Bỏ centerId ra khỏi dependency để tránh loop
+  }, [admin, authLoading, branchCtx?.selectedBranchId]);
 
   // 2. LẤY CHI TIẾT SÂN
   useEffect(() => {
@@ -267,7 +306,7 @@ const CourtStatusPage = () => {
   };
 
   const handleCenterChange = (e) => {
-    if (admin && admin?.role === ROLES.SUPER_ADMIN) {
+    if (admin && (admin?.role === ROLES.SUPER_ADMIN || admin?.role === ROLES.CENTER_MANAGER)) {
       setCenterId(e.target.value);
       setBookingData({});
       setTempSelectedDates([new Date()]);
@@ -353,11 +392,11 @@ const CourtStatusPage = () => {
               <select
                 value={centerId}
                 onChange={handleCenterChange}
-                // Disable nếu không phải Super Admin
+                // Disable nếu là staff hoặc không có dữ liệu
                 disabled={
-                  admin?.role !== ROLES.SUPER_ADMIN || centersList.length === 0
+                  admin?.role === ROLES.STAFF || centersList.length <= 1
                 }
-                className={`border-0 p-2 pl-8 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-sm font-medium text-gray-800 w-full ${admin?.role !== ROLES.SUPER_ADMIN ? "bg-gray-100 cursor-not-allowed" : ""}`}
+                className={`border-0 p-2 pl-8 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-sm font-medium text-gray-800 w-full ${admin?.role === ROLES.STAFF || centersList.length <= 1 ? "bg-gray-100 cursor-not-allowed" : ""}`}
               >
                 {centersList.length === 0 ? (
                   <option value="">Không có dữ liệu</option>
@@ -431,8 +470,64 @@ const CourtStatusPage = () => {
           <div className="text-white">
             <Legend />
           </div>
+
+          {centerId && (
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={() => setCounterModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-emerald-800 text-xs font-semibold hover:bg-emerald-50 shadow-xs cursor-pointer"
+              >
+                <PhoneCall size={14} />
+                <span>Đặt tại quầy / ĐT</span>
+              </button>
+              {isManagerOrSuper && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setBlockModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 shadow-xs cursor-pointer"
+                  >
+                    <Wrench size={14} />
+                    <span>Khóa sân bảo trì</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentCfgOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-xs cursor-pointer"
+                  >
+                    <QrCode size={14} />
+                    <span>Cấu hình QR / PayOS</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      <CounterBookingModal
+        open={counterModalOpen}
+        onClose={() => setCounterModalOpen(false)}
+        centerId={centerId}
+        courts={courts}
+        defaultDate={displayDates[0] ? getLocalDateString(displayDates[0]) : undefined}
+        userRole={admin?.role}
+        onCreated={fetchBookingStatus}
+      />
+      <CourtBlockModal
+        open={blockModalOpen}
+        onClose={() => setBlockModalOpen(false)}
+        centerId={centerId}
+        courts={courts}
+        defaultDate={displayDates[0] ? getLocalDateString(displayDates[0]) : undefined}
+        onChanged={fetchBookingStatus}
+      />
+      <CenterPaymentConfigModal
+        open={paymentCfgOpen}
+        onClose={() => setPaymentCfgOpen(false)}
+        centerId={centerId}
+      />
 
       {error && (
         <div className="mx-4 mb-4 p-2 bg-red-100 text-red-700 rounded text-sm">

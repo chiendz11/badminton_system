@@ -8,7 +8,14 @@ export const DEFAULT_PAYMENT_ATTEMPT_TTL_SECONDS = 900;
 export const PAYOS_DESCRIPTION_MAX = 25;
 
 export type AttemptStatus =
-  "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "REQUIRES_RECONCILIATION";
+  | "PENDING"
+  | "WAITING_APPROVAL"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "EXPIRED"
+  | "REJECTED"
+  | "REQUIRES_RECONCILIATION"
+  | "RECONCILED";
 export type PaymentResult = "SUCCEEDED" | "FAILED";
 
 /** Normalized provider event (contract VerifiedPaymentEvent). */

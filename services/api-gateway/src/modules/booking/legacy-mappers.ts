@@ -123,6 +123,14 @@ export function bookingView(booking: any) {
     bookingStatus: booking.status.toLowerCase(),
     status: booking.status.toLowerCase(),
     bookingType: booking.type === "FIXED" ? "monthly" : "daily",
+    ...(booking.channel ? { channel: booking.channel } : {}),
+    ...(booking.guestPhone ? { guestPhone: booking.guestPhone } : {}),
+    ...(booking.checkedInAt ? { checkedInAt: booking.checkedInAt } : {}),
+    ...(booking.checkInNote ? { checkInNote: booking.checkInNote } : {}),
+    ...(booking.noShowAt ? { noShowAt: booking.noShowAt } : {}),
+    ...(booking.billImageFileId
+      ? { billImageFileId: booking.billImageFileId }
+      : {}),
     price: booking.totalPrice,
     createdAt: booking.createdAt,
     paymentMethod: "",
@@ -174,16 +182,25 @@ export function listQuery(query: any) {
   }
   if (query.status) {
     assert(
-      ["paid", "confirmed", "cancelled", "pending", "failed"].includes(
-        query.status,
-      ),
+      [
+        "paid",
+        "confirmed",
+        "cancelled",
+        "pending",
+        "failed",
+        "waiting_approval",
+        "checked_in",
+        "completed",
+        "no_show",
+      ].includes(query.status),
       "Trạng thái không hợp lệ",
     );
     if (["pending", "failed"].includes(query.status)) return null;
-    params.set(
-      "status",
-      query.status === "cancelled" ? "CANCELLED" : "CONFIRMED",
-    );
+    const mappedStatus =
+      query.status === "paid" || query.status === "confirmed"
+        ? "CONFIRMED"
+        : query.status.toUpperCase();
+    params.set("status", mappedStatus);
   }
   return params.toString();
 }
@@ -191,8 +208,10 @@ export function explicitFixed(body: any) {
   const parsed = z
     .object({
       centerId: uuid,
-      userId: z.string().min(1).max(128),
+      userId: z.string().min(1).max(128).optional(),
       userName: z.string().min(1).max(150),
+      guestPhone: z.string().min(8).max(20).optional(),
+      markPaid: z.boolean().optional(),
       bookings: z
         .array(
           z.object({ date: z.string(), courtId: uuid, timeslots: z.unknown() }),
@@ -220,8 +239,10 @@ export function explicitFixed(body: any) {
   assert(occurrences.length <= 60, "Tối đa 60 ngày");
   return {
     centerId: parsed.centerId,
-    userId: parsed.userId,
+    ...(parsed.userId ? { userId: parsed.userId } : {}),
     userName: parsed.userName,
+    ...(parsed.guestPhone ? { guestPhone: parsed.guestPhone } : {}),
+    ...(parsed.markPaid !== undefined ? { markPaid: parsed.markPaid } : {}),
     startDate: occurrences[0].date,
     endDate: occurrences.at(-1)!.date,
     weekdays: [
