@@ -1817,6 +1817,54 @@
         }
       }
     },
+    "/forgot-password": {
+      "post": {
+        "operationId": "forgotPassword",
+        "tags": ["Identity"],
+        "summary": "Request a one-time password reset link",
+        "security": [],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/auth/forgot-password",
+        "responses": {
+          "202": { "description": "Generic acceptance response" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "429": { "$ref": "#/components/responses/Error429" }
+        }
+      }
+    },
+    "/reset-password": {
+      "post": {
+        "operationId": "resetPassword",
+        "tags": ["Identity"],
+        "summary": "Reset password using one-time token and revoke active sessions",
+        "security": [],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/auth/reset-password",
+        "responses": {
+          "200": { "description": "Password reset succeeded" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "429": { "$ref": "#/components/responses/Error429" }
+        }
+      }
+    },
+    "/verify-password": {
+      "post": {
+        "operationId": "verifyPassword",
+        "tags": ["Identity"],
+        "summary": "Verify current password for sensitive operations (QR/PayOS changes)",
+        "security": [{ "BearerAuth": [] }],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/auth/verify-password",
+        "responses": {
+          "200": { "description": "Password verified" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" }
+        }
+      }
+    },
     "/centers/mine": {
       "get": {
         "operationId": "getMyManagedCenters",

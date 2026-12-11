@@ -428,6 +428,8 @@ export function CenterPaymentConfigModal({
   const [payosApiKey, setPayosApiKey] = useState("");
   const [payosChecksumKey, setPayosChecksumKey] = useState("");
   const [hasPayos, setHasPayos] = useState(false);
+  const [alreadyConfigured, setAlreadyConfigured] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -440,6 +442,8 @@ export function CenterPaymentConfigModal({
         setBankAccountName(cfg.bankAccountName || "");
         setPayosClientId(cfg.payosClientId || "");
         setHasPayos(cfg.hasPayosConfig);
+        setAlreadyConfigured(Boolean(cfg.configured));
+        setCurrentPassword("");
         setPayosApiKey("");
         setPayosChecksumKey("");
       })
@@ -467,6 +471,9 @@ export function CenterPaymentConfigModal({
           : {}),
         ...(mode === "PAYOS_AUTO" && payosChecksumKey.trim()
           ? { payosChecksumKey: payosChecksumKey.trim() }
+          : {}),
+        ...(alreadyConfigured && currentPassword
+          ? { currentPassword }
           : {}),
       });
       toast.success("Đã lưu cấu hình nhận tiền cụm sân");
@@ -590,6 +597,26 @@ export function CenterPaymentConfigModal({
                 onChange={(e) => setPayosChecksumKey(e.target.value)}
                 required={!hasPayos}
                 className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white"
+              />
+            </div>
+          )}
+
+          {alreadyConfigured && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+              <label
+                htmlFor="cfg-reauth-password"
+                className="block text-xs font-semibold text-amber-900"
+              >
+                Xác nhận mật khẩu đăng nhập để đổi cấu hình nhận tiền *
+              </label>
+              <input
+                id="cfg-reauth-password"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Nhập mật khẩu tài khoản của bạn"
+                className="w-full rounded-lg border border-amber-300 px-2.5 py-1.5 text-xs bg-white"
               />
             </div>
           )}

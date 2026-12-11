@@ -243,6 +243,78 @@ const routes: readonly ProxyRoute[] = [
     upstream: (p) => `/api/v1/centers/${p.centerId}/subscription/checkout`,
     auth: "required",
   },
+  {
+    method: "GET",
+    path: "/ad-campaigns/active",
+    upstream: () => "/api/v1/ad-campaigns/active",
+    auth: "none",
+  },
+  {
+    method: "GET",
+    path: "/ad-campaigns",
+    upstream: () => "/api/v1/ad-campaigns",
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/ad-campaigns",
+    upstream: () => "/api/v1/ad-campaigns",
+    auth: "required",
+  },
+  {
+    method: "PATCH",
+    path: "/ad-campaigns/:campaignId",
+    upstream: (p) => `/api/v1/ad-campaigns/${p.campaignId}`,
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/revenue/b2b",
+    upstream: () => "/api/v1/revenue/b2b",
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/centers/:centerId/reviews",
+    upstream: (p) => `/api/v1/centers/${p.centerId}/reviews`,
+    auth: "none",
+  },
+  {
+    method: "POST",
+    path: "/bookings/:bookingId/review",
+    upstream: (p) => `/api/v1/bookings/${p.bookingId}/review`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/reviews/:reviewId/reply",
+    upstream: (p) => `/api/v1/reviews/${p.reviewId}/reply`,
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/disputes/mine",
+    upstream: () => "/api/v1/disputes/mine",
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/disputes",
+    upstream: () => "/api/v1/disputes",
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/disputes",
+    upstream: () => "/api/v1/disputes",
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/disputes/:disputeId/resolve",
+    upstream: (p) => `/api/v1/disputes/${p.disputeId}/resolve`,
+    auth: "required",
+  },
 ];
 
 export function passPaymentRoutes(upstream: Upstream) {

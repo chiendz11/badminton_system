@@ -2777,6 +2777,189 @@
           "400": { "$ref": "#/components/responses/Error400" }
         }
       }
+    },
+    "/ad-campaigns/active": {
+      "get": {
+        "operationId": "listActiveAdCampaigns",
+        "summary": "Danh sách chiến dịch PR/Banner đang hiệu lực",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/ad-campaigns/active",
+        "x-public": true,
+        "security": [],
+        "responses": { "200": { "description": "Danh sách chiến dịch PR đang hiển thị" } }
+      }
+    },
+    "/ad-campaigns": {
+      "get": {
+        "operationId": "listAdCampaigns",
+        "summary": "Quản lý chiến dịch PR/Quảng cáo (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/ad-campaigns",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Danh sách chiến dịch" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      },
+      "post": {
+        "operationId": "createAdCampaign",
+        "summary": "Tạo chiến dịch PR/Quảng cáo có thu phí (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/ad-campaigns",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Đã tạo chiến dịch" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/ad-campaigns/{id}": {
+      "patch": {
+        "operationId": "updateAdCampaign",
+        "summary": "Cập nhật hoặc ghi nhận thanh toán chiến dịch PR (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/ad-campaigns/{campaignId}",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã cập nhật chiến dịch" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/revenue/b2b": {
+      "get": {
+        "operationId": "getB2bRevenueDashboard",
+        "summary": "Thống kê doanh thu B2B từ Gói SaaS và Phí PR/Quảng cáo (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/revenue/b2b",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Báo cáo doanh thu B2B" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/centers/{centerId}/reviews": {
+      "get": {
+        "operationId": "listCenterReviews",
+        "summary": "Xem đánh giá thực tế sau check-in của cụm sân",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/reviews",
+        "x-public": true,
+        "security": [],
+        "parameters": [
+          { "name": "centerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Danh sách đánh giá và điểm trung bình" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/bookings/{bookingId}/review": {
+      "post": {
+        "operationId": "createBookingReview",
+        "summary": "Người chơi gửi đánh giá sau khi check-in hoặc hoàn thành đơn đặt sân",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/review",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "bookingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "201": { "description": "Đã tạo đánh giá" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/reviews/{reviewId}/reply": {
+      "post": {
+        "operationId": "replyToCenterReview",
+        "summary": "Quản lý cơ sở phản hồi đánh giá khách hàng",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/reviews/{reviewId}/reply",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "reviewId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã lưu phản hồi" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/disputes/mine": {
+      "get": {
+        "operationId": "listMyDisputes",
+        "summary": "Danh sách khiếu nại sự cố do người dùng gửi",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/disputes/mine",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Danh sách khiếu nại cá nhân" },
+          "401": { "$ref": "#/components/responses/Error401" }
+        }
+      }
+    },
+    "/disputes": {
+      "post": {
+        "operationId": "submitDispute",
+        "summary": "Gửi báo cáo sự cố / khiếu nại (không duyệt QR, trùng lịch, lừa đảo pass sân...)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/disputes",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Đã tiếp nhận khiếu nại" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" }
+        }
+      },
+      "get": {
+        "operationId": "listAllDisputes",
+        "summary": "Danh sách khiếu nại toàn sàn (chỉ super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/disputes",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Danh sách khiếu nại" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/disputes/{id}/resolve": {
+      "post": {
+        "operationId": "resolveDispute",
+        "summary": "Super Admin xử lý khiếu nại và áp dụng chế tài (cảnh cáo hoặc tạm ẩn cụm sân)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/disputes/{disputeId}/resolve",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã xử lý khiếu nại" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
     }
   },
   "components": {

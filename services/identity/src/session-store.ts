@@ -156,5 +156,65 @@ export function createSessionStore(prisma: PrismaClient) {
         });
         return user;
       }),
+
+    createPasswordResetToken: async (
+      userId: string,
+      tokenHash: string,
+      expiresAt: Date,
+    ) => {
+      await prisma.$transaction(async (tx) => {
+        const now = new Date();
+        await tx.passwordResetToken.updateMany({
+          where: { userId, consumedAt: null },
+          data: { consumedAt: now },
+        });
+        await tx.passwordResetToken.create({
+          data: { tokenHash, userId, expiresAt },
+        });
+      });
+    },
+
+    consumePasswordResetToken: (tokenHash: string, passwordHash: string) =>
+      prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<
+          { tokenHash: string; userId: string }[]
+        >`SELECT "tokenHash", "userId" FROM "PasswordResetToken" WHERE "tokenHash" = ${tokenHash} FOR UPDATE`;
+        if (!rows.length) return null;
+        const token = await tx.passwordResetToken.findUnique({
+          where: { tokenHash },
+          select: { userId: true, expiresAt: true, consumedAt: true },
+        });
+        const now = new Date();
+        if (!token || token.consumedAt || token.expiresAt <= now) return null;
+
+        const user = await tx.user.findFirst({
+          where: {
+            id: token.userId,
+            isActive: true,
+            ...emailVerificationEligibility,
+          },
+          select: { id: true },
+        });
+        if (!user) return null;
+
+        await tx.passwordResetToken.update({
+          where: { tokenHash },
+          data: { consumedAt: now },
+        });
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            passwordHash,
+            mustChangePassword: false,
+            version: { increment: 1 },
+            authVersion: { increment: 1 },
+          },
+        });
+        await tx.session.updateMany({
+          where: { userId: user.id, revokedAt: null, expiresAt: { gt: now } },
+          data: { revokedAt: now },
+        });
+        return { userId: user.id };
+      }),
   };
 }

@@ -49,4 +49,10 @@ export class UpsertCenterPaymentConfigDto {
   @MinLength(8)
   @MaxLength(256)
   payosChecksumKey?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(72)
+  currentPassword?: string;
 }

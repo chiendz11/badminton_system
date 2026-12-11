@@ -143,6 +143,23 @@ export function identityRoutes(
     forward(req, res, "/api/auth/change-password"),
   );
 
+  router.post("/forgot-password", (req, res) =>
+    forward(
+      req,
+      res,
+      "/api/auth/forgot-password",
+      Math.max(config.timeout, 10_000),
+    ),
+  );
+
+  router.post("/reset-password", (req, res) =>
+    forward(req, res, "/api/auth/reset-password"),
+  );
+
+  router.post("/verify-password", (req, res) =>
+    forward(req, res, "/api/auth/verify-password"),
+  );
+
   router.get("/me", (req, res) => forward(req, res, "/api/auth/me"));
 
   return router;

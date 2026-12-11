@@ -213,4 +213,44 @@ export class IdentityClientService implements OnModuleDestroy {
       );
     }
   }
+
+  async verifyPassword(
+    authorization: string | undefined,
+    currentPassword: string,
+    requestId?: string,
+  ): Promise<void> {
+    if (!authorization) {
+      throw new UnauthorizedException("Thiếu token xác thực");
+    }
+    const baseUrl = this.identityBaseUrl();
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/api/auth/verify-password`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: authorization,
+          ...(requestId ? { "X-Request-Id": requestId } : {}),
+        },
+        body: JSON.stringify({ currentPassword }),
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      this.telemetry.logger.warn("identity.verify_password.unavailable");
+      throw new ServiceUnavailableException(
+        "Không thể xác minh mật khẩu với Identity",
+      );
+    }
+    if (response.status === 401) {
+      throw new UnauthorizedException("Mật khẩu xác nhận không đúng");
+    }
+    if (response.status === 400) {
+      throw new BadRequestException("Mật khẩu xác nhận không hợp lệ");
+    }
+    if (!response.ok) {
+      throw new ServiceUnavailableException(
+        "Identity không phản hồi khi xác minh mật khẩu",
+      );
+    }
+  }
 }

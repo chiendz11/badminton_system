@@ -117,12 +117,23 @@ export default function LoginModal({ isOpen, onClose, onSubmit }) {
             </button>
           </form>
           {!busy && (
-            <p className="mb-0 mt-4 text-center text-sm text-slate-600">
-              Chưa có tài khoản?{" "}
-              <Link to="/register" className="font-semibold text-emerald-800">
-                Đăng ký
-              </Link>
-            </p>
+            <div className="mb-0 mt-4 text-center text-sm text-slate-600 space-y-1.5">
+              <p className="m-0">
+                <Link
+                  to="/forgot-password"
+                  onClick={requestClose}
+                  className="font-medium text-emerald-700 hover:underline"
+                >
+                  Quên mật khẩu?
+                </Link>
+              </p>
+              <p className="m-0">
+                Chưa có tài khoản?{" "}
+                <Link to="/register" className="font-semibold text-emerald-800">
+                  Đăng ký
+                </Link>
+              </p>
+            </div>
           )}
         </section>
       </div>

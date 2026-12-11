@@ -50,6 +50,27 @@ export function mailpitSender(
   };
 }
 
+export function mailpitPasswordResetSender(
+  config: MailpitConfig,
+  request: typeof fetch = fetch,
+) {
+  return async (email: string, token: string): Promise<boolean> => {
+    const link = new URL("/reset-password", config.verificationPage.origin);
+    link.hash = new URLSearchParams({ token }).toString();
+    return deliver(
+      config,
+      request,
+      email,
+      "Đặt lại mật khẩu tài khoản Badminton System",
+      [
+        "Mở đường dẫn sau để đặt lại mật khẩu cho tài khoản của bạn.",
+        link.href,
+        "Đường dẫn có hiệu lực trong 30 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.",
+      ].join("\n\n"),
+    );
+  };
+}
+
 export function mailpitRoleNotice(
   config: MailpitConfig,
   request: typeof fetch = fetch,

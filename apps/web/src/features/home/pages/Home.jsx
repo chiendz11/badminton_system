@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import HowItWorks from "../ui/HowItWorks.jsx";
 import HeroBanner from "../ui/HeroBanner.jsx";
+import AdCampaignBanner from "../../trust/components/AdCampaignBanner";
 
 const Home = () => {
   return (
@@ -28,6 +29,8 @@ const Home = () => {
       </style>
 
       <HeroBanner />
+
+      <AdCampaignBanner />
 
       <div className="container mt-5">
         <div className="section-header text-center mb-4">

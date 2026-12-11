@@ -55,7 +55,13 @@ export class CentersController {
     @Param("id", uuid) id: string,
     @Body() data: UpsertCenterPaymentConfigDto,
   ) {
-    return this.service.upsertPaymentConfig(req.actor, id, data);
+    return this.service.upsertPaymentConfig(
+      req.actor,
+      id,
+      data,
+      req.headers.authorization,
+      req.requestId,
+    );
   }
   @Post(":id/publish")
   @UseGuards(AuthGuard)
