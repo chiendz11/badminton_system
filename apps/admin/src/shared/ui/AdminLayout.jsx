@@ -98,6 +98,13 @@ function AdminLayoutShell({ admin, logout }) {
                 <CalendarDays size={15} aria-hidden="true" />
                 <span>{isStaff ? "Lịch sân & Quầy" : "Lịch sân"}</span>
               </Link>
+              <Link
+                to="/social-sessions"
+                className={navLinkClass(location.pathname.startsWith("/social-sessions"))}
+              >
+                <Users size={15} aria-hidden="true" />
+                <span>Xé vé</span>
+              </Link>
               {!isStaff && (
                 <Link
                   to="/staff"

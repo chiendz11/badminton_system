@@ -17,6 +17,7 @@ import { PartnersModule } from "./modules/partners/partners.module";
 import { PricingModule } from "./modules/pricing/pricing.module";
 import { ReservationsModule } from "./modules/reservations/reservations.module";
 import { ReviewsModule } from "./modules/reviews/reviews.module";
+import { SocialSessionsModule } from "./modules/social-sessions/social-sessions.module";
 import { SubscriptionsModule } from "./modules/subscriptions/subscriptions.module";
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SubscriptionsModule } from "./modules/subscriptions/subscriptions.modul
     AdsModule,
     ReviewsModule,
     DisputesModule,
+    SocialSessionsModule,
     HealthModule,
   ],
   providers: [],

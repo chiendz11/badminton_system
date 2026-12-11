@@ -2960,6 +2960,187 @@
           "404": { "$ref": "#/components/responses/Error404" }
         }
       }
+    },
+    "/social-sessions": {
+      "get": {
+        "operationId": "listSocialSessions",
+        "summary": "Danh sách kèo xé vé / giao lưu theo đầu người (công khai hoặc lọc kèo của tôi)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions",
+        "security": [],
+        "responses": {
+          "200": { "description": "Danh sách kèo giao lưu" }
+        }
+      },
+      "post": {
+        "operationId": "createSocialSession",
+        "summary": "Tạo kèo xé vé / giao lưu mới (chủ sân khóa CourtBlock hoặc người chơi tạo từ Booking PAID)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Tạo kèo thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/social-sessions/reputation/{userId}": {
+      "get": {
+        "operationId": "getSocialSessionUserReputation",
+        "summary": "Thống kê uy tín giao lưu của người chơi (hoàn thành, no-show, hủy sát giờ)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/reputation/{userId}",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "userId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Hồ sơ uy tín giao lưu" },
+          "401": { "$ref": "#/components/responses/Error401" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}": {
+      "get": {
+        "operationId": "getSocialSession",
+        "summary": "Chi tiết kèo giao lưu, danh sách thành viên và QR thanh toán (nếu đã tham gia)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}",
+        "security": [],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Chi tiết kèo giao lưu" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}/join": {
+      "post": {
+        "operationId": "joinSocialSession",
+        "summary": "Đăng ký tham gia kèo (giữ suất 15 phút nếu PREPAID_QR hoặc CONFIRMED nếu PAY_AT_COURT)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}/join",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "201": { "description": "Tham gia thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}/cancel-participation": {
+      "post": {
+        "operationId": "cancelSocialParticipation",
+        "summary": "Tự hủy suất giao lưu (chặn hoàn tiền nếu đã thanh toán QR; ghi lateCancel nếu sát giờ)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}/cancel-participation",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã hủy suất" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}/participants/{participantId}/confirm-payment": {
+      "post": {
+        "operationId": "confirmSocialParticipantPayment",
+        "summary": "Host/Staff xác nhận đã nhận chuyển khoản QR cho thành viên",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}/participants/{participantId}/confirm-payment",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "participantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã xác nhận thanh toán" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}/participants/{participantId}/check-in": {
+      "post": {
+        "operationId": "checkInSocialParticipant",
+        "summary": "Host/Staff check-in thành viên vào sân (tùy chọn markPaid khi thu tại sân)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}/participants/{participantId}/check-in",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "participantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã check-in" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}/participants/{participantId}/no-show": {
+      "post": {
+        "operationId": "markSocialParticipantNoShow",
+        "summary": "Host/Staff đánh dấu thành viên vắng mặt (cộng vào lịch sử no-show)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}/participants/{participantId}/no-show",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "participantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã đánh dấu NO_SHOW" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}/complete": {
+      "post": {
+        "operationId": "completeSocialSession",
+        "summary": "Đánh dấu hoàn thành buổi giao lưu",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}/complete",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã hoàn thành buổi giao lưu" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
+    },
+    "/social-sessions/{sessionId}/cancel": {
+      "post": {
+        "operationId": "cancelSocialSession",
+        "summary": "Hủy buổi giao lưu và giải phóng CourtBlock (nếu do chủ sân mở)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/social-sessions/{sessionId}/cancel",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã hủy buổi giao lưu" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      }
     }
   },
   "components": {

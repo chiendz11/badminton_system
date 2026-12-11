@@ -33,6 +33,13 @@ export function conversationLabel(conversation, me, passPost, names = {}) {
     }
     return { title: peerName || `Người dùng ${shortId(peer)}`, subtitle: "Pass sân" };
   }
+  if (conversation.type === "SOCIAL_SESSION") {
+    const count = (conversation.members || conversation.memberUserIds || []).length;
+    return {
+      title: conversation.title || `Kèo giao lưu ${shortId(conversation.contextId)}`,
+      subtitle: `Nhóm giao lưu · ${count} thành viên`,
+    };
+  }
   return { title: peerName || `Bạn bè ${shortId(peer)}`, subtitle: "Tin nhắn riêng" };
 }
 

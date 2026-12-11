@@ -21,6 +21,15 @@ export async function openPassConversation(postId, idempotencyKey = newIdempoten
   return data;
 }
 
+export async function openSocialSessionConversation(sessionId, idempotencyKey = newIdempotencyKey()) {
+  const { data } = await http.post(
+    "/api/social/conversations",
+    { type: "SOCIAL_SESSION", sessionId },
+    { headers: { "Idempotency-Key": idempotencyKey } },
+  );
+  return data;
+}
+
 export async function openPrivateConversation(peerUserId, idempotencyKey = newIdempotencyKey()) {
   const { data } = await http.post(
     "/api/social/conversations",

@@ -209,6 +209,16 @@ const Header = () => {
 
                 <li>
                   <Link
+                    to="/social-sessions"
+                    onClick={closeMenu}
+                    className={navLinkClass}
+                  >
+                    Giao lưu
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
                     to="/partner"
                     onClick={closeMenu}
                     className={navLinkClass}

@@ -52,6 +52,9 @@ const B2bRevenueAndAdsPage = lazy(
 const DisputesPage = lazy(
   () => import("../features/partner/pages/DisputesPage"),
 );
+const SocialSessionsAdminPage = lazy(
+  () => import("../features/social-sessions/pages/SocialSessionsAdminPage"),
+);
 const ForgotPasswordPage = lazy(
   () => import("../features/identity/pages/ForgotPasswordPage"),
 );
@@ -115,6 +118,10 @@ export default function App() {
                   element={<B2bRevenueAndAdsPage />}
                 />
                 <Route path="/disputes" element={<DisputesPage />} />
+                <Route
+                  path="/social-sessions"
+                  element={<SocialSessionsAdminPage />}
+                />
                 <Route
                   path="/create-fixed-booking"
                   element={<CreateFixedBooking />}

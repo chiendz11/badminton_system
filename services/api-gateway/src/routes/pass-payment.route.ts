@@ -315,6 +315,77 @@ const routes: readonly ProxyRoute[] = [
     upstream: (p) => `/api/v1/disputes/${p.disputeId}/resolve`,
     auth: "required",
   },
+  {
+    method: "GET",
+    path: "/social-sessions",
+    upstream: () => "/api/v1/social-sessions",
+    auth: "optional",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions",
+    upstream: () => "/api/v1/social-sessions",
+    auth: "required",
+  },
+  // Must appear before /social-sessions/:sessionId
+  {
+    method: "GET",
+    path: "/social-sessions/reputation/:userId",
+    upstream: (p) => `/api/v1/social-sessions/reputation/${p.userId}`,
+    auth: "required",
+  },
+  {
+    method: "GET",
+    path: "/social-sessions/:sessionId",
+    upstream: (p) => `/api/v1/social-sessions/${p.sessionId}`,
+    auth: "optional",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions/:sessionId/join",
+    upstream: (p) => `/api/v1/social-sessions/${p.sessionId}/join`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions/:sessionId/cancel-participation",
+    upstream: (p) =>
+      `/api/v1/social-sessions/${p.sessionId}/cancel-participation`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions/:sessionId/participants/:participantId/confirm-payment",
+    upstream: (p) =>
+      `/api/v1/social-sessions/${p.sessionId}/participants/${p.participantId}/confirm-payment`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions/:sessionId/participants/:participantId/check-in",
+    upstream: (p) =>
+      `/api/v1/social-sessions/${p.sessionId}/participants/${p.participantId}/check-in`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions/:sessionId/participants/:participantId/no-show",
+    upstream: (p) =>
+      `/api/v1/social-sessions/${p.sessionId}/participants/${p.participantId}/no-show`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions/:sessionId/complete",
+    upstream: (p) => `/api/v1/social-sessions/${p.sessionId}/complete`,
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/social-sessions/:sessionId/cancel",
+    upstream: (p) => `/api/v1/social-sessions/${p.sessionId}/cancel`,
+    auth: "required",
+  },
 ];
 
 export function passPaymentRoutes(upstream: Upstream) {
