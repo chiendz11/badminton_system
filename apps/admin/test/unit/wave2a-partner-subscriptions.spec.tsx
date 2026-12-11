@@ -110,10 +110,12 @@ describe("Wave 2A Admin UI: Partner Applications & SaaS Subscriptions", () => {
       <MemoryRouter>
         <QueryClientProvider client={makeClient()}>
           <SessionContext.Provider
-            value={{
-              admin: { userId: "admin-1", role: "super_admin", name: "Super" },
-              loading: false,
-            }}
+            value={
+              {
+                admin: { userId: "admin-1", role: "super_admin", name: "Super" },
+                loading: false,
+              } as never
+            }
           >
             <PartnerApplicationsPage />
           </SessionContext.Provider>
@@ -237,10 +239,12 @@ describe("Wave 2A Admin UI: Partner Applications & SaaS Subscriptions", () => {
       <MemoryRouter>
         <QueryClientProvider client={makeClient()}>
           <SessionContext.Provider
-            value={{
-              admin: { userId: "mgr-1", role: "center_manager", name: "Chủ sân" },
-              loading: false,
-            }}
+            value={
+              {
+                admin: { userId: "mgr-1", role: "center_manager", name: "Chủ sân" },
+                loading: false,
+              } as never
+            }
           >
             <BranchContext.Provider
               value={{
