@@ -50,6 +50,9 @@ const ForgotPassword = lazy(
 const ResetPassword = lazy(
   () => import("../features/identity/pages/ResetPasswordPage"),
 );
+const SocialSessions = lazy(
+  () => import("../features/social-sessions/pages/SocialSessionsPage"),
+);
 
 export default function App() {
   return (
@@ -81,6 +84,16 @@ export default function App() {
               element={<Profile />}
             />
             <Route path="/pass-market" element={<PassMarket />} />
+            <Route
+              path="/social-sessions"
+              element={
+                <>
+                  <Header />
+                  <SocialSessions />
+                  <Footer />
+                </>
+              }
+            />
             <Route path="/messages" element={<Messages />} />
             <Route path="/messages/:conversationId" element={<Messages />} />
             <Route path="/notifications" element={<Notifications />} />

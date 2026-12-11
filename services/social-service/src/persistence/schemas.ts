@@ -34,7 +34,7 @@ export const FriendshipSchema = new Schema<FriendshipDoc>(
 FriendshipSchema.index({ requesterUserId: 1, createdAt: -1, id: -1 });
 FriendshipSchema.index({ targetUserId: 1, createdAt: -1, id: -1 });
 
-export const CONVERSATION_TYPES = ["PRIVATE", "PASS_BOOKING"] as const;
+export const CONVERSATION_TYPES = ["PRIVATE", "PASS_BOOKING", "SOCIAL_SESSION"] as const;
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
 export const PASS_POST_STATUSES = ["ACTIVE", "SOLD", "CANCELLED", "EXPIRED"] as const;
 export type PassPostStatus = (typeof PASS_POST_STATUSES)[number];
@@ -42,8 +42,9 @@ export type PassPostStatus = (typeof PASS_POST_STATUSES)[number];
 export interface ConversationDoc {
   id: string;
   type: ConversationType;
-  /** postId for PASS_BOOKING, null for PRIVATE. */
+  /** postId for PASS_BOOKING, sessionId for SOCIAL_SESSION, null for PRIVATE. */
   contextId: string | null;
+  title?: string | null;
   participants: string[];
   pairKey: string;
   sellerUserId: string | null;
@@ -60,6 +61,7 @@ export const ConversationSchema = new Schema<ConversationDoc>(
     id: { type: String, required: true, unique: true },
     type: { type: String, required: true, enum: CONVERSATION_TYPES },
     contextId: { type: String, default: null },
+    title: { type: String, default: null },
     participants: { type: [String], required: true },
     pairKey: { type: String, required: true },
     sellerUserId: { type: String, default: null },

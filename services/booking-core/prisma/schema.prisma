@@ -123,6 +123,36 @@ enum DisputeActionTaken {
   SUSPEND_CENTER
   WARN_USER
 }
+enum SocialSessionHostType {
+  CENTER
+  PLAYER
+}
+enum SocialSessionPaymentMode {
+  PREPAID_QR
+  PAY_AT_COURT
+}
+enum SocialSessionStatus {
+  OPEN
+  FULL
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+enum SocialParticipantGender {
+  MALE
+  FEMALE
+}
+enum SocialParticipantStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CHECKED_IN
+  CANCELLED
+  NO_SHOW
+}
+enum SocialParticipantPaymentStatus {
+  UNPAID
+  PAID
+}
 model Center {
   id String @id @default(uuid()) @db.Uuid
   managerId String
@@ -151,6 +181,7 @@ model Center {
   adCampaigns AdCampaign[]
   reviews CenterReview[]
   disputes Dispute[]
+  socialSessions SocialSession[]
   @@index([managerId])
 }
 model Court {
@@ -242,6 +273,7 @@ model Booking {
   passTransfers PassTransfer[]
   review CenterReview?
   disputes Dispute[]
+  socialSession SocialSession?
   @@index([ownerUserId])
 }
 model BookingReminder {
@@ -567,4 +599,62 @@ model Dispute {
   @@index([status,createdAt])
   @@index([reporterUserId,createdAt])
   @@index([centerId,status])
+}
+model SocialSession {
+  id String @id @default(uuid()) @db.Uuid
+  hostType SocialSessionHostType
+  hostUserId String
+  hostDisplayName String
+  centerId String @db.Uuid
+  center Center @relation(fields:[centerId],references:[id],onDelete:Cascade)
+  bookingId String? @unique @db.Uuid
+  booking Booking? @relation(fields:[bookingId],references:[id],onDelete:SetNull)
+  courtBlockIds String[] @default([])
+  courtNames String[]
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  title String
+  description String?
+  skillLevel String @default("ALL")
+  maxPlayers Int
+  reservedSpots Int @default(0)
+  feeMale Int
+  feeFemale Int
+  paymentMode SocialSessionPaymentMode
+  hostQrBankCode String?
+  hostQrAccountNumber String?
+  hostQrAccountName String?
+  hostQrImageUrl String?
+  freeCancelBeforeHours Int @default(6)
+  status SocialSessionStatus @default(OPEN)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  participants SocialParticipant[]
+  @@index([status,startsAt])
+  @@index([centerId,startsAt])
+  @@index([hostUserId,createdAt])
+}
+model SocialParticipant {
+  id String @id @default(uuid()) @db.Uuid
+  sessionId String @db.Uuid
+  session SocialSession @relation(fields:[sessionId],references:[id],onDelete:Cascade)
+  userId String
+  displayName String
+  phone String?
+  gender SocialParticipantGender
+  spotsCount Int @default(1)
+  totalFee Int
+  status SocialParticipantStatus
+  paymentStatus SocialParticipantPaymentStatus @default(UNPAID)
+  paymentExpiresAt DateTime? @db.Timestamptz(3)
+  paymentConfirmedAt DateTime? @db.Timestamptz(3)
+  checkedInAt DateTime? @db.Timestamptz(3)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  lateCancel Boolean @default(false)
+  note String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([sessionId,userId])
+  @@index([userId,status])
+  @@index([sessionId,status,paymentExpiresAt])
 }
