@@ -881,6 +881,7 @@
               "type": "string",
               "enum": [
                 "user",
+                "staff",
                 "center_manager",
                 "super_admin"
               ]
@@ -1533,6 +1534,7 @@
               "type": "string",
               "enum": [
                 "user",
+                "staff",
                 "center_manager",
                 "super_admin"
               ]
@@ -1764,6 +1766,282 @@
         "x-delivery-status": "implemented",
         "x-implementation-status": "implemented"
       }
+    },
+    "/change-password": {
+      "post": {
+        "operationId": "changePassword",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Change password for the current authenticated user",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/auth/change-password",
+        "servers": [
+          {
+            "url": "http://identity:8084/api/auth"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password updated and new session issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          }
+        }
+      }
+    },
+    "/centers/mine": {
+      "get": {
+        "operationId": "getMyManagedCenters",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List centers managed or assigned to the current operator",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/identity/centers/mine",
+        "responses": {
+          "200": {
+            "description": "Managed/assigned centers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCentersResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          }
+        }
+      }
+    },
+    "/staff": {
+      "get": {
+        "operationId": "listStaff",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List staff accounts for managed centers",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/identity/staff",
+        "parameters": [
+          {
+            "name": "centerId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "isActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 150
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staff list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createStaff",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Create a staff account scoped to one managed center",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/identity/staff",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Staff created with mustChangePassword=true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/staff/{userId}": {
+      "patch": {
+        "operationId": "updateStaff",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Update or soft-lock a staff account",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/identity/staff/{userId}",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1838,6 +2116,7 @@
             "type": "string",
             "enum": [
               "user",
+              "staff",
               "center_manager",
               "super_admin"
             ]
@@ -1929,6 +2208,13 @@
             "minLength": 1,
             "maxLength": 128,
             "writeOnly": true
+          },
+          "portal": {
+            "type": "string",
+            "enum": [
+              "web",
+              "admin"
+            ]
           }
         },
         "required": [
@@ -1965,6 +2251,7 @@
             "type": "string",
             "enum": [
               "user",
+              "staff",
               "center_manager",
               "super_admin"
             ]
@@ -2091,6 +2378,7 @@
             "type": "string",
             "enum": [
               "user",
+              "staff",
               "center_manager",
               "super_admin"
             ]
@@ -2113,6 +2401,23 @@
           "notificationEmailSent": {
             "type": "boolean",
             "description": "Present on manager demotion. False means revocation succeeded and the administrator needs to deliver the notice manually."
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "staffCenterId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "managedCenterIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
@@ -2171,6 +2476,7 @@
             "type": "string",
             "enum": [
               "user",
+              "staff",
               "center_manager",
               "super_admin"
             ]
@@ -2189,6 +2495,23 @@
           },
           "isVerified": {
             "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "staffCenterId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "managedCenterIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
@@ -2252,6 +2575,7 @@
             "type": "string",
             "enum": [
               "user",
+              "staff",
               "center_manager",
               "super_admin"
             ]
@@ -2317,12 +2641,23 @@
             "type": "string",
             "enum": [
               "user",
+              "staff",
               "center_manager",
               "super_admin"
             ]
           },
           "name": {
             "type": "string"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "staffCenterId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
@@ -2355,6 +2690,162 @@
           "role",
           "isVerified",
           "verificationEmailSent"
+        ],
+        "additionalProperties": false
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "writeOnly": true
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 72,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "additionalProperties": false
+      },
+      "MyCentersResponse": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "staff",
+              "center_manager",
+              "super_admin"
+            ]
+          },
+          "managedCenterIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "staffCenterId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "role",
+          "managedCenterIds",
+          "staffCenterId"
+        ],
+        "additionalProperties": false
+      },
+      "CreateStaffRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\+?[0-9 ()-]{3,32}$",
+            "maxLength": 32
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 72,
+            "writeOnly": true
+          },
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "password",
+          "centerId"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateStaffRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\+?[0-9 ()-]{3,32}$",
+            "maxLength": 32
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "StaffResponse": {
+        "type": "object",
+        "properties": {
+          "staff": {
+            "$ref": "#/components/schemas/DirectoryUser"
+          }
+        },
+        "required": [
+          "staff"
+        ],
+        "additionalProperties": false
+      },
+      "StaffListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryUser"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "additionalProperties": false
       }

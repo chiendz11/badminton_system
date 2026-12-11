@@ -26,7 +26,10 @@ export function createSessionStore(prisma: PrismaClient) {
             isActive: true,
             ...emailVerificationEligibility,
           },
-          include: { profile: true },
+          include: {
+            profile: true,
+            staffAssignment: { select: { centerId: true, active: true } },
+          },
         });
         if (!user) throw Error("Account is unavailable");
         await tx.session.create({
@@ -93,7 +96,9 @@ export function createSessionStore(prisma: PrismaClient) {
               email: true,
               role: true,
               authVersion: true,
+              mustChangePassword: true,
               profile: { select: { name: true } },
+              staffAssignment: { select: { centerId: true, active: true } },
             },
           });
           if (!user) return null;
@@ -113,5 +118,43 @@ export function createSessionStore(prisma: PrismaClient) {
         },
         { isolationLevel: "ReadCommitted" },
       ),
+
+    changePassword: (userId: string, passwordHash: string) =>
+      prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+        const current = await tx.user.findFirst({
+          where: {
+            id: userId,
+            isActive: true,
+            ...emailVerificationEligibility,
+          },
+          select: { id: true },
+        });
+        if (!current) return null;
+        const now = new Date();
+        const user = await tx.user.update({
+          where: { id: userId },
+          data: {
+            passwordHash,
+            mustChangePassword: false,
+            version: { increment: 1 },
+            authVersion: { increment: 1 },
+          },
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            authVersion: true,
+            mustChangePassword: true,
+            profile: { select: { name: true } },
+            staffAssignment: { select: { centerId: true, active: true } },
+          },
+        });
+        await tx.session.updateMany({
+          where: { userId, revokedAt: null, expiresAt: { gt: now } },
+          data: { revokedAt: now },
+        });
+        return user;
+      }),
   };
 }

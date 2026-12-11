@@ -10,15 +10,23 @@ export interface AuthUser {
   id: string;
   email: string;
   passwordHash: string | null;
-  role: "user" | "center_manager" | "super_admin";
+  role: "user" | "staff" | "center_manager" | "super_admin";
   isActive: boolean;
   isVerified: boolean;
   authVersion: number;
+  mustChangePassword?: boolean;
   profile: { name: string } | null;
+  staffAssignment?: { centerId: string; active: boolean } | null;
 }
 type SessionUser = Pick<
   AuthUser,
-  "id" | "email" | "role" | "profile" | "authVersion"
+  | "id"
+  | "email"
+  | "role"
+  | "profile"
+  | "authVersion"
+  | "mustChangePassword"
+  | "staffAssignment"
 >;
 
 export interface UserStore {
@@ -34,6 +42,10 @@ export interface UserStore {
     replacementHash: string,
   ): Promise<{ user: SessionUser; expiresAt: Date } | null>;
   revokeSession(tokenHash: string): Promise<void>;
+  changePassword?(
+    userId: string,
+    passwordHash: string,
+  ): Promise<SessionUser | null>;
 }
 
 const refreshLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -42,6 +54,10 @@ const publicUser = (user: SessionUser) => ({
   email: user.email,
   role: user.role,
   name: user.profile?.name || user.email,
+  mustChangePassword: Boolean(user.mustChangePassword),
+  ...(user.staffAssignment?.active
+    ? { staffCenterId: user.staffAssignment.centerId }
+    : {}),
 });
 function hashRefreshToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -113,7 +129,11 @@ function respondWithSession(
   res.json({ accessToken, tokenType: "Bearer", expiresIn, profile });
 }
 
-export function authRouter(store: UserStore, config: IdentityConfig) {
+export function authRouter(
+  store: UserStore,
+  config: IdentityConfig,
+  onAccountChanged?: (userId: string) => Promise<void>,
+) {
   const router = Router();
   const dummyHash = hash("unused-password-for-timing", 12);
   router.use((_req, res, next) => {
@@ -130,8 +150,9 @@ export function authRouter(store: UserStore, config: IdentityConfig) {
       message: { message: "Quá nhiều lần đăng nhập. Thử lại sau." },
     }),
     async (req, res) => {
-      const { email, password } = req.body || {};
+      const { email, password, portal } = req.body || {};
       if (
+        (portal !== undefined && portal !== "web" && portal !== "admin") ||
         typeof email !== "string" ||
         email.length > 254 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
@@ -157,6 +178,19 @@ export function authRouter(store: UserStore, config: IdentityConfig) {
         res.status(401).json({ message: "Email hoặc mật khẩu không đúng" });
         return;
       }
+      if (portal === "web" && user.role !== "user") {
+        res.status(403).json({
+          message:
+            "Tài khoản quản trị/nhân viên vui lòng đăng nhập tại cổng Quản trị.",
+        });
+        return;
+      }
+      if (portal === "admin" && user.role === "user") {
+        res.status(403).json({
+          message: "Tài khoản người chơi không có quyền truy cập cổng Quản trị.",
+        });
+        return;
+      }
       const refreshToken = randomBytes(32).toString("base64url");
       const expiresAt = new Date(Date.now() + refreshLifetimeMs);
       const sessionUser = await store.createSession(
@@ -168,6 +202,65 @@ export function authRouter(store: UserStore, config: IdentityConfig) {
         res,
         config,
         sessionUser ?? user,
+        refreshToken,
+        expiresAt,
+      );
+    },
+  );
+
+  router.post(
+    "/change-password",
+    requireUser(config, store.byId),
+    async (req, res) => {
+      const actor = res.locals.actor as AuthUser;
+      const { currentPassword, newPassword } = req.body || {};
+      if (
+        typeof currentPassword !== "string" ||
+        !currentPassword.length ||
+        Buffer.byteLength(currentPassword, "utf8") > 72 ||
+        typeof newPassword !== "string" ||
+        [...newPassword].length < 8 ||
+        Buffer.byteLength(newPassword, "utf8") > 72 ||
+        /\s/.test(newPassword) ||
+        newPassword === currentPassword
+      ) {
+        res.status(400).json({
+          message:
+            "Mật khẩu mới phải từ 8–72 ký tự, không chứa khoảng trắng và khác mật khẩu hiện tại",
+        });
+        return;
+      }
+      if (
+        !actor.passwordHash ||
+        !(await compare(currentPassword, actor.passwordHash))
+      ) {
+        res.status(401).json({ message: "Mật khẩu hiện tại không đúng" });
+        return;
+      }
+      if (!store.changePassword) {
+        res.status(501).json({ message: "Chức năng đổi mật khẩu chưa khả dụng" });
+        return;
+      }
+      const updated = await store.changePassword(
+        actor.id,
+        await hash(newPassword, 12),
+      );
+      if (!updated) {
+        res.status(401).json({ message: "Tài khoản không khả dụng" });
+        return;
+      }
+      await onAccountChanged?.(actor.id).catch(() => undefined);
+      const refreshToken = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(Date.now() + refreshLifetimeMs);
+      const sessionUser = await store.createSession(
+        updated.id,
+        hashRefreshToken(refreshToken),
+        expiresAt,
+      );
+      respondWithSession(
+        res,
+        config,
+        sessionUser ?? updated,
         refreshToken,
         expiresAt,
       );

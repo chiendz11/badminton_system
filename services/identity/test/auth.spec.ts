@@ -699,3 +699,90 @@ describe("strict email verification", () => {
       .expect(401);
   });
 });
+
+describe("portal separation and mandatory first-login password change", () => {
+  it("blocks admin/staff accounts on portal=web and player accounts on portal=admin", async () => {
+    for (const role of ["staff", "center_manager", "super_admin"] as const) {
+      await request(app({ ...user, role }))
+        .post("/api/auth/login")
+        .send({ email: user.email, password: "example-password", portal: "web" })
+        .expect(403);
+    }
+    await request(app({ ...user, role: "user" }))
+      .post("/api/auth/login")
+      .send({ email: user.email, password: "example-password", portal: "admin" })
+      .expect(403);
+    const staffLogin = await request(
+      app({
+        ...user,
+        role: "staff",
+        mustChangePassword: true,
+        staffAssignment: { centerId: "ba0d0000-0000-4000-8000-000000000010", active: true },
+      }),
+    )
+      .post("/api/auth/login")
+      .send({ email: user.email, password: "example-password", portal: "admin" })
+      .expect(200);
+    expect(staffLogin.body.profile).toMatchObject({
+      role: "staff",
+      mustChangePassword: true,
+      staffCenterId: "ba0d0000-0000-4000-8000-000000000010",
+    });
+  });
+
+  it("clears mustChangePassword, increments authVersion, invalidates cache, and issues fresh tokens on /change-password", async () => {
+    let current = {
+      ...user,
+      role: "staff" as const,
+      mustChangePassword: true,
+      staffAssignment: { centerId: "ba0d0000-0000-4000-8000-000000000010", active: true },
+    };
+    const invalidated = vi.fn(async () => {});
+    const server = createApp(
+      async () => {},
+      authRouter(
+        {
+          byEmail: async () => current,
+          byId: async () => current,
+          createSession: async () => current,
+          rotateSession: async () => null,
+          revokeSession: async () => {},
+          changePassword: async (_id, passwordHash) => {
+            current = {
+              ...current,
+              passwordHash,
+              mustChangePassword: false,
+              authVersion: current.authVersion + 1,
+            };
+            return current;
+          },
+        },
+        config,
+        invalidated,
+      ),
+    );
+
+    const initial = await request(server)
+      .post("/api/auth/login")
+      .send({ email: user.email, password: "example-password", portal: "admin" })
+      .expect(200);
+
+    await request(server)
+      .post("/api/auth/change-password")
+      .auth(initial.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "wrong-password", newPassword: "StaffSecret1!" })
+      .expect(401);
+
+    const changed = await request(server)
+      .post("/api/auth/change-password")
+      .auth(initial.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "example-password", newPassword: "StaffSecret1!" })
+      .expect(200);
+
+    expect(changed.body.profile.mustChangePassword).toBe(false);
+    expect(invalidated).toHaveBeenCalledWith(user.id);
+    const claims = jwt.verify(changed.body.accessToken, keys.publicKey) as jwt.JwtPayload;
+    expect(claims.authVersion).toBe(1);
+    expect(await compare("StaffSecret1!", current.passwordHash!)).toBe(true);
+  });
+});

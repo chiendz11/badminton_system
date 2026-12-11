@@ -126,7 +126,7 @@ class JwtVerifier:
                 or data["aud"] != self.config.jwt_audience
                 or not isinstance(sub, str)
                 or not 1 <= len(sub) <= 128
-                or role not in {"user", "center_manager", "super_admin"}
+                or role not in {"user", "staff", "center_manager", "super_admin"}
                 or type(points) is not int
                 or not 0 <= points <= 2**53 - 1
                 or type(version) is not int

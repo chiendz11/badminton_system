@@ -95,7 +95,9 @@ export function identityRoutes(
 
       if (
         response.status === 200 &&
-        (path === "/api/auth/login" || path === "/api/auth/refresh")
+        (path === "/api/auth/login" ||
+          path === "/api/auth/refresh" ||
+          path === "/api/auth/change-password")
       ) {
         forwardRefreshCookie(res, response.headers);
       }
@@ -137,6 +139,10 @@ export function identityRoutes(
     forward(req, res, "/api/auth/resend-verification"),
   );
 
+  router.post("/change-password", (req, res) =>
+    forward(req, res, "/api/auth/change-password"),
+  );
+
   router.get("/me", (req, res) => forward(req, res, "/api/auth/me"));
 
   return router;
@@ -150,6 +156,10 @@ export function identityManagementRoutes(
   const allowed = [
     { method: "GET", pattern: /^\/me$/ },
     { method: "PATCH", pattern: /^\/me$/ },
+    { method: "GET", pattern: /^\/centers\/mine$/ },
+    { method: "GET", pattern: /^\/staff$/ },
+    { method: "POST", pattern: /^\/staff$/ },
+    { method: "PATCH", pattern: /^\/staff\/[0-9a-f-]{36}$/i },
     { method: "GET", pattern: /^\/users$/ },
     { method: "PATCH", pattern: /^\/users\/[0-9a-f-]{36}\/status$/i },
     { method: "PUT", pattern: /^\/users\/[0-9a-f-]{36}\/role$/i },
@@ -178,7 +188,7 @@ export function identityManagementRoutes(
         {
           method: req.method,
           headers,
-          body: ["PATCH", "PUT"].includes(req.method)
+          body: ["POST", "PATCH", "PUT"].includes(req.method)
             ? JSON.stringify(req.body ?? {})
             : undefined,
           signal: AbortSignal.timeout(

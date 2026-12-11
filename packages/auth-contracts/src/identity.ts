@@ -6,6 +6,49 @@ export interface IdentityAccount {
   isActive: boolean;
   isVerified: boolean;
   authVersion: number;
+  mustChangePassword?: boolean;
+  staffCenterId?: string | null;
+  managedCenterIds?: string[];
+}
+
+export function isValidIdentityAccount(
+  value: unknown,
+  expectedUserId: string,
+): value is IdentityAccount {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const user = value as Record<string, unknown>;
+  if (
+    user.userId !== expectedUserId ||
+    typeof user.role !== "string" ||
+    !ROLES.includes(user.role as Role) ||
+    typeof user.isActive !== "boolean" ||
+    typeof user.isVerified !== "boolean" ||
+    !Number.isSafeInteger(user.authVersion) ||
+    (user.authVersion as number) < 0
+  ) {
+    return false;
+  }
+  if (
+    user.mustChangePassword !== undefined &&
+    typeof user.mustChangePassword !== "boolean"
+  ) {
+    return false;
+  }
+  if (
+    user.staffCenterId !== undefined &&
+    user.staffCenterId !== null &&
+    typeof user.staffCenterId !== "string"
+  ) {
+    return false;
+  }
+  if (
+    user.managedCenterIds !== undefined &&
+    (!Array.isArray(user.managedCenterIds) ||
+      !user.managedCenterIds.every((id) => typeof id === "string"))
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export class IdentityLookupError extends Error {
@@ -51,17 +94,8 @@ export async function readIdentityAccount(
     if (response.status === 404 || response.status === 400)
       throw new IdentityLookupError(401);
     if (!response.ok) throw new IdentityLookupError(503);
-    const user = (await response.json()) as IdentityAccount;
-    if (
-      !user ||
-      user.userId !== userId ||
-      !ROLES.includes(user.role) ||
-      typeof user.isActive !== "boolean" ||
-      typeof user.isVerified !== "boolean" ||
-      !Number.isSafeInteger(user.authVersion) ||
-      user.authVersion < 0
-    )
-      throw new IdentityLookupError(503);
+    const user: unknown = await response.json();
+    if (!isValidIdentityAccount(user, userId)) throw new IdentityLookupError(503);
     return user;
   } catch (error) {
     if (error instanceof IdentityLookupError) throw error;

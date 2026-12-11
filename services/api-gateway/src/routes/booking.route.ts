@@ -6,7 +6,8 @@ import { GatewayError } from "../middleware/http-errors";
 import { BookingAdapter } from "../modules/booking/booking-adapter";
 export function bookingRoutes(adapter: BookingAdapter) {
   const router = Router(),
-    all = authorize(["user", "center_manager", "super_admin"]),
+    all = authorize(["user", "staff", "center_manager", "super_admin"]),
+    staffOrManage = authorize(["staff", "center_manager", "super_admin"]),
     manage = authorize(["center_manager", "super_admin"]);
   const json =
     (work: (req: Request) => Promise<unknown>) => async (req: any, res: any) =>
@@ -17,7 +18,7 @@ export function bookingRoutes(adapter: BookingAdapter) {
   );
   router.get(
     "/booking/bookings",
-    manage,
+    staffOrManage,
     json((req) => adapter.list(req, true)),
   );
   router.post(

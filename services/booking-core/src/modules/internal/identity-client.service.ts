@@ -2,10 +2,13 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  type OnModuleDestroy,
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
 import {
+  createCachedIdentityLookup,
+  createRedisIdentityCache,
   readIdentityAccount,
   configuredM2m,
   createM2mTokenClient,
@@ -13,12 +16,15 @@ import {
   M2M_SCOPES,
   IdentityLookupError,
   type IdentityAccount,
+  type IdentityCache,
 } from "@badminton/auth-contracts";
 import { Telemetry } from "../../common/observability/telemetry";
 
 @Injectable()
-export class IdentityClientService {
+export class IdentityClientService implements OnModuleDestroy {
   private readonly getIdentityToken?: () => Promise<string>;
+  private readonly cache?: IdentityCache;
+  private readonly cachedLookup: (userId: string) => Promise<IdentityAccount>;
 
   constructor(@Inject(Telemetry) private readonly telemetry: Telemetry) {
     const credentials = configuredM2m(process.env);
@@ -26,15 +32,31 @@ export class IdentityClientService {
       this.getIdentityToken = createM2mTokenClient(
         credentials, M2M_AUDIENCES.identity, M2M_SCOPES.identityUsersRead,
       );
+    const redisUrl = process.env.REDIS_URL?.trim();
+    if (redisUrl) {
+      this.cache = createRedisIdentityCache(redisUrl);
+    }
+    const ttlRaw = Number(process.env.IDENTITY_CACHE_TTL_SECONDS || 120);
+    const ttlSeconds = Number.isInteger(ttlRaw) && ttlRaw >= 5 ? ttlRaw : 120;
+    this.cachedLookup = createCachedIdentityLookup(
+      this.cache,
+      (userId) =>
+        readIdentityAccount(
+          userId,
+          process.env.IDENTITY_INTERNAL_URL,
+          this.getIdentityToken,
+        ),
+      { ttlSeconds },
+    );
+  }
+
+  async onModuleDestroy() {
+    await this.cache?.close?.();
   }
 
   async account(userId: string): Promise<IdentityAccount> {
     try {
-      return await readIdentityAccount(
-        userId,
-        process.env.IDENTITY_INTERNAL_URL,
-        this.getIdentityToken,
-      );
+      return await this.cachedLookup(userId);
     } catch (error) {
       if (error instanceof IdentityLookupError && error.status === 401)
         throw new UnauthorizedException("Tài khoản không tồn tại");

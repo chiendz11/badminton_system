@@ -26,7 +26,7 @@ export interface ProxyRoute {
 /** Id segments the providers accept (UUIDs, opaque ids). Rejecting anything else blocks "..", "%2F" and similar. */
 const SEGMENT = /^[A-Za-z0-9_-]{1,128}$/;
 const PASSED_RESPONSE_HEADERS = ["content-type", "cache-control", "retry-after"];
-const requireActor = authorize(["user", "center_manager", "super_admin"]);
+const requireActor = authorize(["user", "staff", "center_manager", "super_admin"]);
 
 function queryString(req: Request) {
   const index = req.originalUrl.indexOf("?");

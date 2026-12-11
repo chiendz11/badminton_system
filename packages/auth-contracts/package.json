@@ -10,7 +10,8 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "redis": "^6.4.0"
   },
   "files": [
     "dist"

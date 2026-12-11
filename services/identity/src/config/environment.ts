@@ -16,6 +16,7 @@ export interface IdentityConfig {
   m2mClients?: ReturnType<typeof loadM2mClients>;
   rabbitmqUrl?: string;
   rabbitmqExchange?: string;
+  redisUrl?: string;
 }
 
 function parseCookieSecure(env: NodeJS.ProcessEnv): boolean {
@@ -83,5 +84,6 @@ export function configuration(
     m2mClients: loadM2mClients(env),
     rabbitmqUrl: env.RABBITMQ_URL,
     rabbitmqExchange: env.RABBITMQ_EXCHANGE,
+    redisUrl: env.REDIS_URL?.trim() || undefined,
   };
 }

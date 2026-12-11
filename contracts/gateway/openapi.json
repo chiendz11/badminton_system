@@ -848,6 +848,7 @@
                           "type": "string",
                           "enum": [
                             "user",
+                            "staff",
                             "center_manager",
                             "super_admin"
                           ]
