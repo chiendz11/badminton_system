@@ -18,11 +18,29 @@ enum ReservationStatus {
 }
 enum BookingStatus {
   CONFIRMED
+  WAITING_APPROVAL
+  CHECKED_IN
+  COMPLETED
+  NO_SHOW
   CANCELLED
 }
 enum BookingType {
   DAILY
   FIXED
+}
+enum BookingChannel {
+  ONLINE
+  PHONE_BOOKING
+  WALK_IN
+  FIXED
+}
+enum CenterPaymentMode {
+  VIETQR_MANUAL
+  PAYOS_AUTO
+}
+enum CourtBlockType {
+  MAINTENANCE
+  INTERNAL_EVENT
 }
 enum BookingPaymentStatus {
   UNPAID
@@ -30,10 +48,13 @@ enum BookingPaymentStatus {
 }
 enum PaymentAttemptStatus {
   PENDING
+  WAITING_APPROVAL
   SUCCEEDED
   FAILED
   EXPIRED
+  REJECTED
   REQUIRES_RECONCILIATION
+  RECONCILED
 }
 enum PaymentEventResult {
   SUCCEEDED
@@ -66,6 +87,8 @@ model Center {
   courts Court[]
   pricing PricingBand[]
   reservations Reservation[]
+  paymentConfig CenterPaymentConfig?
+  courtBlocks CourtBlock[]
   @@index([managerId])
 }
 model Court {
@@ -76,6 +99,7 @@ model Court {
   surface String @default("thảm")
   isActive Boolean @default(true)
   allocations SlotAllocation[]
+  courtBlocks CourtBlock[]
   @@unique([centerId,name])
 }
 model PricingBand {
@@ -129,6 +153,7 @@ model Booking {
   reservation Reservation @relation(fields:[reservationId],references:[id])
   status BookingStatus @default(CONFIRMED)
   type BookingType @default(DAILY)
+  channel BookingChannel @default(ONLINE)
   seriesId String? @db.Uuid
   series BookingSeries? @relation(fields:[seriesId],references:[id])
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -136,8 +161,19 @@ model Booking {
   hiddenAt DateTime? @db.Timestamptz(3)
   ownerUserId String
   ownerUserName String
+  guestPhone String?
+  checkInNote String?
+  checkedInAt DateTime? @db.Timestamptz(3)
+  checkedInBy String?
+  noShowAt DateTime? @db.Timestamptz(3)
   paymentStatus BookingPaymentStatus @default(UNPAID)
   paidAt DateTime? @db.Timestamptz(3)
+  billImageFileId String?
+  paymentApprovedBy String?
+  paymentApprovedAt DateTime? @db.Timestamptz(3)
+  paymentRejectedReason String?
+  forceCancelReason String?
+  forceCancelledBy String?
   reminders BookingReminder[]
   paymentAttempts PaymentAttempt[]
   passPosts PassPost[]
@@ -268,4 +304,48 @@ model PaymentProviderEvent {
   outcome String
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@index([attemptId])
+}
+model CenterPaymentConfig {
+  id String @id @default(uuid()) @db.Uuid
+  centerId String @unique @db.Uuid
+  center Center @relation(fields:[centerId],references:[id],onDelete:Cascade)
+  mode CenterPaymentMode @default(VIETQR_MANUAL)
+  bankBin String
+  bankAccountNo String
+  bankAccountName String
+  payosClientId String?
+  payosApiKeyEnc String?
+  payosChecksumKeyEnc String?
+  updatedBy String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+model CourtBlock {
+  id String @id @default(uuid()) @db.Uuid
+  centerId String @db.Uuid
+  center Center @relation(fields:[centerId],references:[id],onDelete:Cascade)
+  courtId String @db.Uuid
+  court Court @relation(fields:[courtId],references:[id],onDelete:Cascade)
+  type CourtBlockType
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  reason String
+  createdBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  @@index([centerId,startsAt])
+  @@index([courtId,startsAt,endsAt])
+}
+model BookingAuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  centerId String @db.Uuid
+  bookingId String? @db.Uuid
+  action String
+  actorUserId String
+  actorRole String
+  reason String?
+  metadata Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([centerId,createdAt])
+  @@index([bookingId,createdAt])
 }

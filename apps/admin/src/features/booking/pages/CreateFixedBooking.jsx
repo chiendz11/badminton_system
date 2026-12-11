@@ -34,6 +34,10 @@ const CreateFixedBooking = () => {
   const [selectedCenter, setSelectedCenter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
+  const [guestMode, setGuestMode] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
+  const [markPaid, setMarkPaid] = useState(true);
   const [showDropdown, setShowDropdown] = useState(false);
 
   const [startDate, setStartDate] = useState(() => {
@@ -242,7 +246,9 @@ const CreateFixedBooking = () => {
   // 🟢 2. CẬP NHẬT HANDLE PREVIEW
   // =========================================================================
   const handlePreview = () => {
-    if (!selectedUser) return alert("Chưa chọn khách hàng!");
+    if (!guestMode && !selectedUser) return alert("Chưa chọn khách hàng!");
+    if (guestMode && (!guestName.trim() || guestPhone.trim().length < 8))
+      return alert("Vui lòng nhập Tên và SĐT khách vãng lai (≥ 8 số)!");
     if (!selectedCenter) return alert("Chưa chọn trung tâm!");
     if (!selectedDays.length || !selectedTimeslots.length)
       return alert("Chưa chọn ngày/giờ!");
@@ -335,8 +341,16 @@ const CreateFixedBooking = () => {
 
       const res = await createFixedBookings(
         {
-          userId: selectedUser.userId || selectedUser._id,
-          userName: selectedUser.name || selectedUser.username,
+          ...(guestMode
+            ? {
+                userName: guestName.trim(),
+                guestPhone: guestPhone.trim(),
+              }
+            : {
+                userId: selectedUser.userId || selectedUser._id,
+                userName: selectedUser.name || selectedUser.username,
+              }),
+          markPaid,
           centerId: selectedCenter,
           bookings: cleanBookings,
         },
@@ -400,27 +414,62 @@ const CreateFixedBooking = () => {
               <label className="text-sm font-bold text-gray-700 block mb-2">
                 Khách hàng
               </label>
-              <div className="relative">
+              <label className="flex items-center gap-2 text-xs font-medium text-emerald-800 mb-2 cursor-pointer">
                 <input
-                  className="w-full border rounded-lg p-2.5 pl-10 focus:ring-2 focus:ring-emerald-500 outline-none"
-                  placeholder="Tìm tên, SĐT, Email..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => searchQuery && setShowDropdown(true)}
+                  type="checkbox"
+                  checked={guestMode}
+                  onChange={(e) => setGuestMode(e.target.checked)}
                 />
-                <MagnifyingGlassIcon className="w-5 h-5 text-gray-400 absolute left-3 top-2.5" />
-                {selectedUser && (
-                  <button
-                    onClick={() => {
-                      setSelectedUser(null);
-                      setSearchQuery("");
-                    }}
-                    className="absolute right-2 top-2.5 hover:bg-gray-200 rounded-full p-0.5"
-                  >
-                    <XMarkIcon className="w-4 h-4 text-gray-500" />
-                  </button>
-                )}
-              </div>
+                <span>Khách vãng lai (nhập Tên + SĐT, không cần tài khoản)</span>
+              </label>
+              {guestMode ? (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    placeholder="Họ tên khách hàng…"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    className="w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Số điện thoại khách…"
+                    value={guestPhone}
+                    onChange={(e) => setGuestPhone(e.target.value)}
+                    className="w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              ) : (
+                <div className="relative">
+                  <input
+                    className="w-full border rounded-lg p-2.5 pl-10 focus:ring-2 focus:ring-emerald-500 outline-none"
+                    placeholder="Tìm tên, SĐT, Email..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => searchQuery && setShowDropdown(true)}
+                  />
+                  <MagnifyingGlassIcon className="w-5 h-5 text-gray-400 absolute left-3 top-2.5" />
+                  {selectedUser && (
+                    <button
+                      onClick={() => {
+                        setSelectedUser(null);
+                        setSearchQuery("");
+                      }}
+                      className="absolute right-2 top-2.5 hover:bg-gray-200 rounded-full p-0.5"
+                    >
+                      <XMarkIcon className="w-4 h-4 text-gray-500" />
+                    </button>
+                  )}
+                </div>
+              )}
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 mt-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={markPaid}
+                  onChange={(e) => setMarkPaid(e.target.checked)}
+                />
+                <span>Đánh dấu đã thu tiền (PAID)</span>
+              </label>
               {showDropdown && (
                 <div className="absolute top-full left-0 w-full bg-white border mt-1 rounded-lg shadow-xl max-h-60 overflow-auto z-30">
                   {filteredUsers.length ? (

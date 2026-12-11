@@ -24,6 +24,7 @@ import { getAllCentersGQL } from "../../centers/api/center_service/graphql/cente
 // 👇 IMPORT CONTEXT & ROLES
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
+import { BookingActionControls } from "../ui/CounterOpsModals";
 
 const AdminBillList = () => {
   const navigate = useNavigate();
@@ -58,7 +59,9 @@ const AdminBillList = () => {
         const centerList = await getAllCentersGQL();
         setCenters(centerList || []);
 
-        if (admin?.role === ROLES.CENTER_MANAGER) {
+        if (admin?.role === ROLES.STAFF && admin.staffCenterId) {
+          setSelectedCenterId(admin.staffCenterId);
+        } else if (admin?.role === ROLES.CENTER_MANAGER) {
           if (admin.centerId) {
             setSelectedCenterId(admin.centerId);
           } else {
@@ -77,7 +80,11 @@ const AdminBillList = () => {
 
   // 2. Fetch Bookings (Logic Lọc)
   const fetchBillsData = useCallback(async () => {
-    if (admin?.role === ROLES.CENTER_MANAGER && !selectedCenterId) return;
+    if (
+      (admin?.role === ROLES.CENTER_MANAGER || admin?.role === ROLES.STAFF) &&
+      !selectedCenterId
+    )
+      return;
 
     setLoading(true);
     try {
@@ -155,6 +162,10 @@ const AdminBillList = () => {
   const getStatusText = (status) => {
     const map = {
       confirmed: "Đã xác nhận",
+      waiting_approval: "Chờ duyệt bill",
+      checked_in: "Đã check-in",
+      completed: "Hoàn thành",
+      no_show: "Vắng mặt (NO_SHOW)",
       cancelled: "Đã hủy",
     };
     return map[status] || status || "N/A";
@@ -164,6 +175,14 @@ const AdminBillList = () => {
     switch (status) {
       case "confirmed":
         return "bg-green-100 text-green-800";
+      case "waiting_approval":
+        return "bg-amber-100 text-amber-800";
+      case "checked_in":
+        return "bg-blue-100 text-blue-800";
+      case "completed":
+        return "bg-emerald-100 text-emerald-800";
+      case "no_show":
+        return "bg-orange-100 text-orange-800";
       case "cancelled":
         return "bg-red-100 text-red-800";
       default:
@@ -286,7 +305,11 @@ const AdminBillList = () => {
                   className="w-full border border-gray-300 rounded-lg p-2.5 pl-10 text-sm outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-sm bg-white"
                 >
                   <option value="">Tất cả trạng thái</option>
+                  <option value="waiting_approval">Chờ duyệt bill</option>
                   <option value="confirmed">Đã xác nhận</option>
+                  <option value="checked_in">Đã check-in</option>
+                  <option value="completed">Hoàn thành</option>
+                  <option value="no_show">Vắng mặt (NO_SHOW)</option>
                   <option value="cancelled">Đã hủy</option>
                 </select>
                 <FunnelIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-emerald-500" />
@@ -612,6 +635,15 @@ const AdminBillList = () => {
                   </div>
                 )}
               </div>
+
+              <BookingActionControls
+                bill={selectedBill}
+                userRole={admin?.role}
+                onUpdated={() => {
+                  setIsModalOpen(false);
+                  void fetchBillsData();
+                }}
+              />
 
               <div className="mt-6 flex justify-end">
                 <button

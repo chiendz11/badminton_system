@@ -42,7 +42,7 @@ export const SlotSchema = z.object({
   minute: z.number().int(),
   price: z.number().int().nonnegative(),
   available: z.boolean(),
-  state: z.enum(["AVAILABLE", "HELD", "BOOKED", "PAST", "CLOSED"]),
+  state: z.enum(["AVAILABLE", "HELD", "BOOKED", "PAST", "CLOSED", "BLOCKED"]),
 });
 export const AvailabilitySchema = z.object({
   centerId: z.string().uuid(),
@@ -77,8 +77,16 @@ export const BookingSchema = z.object({
   userId: z.string(),
   userName: z.string(),
   date: z.string(),
-  status: z.enum(["CONFIRMED", "CANCELLED"]),
+  status: z.enum([
+    "CONFIRMED",
+    "WAITING_APPROVAL",
+    "CHECKED_IN",
+    "COMPLETED",
+    "NO_SHOW",
+    "CANCELLED",
+  ]),
   type: z.enum(["DAILY", "FIXED"]),
+  channel: z.enum(["ONLINE", "PHONE_BOOKING", "WALK_IN", "FIXED"]).optional(),
   paymentStatus: z.enum(["UNPAID", "PAID"]).optional(),
   totalPrice: z.number().int().nonnegative(),
   createdAt: z.string().datetime(),

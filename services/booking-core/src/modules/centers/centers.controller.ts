@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -15,6 +16,7 @@ import { AuthGuard } from "../../common/auth/auth.guard";
 import { AuthRequest } from "../../common/auth/auth.types";
 import { ListDto } from "../../common/http/list.dto";
 import { CentersService } from "./centers.service";
+import { UpsertCenterPaymentConfigDto } from "./dto/center-payment-config.dto";
 import { CenterDto, UpdateCenterDto } from "./dto/center.dto";
 const uuid = new ParseUUIDPipe({ version: "4" });
 @Controller("api/v1/centers")
@@ -40,5 +42,19 @@ export class CentersController {
     @Body() data: UpdateCenterDto,
   ) {
     return this.service.updateCenter(req.actor, id, data);
+  }
+  @Get(":id/payment-config")
+  @UseGuards(AuthGuard)
+  getPaymentConfig(@Req() req: AuthRequest, @Param("id", uuid) id: string) {
+    return this.service.getPaymentConfig(req.actor, id);
+  }
+  @Put(":id/payment-config")
+  @UseGuards(AuthGuard)
+  upsertPaymentConfig(
+    @Req() req: AuthRequest,
+    @Param("id", uuid) id: string,
+    @Body() data: UpsertCenterPaymentConfigDto,
+  ) {
+    return this.service.upsertPaymentConfig(req.actor, id, data);
   }
 }

@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { Prisma } from "../../../generated/client";
 import { assertCenterManager } from "../../common/auth/center-access";
 import { quoteSlots } from "../../common/domain/booking-quote";
@@ -91,11 +92,16 @@ export class FixedBookingsService {
             fingerprint: hash,
           },
         }),
-        bookings: FullBooking[] = [];
+        bookings: FullBooking[] = [],
+        targetUserId =
+          data.userId?.trim() ||
+          `guest:${data.guestPhone?.trim() || randomUUID()}`,
+        now = this.clock.now(),
+        paidNow = Boolean(data.markPaid);
       for (const date of dates) {
         const selections = quoteSlots(
           center,
-          this.clock.now(),
+          now,
           date,
           occurrences?.find((item) => item.date === date)?.selections ??
             details,
@@ -103,18 +109,18 @@ export class FixedBookingsService {
         const reservation = await tx.reservation.create({
           data: {
             centerId: data.centerId,
-            userId: data.userId,
-            userName: data.userName,
+            userId: targetUserId,
+            userName: data.userName.trim(),
             date,
             status: "CONFIRMED",
-            expiresAt: this.clock.now(),
+            expiresAt: now,
             idempotencyKey: `fixed-${series.id}-${date}`,
             fingerprint: hash,
             selections: selections as unknown as Prisma.InputJsonValue,
             ...discountedQuote(
               selections.reduce((sum, s) => sum + s.price, 0),
               selections.length,
-              actor.userId === data.userId ? actor.loyaltyPoints : 0,
+              actor.userId === targetUserId ? actor.loyaltyPoints : 0,
             ),
           },
         });
@@ -125,20 +131,50 @@ export class FixedBookingsService {
             ownerUserId: reservation.userId,
             ownerUserName: reservation.userName,
             type: "FIXED",
+            channel: "FIXED",
             seriesId: series.id,
+            ...(data.guestPhone?.trim()
+              ? { guestPhone: data.guestPhone.trim() }
+              : {}),
+            ...(paidNow
+              ? {
+                  paymentStatus: "PAID",
+                  paidAt: now,
+                  paymentApprovedBy: actor.userId,
+                  paymentApprovedAt: now,
+                }
+              : {}),
           },
           include: { reservation: { include: { center: true } } },
         });
         bookings.push(booking);
       }
-      await this.outbox.recordSeriesConfirmed(tx, {
-        seriesId: series.id,
-        centerId: data.centerId,
-        recipientUserId: data.userId,
-        totalOccurrences: bookings.length,
-        startDate: dates[0],
-        endDate: dates[dates.length - 1],
+      await tx.bookingAuditLog.create({
+        data: {
+          centerId: data.centerId,
+          bookingId: bookings[0]?.id ?? null,
+          action: "FIXED_SERIES_CREATED",
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          metadata: {
+            seriesId: series.id,
+            targetUserId,
+            guestPhone: data.guestPhone?.trim() ?? null,
+            markPaid: paidNow,
+            totalOccurrences: bookings.length,
+          },
+        },
       });
+      if (!targetUserId.startsWith("guest:")) {
+        await this.outbox.recordSeriesConfirmed(tx, {
+          seriesId: series.id,
+          centerId: data.centerId,
+          recipientUserId: targetUserId,
+          totalOccurrences: bookings.length,
+          startDate: dates[0],
+          endDate: dates[dates.length - 1],
+        });
+      }
       return { bookings, created: true };
     });
     if (result.created)

@@ -21,10 +21,15 @@ import {
   payosToVerifiedEvent,
   VerifiedPaymentEvent,
 } from "../../common/domain/payment";
+import { slotTime } from "../../common/domain/calendar";
 import { fingerprint } from "../../common/domain/selections";
 import { idempotencyKey } from "../../common/http/idempotency-key";
 import { Clock, Telemetry } from "../../common/observability/telemetry";
-import { Tx } from "../../infrastructure/database/booking-records";
+import {
+  QuoteSelection,
+  Tx,
+} from "../../infrastructure/database/booking-records";
+import { ReconcilePaymentDto } from "./dto/reconcile-payment.dto";
 import { BookingTransactions } from "../../infrastructure/database/booking-transactions.service";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { OutboxService } from "../../infrastructure/outbox/outbox.service";
@@ -491,5 +496,125 @@ export class PaymentsService {
       data: { status: "EXPIRED" },
     });
     return result.count;
+  }
+
+  async reconcile(
+    actor: Actor,
+    paymentAttemptId: string,
+    data: ReconcilePaymentDto,
+  ) {
+    const initial = await this.prisma.paymentAttempt.findUnique({
+      where: { id: paymentAttemptId },
+      include: {
+        booking: {
+          include: {
+            reservation: { include: { center: true } },
+          },
+        },
+      },
+    });
+    if (!initial)
+      throw new NotFoundException("Không tìm thấy phiên thanh toán");
+    assertCenterManager(actor, initial.booking.reservation.center);
+
+    return this.transactions.run("payment_reconcile", async (tx) => {
+      await this.transactions.lock(tx, initial.booking.reservation.centerId);
+      await this.transactions.lock(tx, paymentBookingLock(initial.bookingId));
+
+      const attempt = await tx.paymentAttempt.findUniqueOrThrow({
+        where: { id: paymentAttemptId },
+        include: {
+          booking: { include: { reservation: true } },
+        },
+      });
+      if (attempt.status !== "REQUIRES_RECONCILIATION") {
+        throw new ConflictException(
+          "Phiên thanh toán không ở trạng thái chờ đối soát",
+        );
+      }
+
+      const now = this.clock.now();
+      const res = attempt.booking.reservation;
+
+      if (data.resolution === "RESTORE_BOOKING") {
+        const selections = res.selections as unknown as QuoteSelection[];
+        const slotRows = selections.flatMap((sel) =>
+          sel.slots.map((slot) => ({
+            courtId: sel.courtId,
+            reservationId: res.id,
+            startsAt: slotTime(res.date, slot),
+            endsAt: slotTime(res.date, slot + 60),
+          })),
+        );
+
+        const existingForReservation = await tx.slotAllocation.count({
+          where: { reservationId: res.id },
+        });
+        if (existingForReservation === 0 && slotRows.length > 0) {
+          const overlaps = await tx.slotAllocation.count({
+            where: {
+              OR: slotRows.map((row) => ({
+                courtId: row.courtId,
+                startsAt: { lt: row.endsAt },
+                endsAt: { gt: row.startsAt },
+              })),
+            },
+          });
+          const blockOverlaps = await tx.courtBlock.count({
+            where: {
+              cancelledAt: null,
+              OR: slotRows.map((row) => ({
+                courtId: row.courtId,
+                startsAt: { lt: row.endsAt },
+                endsAt: { gt: row.startsAt },
+              })),
+            },
+          });
+          if (overlaps > 0 || blockOverlaps > 0) {
+            throw new ConflictException(
+              "Slot đã được người khác đặt; vui lòng chọn đổi lịch hoặc hoàn tiền trực tiếp",
+            );
+          }
+          await tx.slotAllocation.createMany({ data: slotRows });
+        }
+
+        await tx.reservation.update({
+          where: { id: res.id },
+          data: { status: "CONFIRMED" },
+        });
+        await tx.booking.update({
+          where: { id: attempt.bookingId },
+          data: { status: "CONFIRMED", paymentStatus: "PAID", paidAt: now },
+        });
+      }
+
+      const updatedAttempt = await tx.paymentAttempt.update({
+        where: { id: attempt.id },
+        data: { status: "RECONCILED", settledAt: now },
+      });
+
+      await tx.bookingAuditLog.create({
+        data: {
+          centerId: res.centerId,
+          bookingId: attempt.bookingId,
+          action: "PAYMENT_RECONCILED",
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          reason: data.reason.trim(),
+          metadata: {
+            paymentAttemptId: attempt.id,
+            resolution: data.resolution,
+            ...(data.refundProofFileId
+              ? { refundProofFileId: data.refundProofFileId }
+              : {}),
+          },
+        },
+      });
+
+      return {
+        ...this.statusView(updatedAttempt),
+        resolution: data.resolution,
+      };
+    });
   }
 }

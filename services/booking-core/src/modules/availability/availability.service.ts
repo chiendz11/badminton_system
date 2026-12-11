@@ -38,12 +38,30 @@ export class AvailabilityService {
       },
       include: { reservation: { select: { status: true } } },
     });
+    const blocks = await this.prisma.courtBlock.findMany({
+      where: {
+        centerId,
+        cancelledAt: null,
+        startsAt: { lt: slotTime(date, 1440) },
+        endsAt: { gt: slotTime(date, 0) },
+      },
+    });
     const states = new Map(
       occupied.map((a) => [
         `${a.courtId}:${a.startsAt.getTime()}`,
         a.reservation.status,
       ]),
     );
+    const blockedKeys = new Set<string>();
+    for (const block of blocks) {
+      for (
+        let t = block.startsAt.getTime();
+        t < block.endsAt.getTime();
+        t += 60 * 60_000
+      ) {
+        blockedKeys.add(`${block.courtId}:${t}`);
+      }
+    }
     return {
       centerId,
       date,
@@ -53,20 +71,19 @@ export class AvailabilityService {
           { length: (center.closeMinute - center.openMinute) / 60 },
           (_, index) => {
             const minute = center.openMinute + index * 60;
+            const slotKey = `${court.id}:${slotTime(date, minute).getTime()}`;
             const state =
               !center.isActive || !court.isActive
                 ? "CLOSED"
                 : slotTime(date, minute) <= this.clock.now()
                   ? "PAST"
-                  : states.get(
-                        `${court.id}:${slotTime(date, minute).getTime()}`,
-                      ) === "CONFIRMED"
-                    ? "BOOKED"
-                    : states.has(
-                          `${court.id}:${slotTime(date, minute).getTime()}`,
-                        )
-                      ? "HELD"
-                      : "AVAILABLE";
+                  : blockedKeys.has(slotKey)
+                    ? "BLOCKED"
+                    : states.get(slotKey) === "CONFIRMED"
+                      ? "BOOKED"
+                      : states.has(slotKey)
+                        ? "HELD"
+                        : "AVAILABLE";
             return {
               minute,
               price: slotPrice(center.pricing, date, minute),

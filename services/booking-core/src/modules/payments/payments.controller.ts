@@ -14,6 +14,7 @@ import {
 import { AuthGuard } from "../../common/auth/auth.guard";
 import { AuthRequest } from "../../common/auth/auth.types";
 import { CheckoutDto } from "./dto/payment.dto";
+import { ReconcilePaymentDto } from "./dto/reconcile-payment.dto";
 import { PaymentsService } from "./payments.service";
 
 const uuid = new ParseUUIDPipe({ version: "4" });
@@ -39,5 +40,15 @@ export class PaymentsController {
   @UseGuards(AuthGuard)
   status(@Req() req: AuthRequest, @Param("paymentAttemptId", uuid) id: string) {
     return this.service.get(req.actor, id);
+  }
+
+  @Post(":paymentAttemptId/reconcile")
+  @UseGuards(AuthGuard)
+  reconcile(
+    @Req() req: AuthRequest,
+    @Param("paymentAttemptId", uuid) id: string,
+    @Body() data: ReconcilePaymentDto,
+  ) {
+    return this.service.reconcile(req.actor, id, data);
   }
 }

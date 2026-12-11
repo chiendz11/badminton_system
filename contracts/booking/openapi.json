@@ -1702,6 +1702,267 @@
         "x-gateway-path": "/api/booking/payments/{paymentAttemptId}"
       }
     },
+    "/payments/{paymentAttemptId}/reconcile": {
+      "post": {
+        "operationId": "reconcileLatePayment",
+        "summary": "Đối soát thanh toán muộn (center_manager / super_admin)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/payments/{paymentAttemptId}/reconcile",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "paymentAttemptId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đối soát thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/centers/{id}/payment-config": {
+      "get": {
+        "operationId": "getCenterPaymentConfig",
+        "summary": "Đọc cấu hình thanh toán của cụm sân",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/payment-config",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Cấu hình thanh toán cụm sân (đã ẩn secret)" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      },
+      "put": {
+        "operationId": "upsertCenterPaymentConfig",
+        "summary": "Cập nhật cấu hình VietQR / PayOS riêng của cụm sân (center_manager)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/payment-config",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Cập nhật thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/centers/{centerId}/court-blocks": {
+      "get": {
+        "operationId": "listCourtBlocks",
+        "summary": "Danh sách lịch khóa bảo trì / sự kiện nội bộ",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/court-blocks",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "centerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "date", "in": "query", "required": false, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": { "description": "Danh sách block" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" }
+        }
+      },
+      "post": {
+        "operationId": "createCourtBlock",
+        "summary": "Tạo khóa bảo trì / sự kiện nội bộ (center_manager)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/court-blocks",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "centerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "201": { "description": "Đã tạo khóa sân" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/centers/{centerId}/court-blocks/{blockId}": {
+      "delete": {
+        "operationId": "cancelCourtBlock",
+        "summary": "Hủy khóa bảo trì / sự kiện nội bộ (center_manager)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/centers/{centerId}/court-blocks/{blockId}",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "centerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "blockId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã gỡ khóa sân" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" }
+        }
+      }
+    },
+    "/bookings/counter": {
+      "post": {
+        "operationId": "createCounterBooking",
+        "summary": "Đặt sân tại quầy (WALK_IN) hoặc gọi điện giữ chỗ (PHONE_BOOKING)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/counter",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "201": { "description": "Tạo đơn quầy / giữ chỗ thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/manual-payment-proof": {
+      "post": {
+        "operationId": "submitManualPaymentProof",
+        "summary": "Khách hàng nộp ảnh bill VietQR chuyển trạng thái WAITING_APPROVAL",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/manual-payment-proof",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã gửi ảnh bill" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/approve-payment": {
+      "post": {
+        "operationId": "approveManualPayment",
+        "summary": "Nhân viên / quản lý duyệt bill VietQR thủ công",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/approve-payment",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã xác nhận thanh toán" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/reject-payment": {
+      "post": {
+        "operationId": "rejectManualPayment",
+        "summary": "Từ chối bill VietQR và nhả slot",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/reject-payment",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã từ chối bill và giải phóng slot" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/check-in": {
+      "post": {
+        "operationId": "checkInBooking",
+        "summary": "Check-in tại quầy (chặn check-in trùng lần 2)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/check-in",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Check-in thành công" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/no-show": {
+      "post": {
+        "operationId": "markBookingNoShow",
+        "summary": "Đánh dấu khách vắng mặt NO_SHOW và mở lại sân",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/no-show",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã đánh dấu NO_SHOW" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/reschedule": {
+      "post": {
+        "operationId": "rescheduleBooking",
+        "summary": "Đổi sân / đổi giờ ngoại lệ (chỉ center_manager)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/reschedule",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đổi lịch thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
+    "/bookings/{id}/force-cancel": {
+      "post": {
+        "operationId": "forceCancelBooking",
+        "summary": "Hủy giải phóng slot ngoại lệ kèm lý do (chỉ center_manager)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/force-cancel",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Đã hủy và giải phóng slot" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
     "/payments/payos/webhook": {
       "post": {
         "operationId": "payosWebhook",

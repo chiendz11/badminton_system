@@ -35,6 +35,22 @@ export class SlotAllocationService {
       this.telemetry.metrics.conflicts.inc({ operation: "allocate" });
       throw new ConflictException("Khung giờ vừa được người khác giữ hoặc đặt");
     }
+    const blockOverlaps = await tx.courtBlock.count({
+      where: {
+        cancelledAt: null,
+        OR: rows.map((row) => ({
+          courtId: row.courtId,
+          startsAt: { lt: row.endsAt },
+          endsAt: { gt: row.startsAt },
+        })),
+      },
+    });
+    if (blockOverlaps) {
+      this.telemetry.metrics.conflicts.inc({ operation: "allocate" });
+      throw new ConflictException(
+        "Khung giờ đang khóa bảo trì hoặc sự kiện nội bộ",
+      );
+    }
     await tx.slotAllocation.createMany({ data: rows });
   }
 }
