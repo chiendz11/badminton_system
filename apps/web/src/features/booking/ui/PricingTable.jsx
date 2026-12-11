@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 // 💡 CẬP NHẬT IMPORT: Sử dụng API GraphQL mới
 import { getCenterInfoByIdGQL } from "../../centers/api/center_service/grahql/center.api.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const PricingTable = ({ centerId, onClose }) => {
   const [pricingData, setPricingData] = useState(null);
@@ -58,7 +59,7 @@ const PricingTable = ({ centerId, onClose }) => {
         <div className="bg-gradient-to-r from-green-600 to-green-700 p-4 flex justify-between items-center text-white">
           <div>
             <h2 className="text-xl font-bold flex items-center gap-2">
-              <i className="fas fa-tags"></i> Bảng Giá Thuê Sân
+              <AppIcon className="tags" /> Bảng Giá Thuê Sân
             </h2>
             {centerName && (
               <p className="text-sm opacity-90 mt-1">{centerName}</p>
@@ -68,7 +69,7 @@ const PricingTable = ({ centerId, onClose }) => {
             className="text-white/80 hover:text-white transition-colors bg-white/10 hover:bg-white/20 p-2 rounded-full w-8 h-8 flex items-center justify-center"
             onClick={onClose}
           >
-            <i className="fas fa-times"></i>
+            <AppIcon className="times" />
           </button>
         </div>
 
@@ -81,7 +82,7 @@ const PricingTable = ({ centerId, onClose }) => {
             </div>
           ) : error ? (
             <div className="text-center py-8 text-red-500">
-              <i className="fas fa-exclamation-circle text-4xl mb-2"></i>
+              <AppIcon className="exclamation-circle text-4xl mb-2" />
               <p>{error}</p>
               <button
                 className="mt-4 px-4 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition"
@@ -96,7 +97,7 @@ const PricingTable = ({ centerId, onClose }) => {
               <div className="pricing-section">
                 <h4 className="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2 border-b pb-2 border-gray-200">
                   <span className="bg-blue-100 text-blue-600 p-1.5 rounded-lg">
-                    <i className="fas fa-calendar-day"></i>
+                    <AppIcon className="calendar-day" />
                   </span>
                   Ngày thường (Thứ 2 - Thứ 6)
                 </h4>
@@ -138,7 +139,7 @@ const PricingTable = ({ centerId, onClose }) => {
               <div className="pricing-section">
                 <h4 className="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2 border-b pb-2 border-gray-200">
                   <span className="bg-orange-100 text-orange-600 p-1.5 rounded-lg">
-                    <i className="fas fa-calendar-week"></i>
+                    <AppIcon className="calendar-week" />
                   </span>
                   Cuối tuần (Thứ 7 - Chủ nhật)
                 </h4>
@@ -179,7 +180,7 @@ const PricingTable = ({ centerId, onClose }) => {
               {/* GHI CHÚ */}
               <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-100 text-sm text-yellow-800">
                 <h4 className="font-bold mb-2 flex items-center gap-2">
-                  <i className="fas fa-info-circle"></i> Lưu ý:
+                  <AppIcon className="info-circle" /> Lưu ý:
                 </h4>
                 <ul className="list-disc list-inside space-y-1 ml-1 opacity-90">
                   <li>

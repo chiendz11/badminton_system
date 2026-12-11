@@ -1,9 +1,30 @@
 import { useContext } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
-import { Bell, LayoutDashboard, LogOut, ShieldCheck, Sparkles, Users } from "lucide-react";
+import {
+  Bell,
+  CalendarDays,
+  LayoutDashboard,
+  LogOut,
+  ShieldCheck,
+  Sparkles,
+  UserCog,
+  Users,
+} from "lucide-react";
+import { ROLES } from "../constants/roles.js";
 import { isAdminRole, SessionContext } from "../session/SessionContext.jsx";
 import { useChat } from "../chat/ChatContext.jsx";
+import { EnsureAdminQueryClient } from "../query/queryClient";
+import { BranchProvider } from "../branch/BranchContext";
+import BranchSwitcher from "../branch/BranchSwitcher";
 import NotificationBell from "./NotificationBell.jsx";
+
+const STAFF_BLOCKED_PREFIXES = [
+  "/dashboard",
+  "/center-management",
+  "/create-fixed-booking",
+  "/staff",
+  "/users",
+];
 
 function navLinkClass(active) {
   return `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors ${
@@ -13,23 +34,26 @@ function navLinkClass(active) {
   }`;
 }
 
-export default function AdminLayout() {
-  const { admin, loading, logout } = useContext(SessionContext) || {};
+function AdminLayoutShell({ admin, logout }) {
   const { openChat } = useChat();
   const location = useLocation();
 
-  if (loading) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
-  if (!admin || !isAdminRole(admin.role)) {
-    return (
-      <Navigate
-        to="/login"
-        replace
-        state={{ from: location.pathname + location.search }}
-      />
-    );
+  const isSuperAdmin = admin.role === ROLES.SUPER_ADMIN;
+  const isStaff = admin.role === ROLES.STAFF;
+
+  if (
+    isStaff &&
+    STAFF_BLOCKED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix))
+  ) {
+    return <Navigate to="/center-status" replace />;
   }
 
-  const isSuperAdmin = admin.role === "super_admin";
+  const roleLabel = isSuperAdmin
+    ? "Super Admin"
+    : isStaff
+      ? "Nhân viên quầy"
+      : "Quản lý cơ sở";
+  const homePath = isStaff ? "/center-status" : "/dashboard";
 
   return (
     <>
@@ -37,7 +61,7 @@ export default function AdminLayout() {
         <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2.5">
           <div className="flex items-center gap-2 sm:gap-5 flex-wrap">
             <Link
-              to="/dashboard"
+              to={homePath}
               className="flex items-center gap-2 text-slate-900 font-bold tracking-tight"
             >
               <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-sm">
@@ -49,14 +73,32 @@ export default function AdminLayout() {
               </span>
             </Link>
 
-            <nav aria-label="Điều hướng quản trị" className="flex items-center gap-1">
+            <nav aria-label="Điều hướng quản trị" className="flex items-center gap-1 flex-wrap">
+              {!isStaff && (
+                <Link
+                  to="/dashboard"
+                  className={navLinkClass(location.pathname === "/dashboard")}
+                >
+                  <LayoutDashboard size={15} aria-hidden="true" />
+                  <span>Bảng điều khiển</span>
+                </Link>
+              )}
               <Link
-                to="/dashboard"
-                className={navLinkClass(location.pathname === "/dashboard")}
+                to="/center-status"
+                className={navLinkClass(location.pathname.startsWith("/center-status"))}
               >
-                <LayoutDashboard size={15} aria-hidden="true" />
-                <span>Bảng điều khiển</span>
+                <CalendarDays size={15} aria-hidden="true" />
+                <span>{isStaff ? "Lịch sân & Quầy" : "Lịch sân"}</span>
               </Link>
+              {!isStaff && (
+                <Link
+                  to="/staff"
+                  className={navLinkClass(location.pathname.startsWith("/staff"))}
+                >
+                  <UserCog size={15} aria-hidden="true" />
+                  <span>Nhân viên</span>
+                </Link>
+              )}
               <Link
                 to="/notifications"
                 className={navLinkClass(location.pathname.startsWith("/notifications"))}
@@ -77,12 +119,13 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-3">
+            <BranchSwitcher />
             <NotificationBell enabled={Boolean(admin)} />
             <div className="h-5 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
             <div className="hidden md:flex items-center gap-2">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                 <ShieldCheck size={12} className="text-emerald-600" aria-hidden="true" />
-                {isSuperAdmin ? "Super Admin" : "Quản lý cơ sở"}
+                {roleLabel}
               </span>
               <span className="text-sm font-medium text-slate-800">{admin.name}</span>
             </div>
@@ -116,5 +159,32 @@ export default function AdminLayout() {
         </div>
       </button>
     </>
+  );
+}
+
+export default function AdminLayout() {
+  const { admin, loading, logout } = useContext(SessionContext) || {};
+  const location = useLocation();
+
+  if (loading) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
+  if (!admin || !isAdminRole(admin.role)) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
+    );
+  }
+  if (admin.mustChangePassword) {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  return (
+    <EnsureAdminQueryClient>
+      <BranchProvider>
+        <AdminLayoutShell admin={admin} logout={logout} />
+      </BranchProvider>
+    </EnsureAdminQueryClient>
   );
 }

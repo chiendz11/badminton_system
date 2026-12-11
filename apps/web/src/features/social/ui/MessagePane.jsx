@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 /** Same rule as Social (REST and socket): 1..4000 Unicode code points, not only whitespace. */
 export const MAX_MESSAGE_CODE_POINTS = 4000;
@@ -88,7 +89,7 @@ export default function MessagePane({
           className="md:hidden text-gray-600 p-1"
           aria-label="Quay lại danh sách"
         >
-          <i className="fas fa-arrow-left" aria-hidden="true"></i>
+          <AppIcon className="arrow-left" aria-hidden="true" />
         </button>
         <div className="min-w-0">
           <h2 className="font-bold text-gray-800 truncate">{label.title}</h2>
@@ -207,7 +208,7 @@ export default function MessagePane({
       ) : (
         <div className="shrink-0 p-3 border-t border-gray-200 bg-gray-100">
           <p role="status" className="text-sm text-gray-600 text-center mb-2">
-            <i className="fas fa-lock mr-1" aria-hidden="true"></i>
+            <AppIcon className="lock mr-1" aria-hidden="true" />
             {readOnlyText}
           </p>
           <textarea

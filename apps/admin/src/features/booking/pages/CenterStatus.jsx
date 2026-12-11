@@ -10,7 +10,12 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import BookingTable from "../ui/BookingTable.jsx";
 import Legend from "../ui/legend.jsx";
-import { FaCalendarAlt, FaHome, FaArrowLeft, FaSyncAlt } from "react-icons/fa";
+import {
+  Calendar as FaCalendarAlt,
+  Home as FaHome,
+  ArrowLeft as FaArrowLeft,
+  RefreshCw as FaSyncAlt,
+} from "lucide-react";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
 import LoadingSpinner from "../../../shared/ui/LoadingSpinner.jsx";

@@ -1,5 +1,6 @@
 import React from "react";
 import PopularTimeChart from "./PopularTimeChart.jsx";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const StatsTab = ({
   statisticsData, // Dữ liệu tổng hợp từ 1 API (Overview, Monthly, Frequent, TimeStats)
@@ -38,9 +39,9 @@ const StatsTab = ({
     return (
       <div className={`stats-trend ${isNegative ? "negative" : "positive"}`}>
         {isNegative ? (
-          <i className="fas fa-arrow-down"></i>
+          <AppIcon className="arrow-down" />
         ) : (
-          <i className="fas fa-arrow-up"></i>
+          <AppIcon className="arrow-up" />
         )}
         <span>{absValue}%</span>
       </div>
@@ -61,7 +62,7 @@ const StatsTab = ({
   return (
     <div className="tab-content stats-content">
       <div className="section-title">
-        <i className="fas fa-chart-line"></i>
+        <AppIcon className="chart-line" />
         <h2>Thống kê hoạt động</h2>
       </div>
 
@@ -99,7 +100,7 @@ const StatsTab = ({
             >
               <div className="stats-card-header">
                 <div className="stats-icon-enhanced booking">
-                  <i className="fas fa-calendar-check"></i>
+                  <AppIcon className="calendar-check" />
                 </div>
                 {renderTrend(comparison.totalChange)}
               </div>
@@ -125,7 +126,7 @@ const StatsTab = ({
             >
               <div className="stats-card-header">
                 <div className="stats-icon-enhanced completed">
-                  <i className="fas fa-check-circle"></i>
+                  <AppIcon className="check-circle" />
                 </div>
                 {renderTrend(comparison.completedChange)}
               </div>
@@ -156,7 +157,7 @@ const StatsTab = ({
             >
               <div className="stats-card-header">
                 <div className="stats-icon-enhanced cancelled">
-                  <i className="fas fa-times-circle"></i>
+                  <AppIcon className="times-circle" />
                 </div>
                 {renderTrend(comparison.cancelledChange)}
               </div>
@@ -304,7 +305,7 @@ const StatsTab = ({
             <div className="stats-detail-card">
               <div className="detail-card-header">
                 <h4>
-                  <i className="fas fa-map-marker-alt"></i>Cơ sở đặt sân thường
+                  <AppIcon className="map-marker-alt" />Cơ sở đặt sân thường
                   xuyên
                 </h4>
               </div>

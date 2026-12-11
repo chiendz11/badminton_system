@@ -20,6 +20,7 @@ import PassCard from "../ui/PassCard.jsx";
 import InterestedUsersModal from "../ui/InterestedUsersModal.jsx";
 import CreatePassModal from "../ui/CreatePassModal.jsx";
 import TransferConfirmModal from "../ui/TransferConfirmModal.jsx";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const TABS = ["market", "mine"];
 
@@ -278,7 +279,7 @@ export default function PassMarket() {
             onClick={() => (userId ? navigate("/my-bookings?tab=history") : promptLogin())}
             className="bg-yellow-500 hover:bg-yellow-400 text-gray-900 font-bold py-3 px-6 rounded-full shadow-lg"
           >
-            <i className="fas fa-plus-circle mr-2" aria-hidden="true"></i>
+            <AppIcon className="plus-circle mr-2" aria-hidden="true" />
             Đăng tin Pass từ lịch đặt của tôi
           </button>
         </div>
@@ -288,8 +289,8 @@ export default function PassMarket() {
         <div className="bg-white rounded-xl shadow-xl overflow-hidden border border-gray-100">
           <div className="flex border-b border-gray-200" role="tablist">
             {[
-              ["market", "fa-store", "Chợ Pass Sân"],
-              ["mine", "fa-user-tag", "Tin của tôi"],
+              ["market", "store", "Chợ Pass Sân"],
+              ["mine", "user-tag", "Tin của tôi"],
             ].map(([key, icon, label]) => (
               <button
                 key={key}
@@ -303,7 +304,7 @@ export default function PassMarket() {
                     : "bg-gray-50 text-gray-500 hover:bg-gray-100"
                 }`}
               >
-                <i className={`fas ${icon}`} aria-hidden="true"></i> {label}
+                <AppIcon className={`${icon}`} aria-hidden="true" /> {label}
               </button>
             ))}
           </div>
@@ -340,7 +341,7 @@ export default function PassMarket() {
               }}
               className="text-gray-500 hover:text-red-500 px-4 py-2.5 rounded-lg border border-gray-200 text-sm"
             >
-              <i className="fas fa-eraser mr-1" aria-hidden="true"></i> Xóa lọc
+              <AppIcon className="eraser mr-1" aria-hidden="true" /> Xóa lọc
             </button>
           </div>
         </div>
@@ -358,7 +359,7 @@ export default function PassMarket() {
           >
             <span>{notice.text}</span>
             <button type="button" aria-label="Đóng thông báo" onClick={() => setNotice(null)}>
-              <i className="fas fa-times" aria-hidden="true"></i>
+              <AppIcon className="times" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -400,7 +401,7 @@ export default function PassMarket() {
               </div>
             ) : listed.length === 0 ? (
               <div className="text-center py-20 bg-white rounded-xl border-2 border-dashed border-gray-200">
-                <i className="fas fa-inbox text-5xl text-gray-300 mb-4" aria-hidden="true"></i>
+                <AppIcon className="inbox text-5xl text-gray-300 mb-4" aria-hidden="true" />
                 <h3 className="text-lg font-bold text-gray-500">
                   {tab === "market" ? "Chưa có tin đăng nào phù hợp!" : "Bạn chưa đăng tin nào!"}
                 </h3>

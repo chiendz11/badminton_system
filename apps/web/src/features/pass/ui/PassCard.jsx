@@ -7,6 +7,7 @@ import {
   slotRanges,
   STATUS_BADGE,
 } from "./passFormat.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 /**
  * One pass post. `mode` is "market" (buyer view) or "mine" (seller view).
@@ -47,7 +48,7 @@ export default function PassCard({
               {snapshot.centerName || "Cơ sở"}
             </h3>
             <p className="text-sm opacity-90 mt-1">
-              <i className="far fa-calendar-alt mr-1" aria-hidden="true"></i>
+              <AppIcon className="calendar-alt mr-1" aria-hidden="true" />
               {formatDate(snapshot.date)}
             </p>
           </div>
@@ -70,7 +71,7 @@ export default function PassCard({
         <ul className="list-none mb-0 text-sm text-gray-700 space-y-1 bg-gray-50 rounded-lg p-3">
           {(snapshot.selections || []).map((selection) => (
             <li key={selection.courtId} className="flex gap-2">
-              <i className="far fa-clock text-yellow-600 mt-1" aria-hidden="true"></i>
+              <AppIcon className="clock text-yellow-600 mt-1" aria-hidden="true" />
               <span>
                 <strong>{selection.courtName}</strong>: {slotRanges(selection.slots)}
               </span>
@@ -93,7 +94,7 @@ export default function PassCard({
             )}
             <div className="text-xl font-bold text-red-600">{formatVnd(post.resalePrice)}</div>
             <div className="text-xs text-gray-500">
-              <i className="fas fa-heart text-red-400 mr-1" aria-hidden="true"></i>
+              <AppIcon className="heart text-red-400 mr-1" aria-hidden="true" />
               {interestCount} người quan tâm
             </div>
           </div>
@@ -111,7 +112,7 @@ export default function PassCard({
                     : "bg-blue-600 hover:bg-blue-700 text-white"
                 }`}
               >
-                <i className="fas fa-heart mr-1" aria-hidden="true"></i>
+                <AppIcon className="heart mr-1" aria-hidden="true" />
                 {post.viewerInterested ? "Bỏ quan tâm" : "Quan tâm"}
               </button>
               <button
@@ -120,7 +121,7 @@ export default function PassCard({
                 onClick={() => onMessage(post)}
                 className="text-sm font-bold px-3 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white disabled:opacity-60"
               >
-                <i className="far fa-comments mr-1" aria-hidden="true"></i>
+                <AppIcon className="comments mr-1" aria-hidden="true" />
                 Nhắn tin
               </button>
             </div>
@@ -147,7 +148,7 @@ export default function PassCard({
                   onClick={() => onEdit(post)}
                   className="text-sm font-bold px-3 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60"
                 >
-                  <i className="fas fa-pen mr-1" aria-hidden="true"></i>
+                  <AppIcon className="pen mr-1" aria-hidden="true" />
                   Sửa
                 </button>
               )}

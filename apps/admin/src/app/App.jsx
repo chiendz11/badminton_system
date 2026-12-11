@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useContext } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -8,11 +8,20 @@ import {
 import Login from "../features/identity/pages/Login.jsx";
 import AdminLayout from "../shared/ui/AdminLayout.jsx";
 import { ChatProvider } from "../shared/chat/ChatContext.jsx";
+import { EnsureAdminQueryClient } from "../shared/query/queryClient";
+import { isAdminRole, SessionContext } from "../shared/session/SessionContext.jsx";
+import { ROLES } from "../shared/constants/roles.js";
 import AssistantDrawer from "../features/assistant/components/AssistantDrawer.tsx";
 import LoginPromptModal from "../features/assistant/components/LoginPromptModal.jsx";
 import LoginModal from "../features/assistant/components/LoginModal.jsx";
 
 const UserManagement = lazy(() => import("../features/identity/pages/UserManagement.jsx"));
+const StaffManagementPage = lazy(
+  () => import("../features/identity/pages/StaffManagementPage"),
+);
+const ForceChangePasswordPage = lazy(
+  () => import("../features/identity/pages/ForceChangePasswordPage"),
+);
 const NotificationsCenter = lazy(
   () => import("../features/notifications/pages/NotificationsCenter.jsx"),
 );
@@ -32,33 +41,57 @@ const CenterManagement = lazy(
   () => import("../features/centers/pages/CenterManagement.jsx"),
 );
 
+function ForceChangePasswordRoute() {
+  const { admin, loading } = useContext(SessionContext) || {};
+  if (loading) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
+  if (!admin || !isAdminRole(admin.role)) {
+    return <Navigate to="/login" replace />;
+  }
+  if (!admin.mustChangePassword) {
+    return (
+      <Navigate
+        to={admin.role === ROLES.STAFF ? "/center-status" : "/dashboard"}
+        replace
+      />
+    );
+  }
+  return <ForceChangePasswordPage />;
+}
+
 export default function App() {
   return (
-    <ChatProvider>
-      <Router>
-        <AssistantDrawer />
-        <LoginPromptModal />
-        <LoginModal />
-        <Suspense fallback={null}>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route element={<AdminLayout />}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/notifications" element={<NotificationsCenter />} />
-              <Route path="/users" element={<UserManagement />} />
-              <Route path="/admin-bill-list" element={<BillManage />} />
-              <Route path="/center-status" element={<CenterStatus />} />
-              <Route path="/center-management" element={<CenterManagement />} />
+    <EnsureAdminQueryClient>
+      <ChatProvider>
+        <Router>
+          <AssistantDrawer />
+          <LoginPromptModal />
+          <LoginModal />
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/login" element={<Login />} />
               <Route
-                path="/create-fixed-booking"
-                element={<CreateFixedBooking />}
+                path="/change-password"
+                element={<ForceChangePasswordRoute />}
               />
-            </Route>
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </Suspense>
-      </Router>
-    </ChatProvider>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route element={<AdminLayout />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/notifications" element={<NotificationsCenter />} />
+                <Route path="/users" element={<UserManagement />} />
+                <Route path="/staff" element={<StaffManagementPage />} />
+                <Route path="/admin-bill-list" element={<BillManage />} />
+                <Route path="/center-status" element={<CenterStatus />} />
+                <Route path="/center-management" element={<CenterManagement />} />
+                <Route
+                  path="/create-fixed-booking"
+                  element={<CreateFixedBooking />}
+                />
+              </Route>
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </Suspense>
+        </Router>
+      </ChatProvider>
+    </EnsureAdminQueryClient>
   );
 }

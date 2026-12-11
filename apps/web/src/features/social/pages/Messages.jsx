@@ -25,6 +25,7 @@ import FriendSearch from "../ui/FriendSearch.jsx";
 import FriendsPanel from "../ui/FriendsPanel.jsx";
 import { conversationLabel, peerOf, relativeTime, userLabel } from "../ui/conversationLabel.js";
 import { requestUnreadRefresh } from "../unreadMessages.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 export const ACK_TIMEOUT_MS = 20_000;
 const REFRESH_COOLDOWN_MS = 30_000;
@@ -547,7 +548,7 @@ export default function Messages() {
           <div role="alert" className="shrink-0 mx-3 md:mx-0 mb-3 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm p-3 flex justify-between gap-2">
             <span>{banner}</span>
             <button type="button" aria-label="Đóng thông báo" onClick={() => setBanner("")}>
-              <i className="fas fa-times" aria-hidden="true"></i>
+              <AppIcon className="times" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -602,7 +603,7 @@ export default function Messages() {
                             {label.title}
                           </span>
                           {conversation.writeAllowed === false && (
-                            <i className="fas fa-lock text-gray-400 text-xs" title="Chỉ đọc" aria-label="Chỉ đọc"></i>
+                            <AppIcon className="lock text-gray-400 text-xs" title="Chỉ đọc" aria-label="Chỉ đọc" />
                           )}
                           {last && (
                             <time
@@ -684,7 +685,7 @@ export default function Messages() {
             ) : (
               <div className="flex-1 flex items-center justify-center text-gray-400 p-6 text-center">
                 <div>
-                  <i className="far fa-comments text-5xl mb-3" aria-hidden="true"></i>
+                  <AppIcon className="comments text-5xl mb-3" aria-hidden="true" />
                   <p>Chọn một cuộc trò chuyện để bắt đầu.</p>
                 </div>
               </div>

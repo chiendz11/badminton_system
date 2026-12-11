@@ -1,4 +1,5 @@
 import React from "react";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 export default function TransferConfirmModal({ candidate, busy, error, onCancel, onConfirm }) {
   return (
@@ -7,7 +8,7 @@ export default function TransferConfirmModal({ candidate, busy, error, onCancel,
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm relative z-10 overflow-hidden">
         <div className="p-6 text-center">
           <div className="w-16 h-16 bg-yellow-100 text-yellow-500 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
-            <i className="fas fa-exchange-alt" aria-hidden="true"></i>
+            <AppIcon className="exchange-alt" aria-hidden="true" />
           </div>
           <h3 id="transfer-title" className="font-bold text-xl text-gray-800 mb-2">
             Xác nhận chuyển sân?

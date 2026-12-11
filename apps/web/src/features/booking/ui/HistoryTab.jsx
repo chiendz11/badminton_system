@@ -10,6 +10,7 @@ import {
   remainingMs,
   useNow,
 } from "../../payments/ui/countdown.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 // Badge for the owner's latest pass post on a booking (booking view `passPost`).
 const PASS_BADGE = {
@@ -241,7 +242,7 @@ const HistoryTab = ({
   return (
     <div className="tab-content">
       <div className="section-title">
-        <i className="fas fa-history"></i>
+        <AppIcon className="history" />
         <h2>Lịch sử đặt sân</h2>
       </div>
       <div className="history-container">
@@ -249,14 +250,14 @@ const HistoryTab = ({
         <div className="history-filters-enhanced">
           <div className="filters-header-enhanced">
             <div className="header-title">
-              <i className="fas fa-filter"></i>
+              <AppIcon className="filter" />
               <h3>Bộ lọc tìm kiếm</h3>
             </div>
             <button
               className="reset-filters-btn-enhanced"
               onClick={handleReset}
             >
-              <i className="fas fa-redo-alt"></i>
+              <AppIcon className="redo-alt" />
               <span>Đặt lại</span>
             </button>
           </div>
@@ -286,7 +287,7 @@ const HistoryTab = ({
                     onChange={(e) => setFilterStatus(e.target.value)}
                   />
                   <span>
-                    <i className="fas fa-check-circle"></i> Đã xác nhận
+                    <AppIcon className="check-circle" /> Đã xác nhận
                   </span>
                 </label>
                 <label className="filter-chip danger">
@@ -298,7 +299,7 @@ const HistoryTab = ({
                     onChange={(e) => setFilterStatus(e.target.value)}
                   />
                   <span>
-                    <i className="fas fa-times-circle"></i> Đã hủy
+                    <AppIcon className="times-circle" /> Đã hủy
                   </span>
                 </label>
               </div>
@@ -324,7 +325,7 @@ const HistoryTab = ({
                     <option disabled>Đang tải danh sách sân...</option>
                   )}
                 </select>
-                <i className="fas fa-chevron-down select-arrow"></i>
+                <AppIcon className="chevron-down select-arrow" />
               </div>
             </div>
 
@@ -335,7 +336,7 @@ const HistoryTab = ({
                 <div className="date-input-group">
                   <label>Từ:</label>
                   <div className="date-input-wrapper">
-                    <i className="fas fa-calendar-alt"></i>
+                    <AppIcon className="calendar-alt" />
                     <input
                       type="date"
                       className="date-input"
@@ -346,7 +347,7 @@ const HistoryTab = ({
                   </div>
                   <label>Đến:</label>
                   <div className="date-input-wrapper">
-                    <i className="fas fa-calendar-alt"></i>
+                    <AppIcon className="calendar-alt" />
                     <input
                       type="date"
                       className="date-input"
@@ -378,7 +379,7 @@ const HistoryTab = ({
               className="apply-filter-btn-enhanced"
               onClick={handleFilter}
             >
-              <i className="fas fa-search"></i>
+              <AppIcon className="search" />
               <span>Tìm kiếm</span>
             </button>
           </div>
@@ -503,7 +504,7 @@ const HistoryTab = ({
                                 })
                               }
                             >
-                              <i className="fas fa-times"></i>
+                              <AppIcon className="times" />
                             </button>
                           )}
 
@@ -518,7 +519,7 @@ const HistoryTab = ({
                                   )
                                 }
                               >
-                                <i className="fas fa-eye"></i> Xem tin
+                                <AppIcon className="eye" /> Xem tin
                               </button>
                               <button
                                 className="action-btn-text unpass-btn"
@@ -530,7 +531,7 @@ const HistoryTab = ({
                                   })
                                 }
                               >
-                                <i className="fas fa-ban"></i> Gỡ tin
+                                <AppIcon className="ban" /> Gỡ tin
                               </button>
                             </>
                           )}
@@ -543,7 +544,7 @@ const HistoryTab = ({
                               title="Pass sân (Chuyển nhượng)"
                               onClick={() => promptAction("pass", booking)}
                             >
-                              <i className="fas fa-ticket-alt"></i> Pass sân
+                              <AppIcon className="ticket-alt" /> Pass sân
                             </button>
                           )}
 
@@ -558,7 +559,7 @@ const HistoryTab = ({
                               title="Mở lại trang thanh toán PayOS đang chờ"
                               onClick={() => onResumePay(booking)}
                             >
-                              <i className="fas fa-credit-card"></i> Tiếp tục thanh toán
+                              <AppIcon className="credit-card" /> Tiếp tục thanh toán
                             </button>
                           )}
 
@@ -576,7 +577,7 @@ const HistoryTab = ({
                               disabled={payingBookingId === booking.bookingId}
                               onClick={() => onPay(booking)}
                             >
-                              <i className="fas fa-credit-card"></i>
+                              <AppIcon className="credit-card" />
                               {payingBookingId === booking.bookingId
                                 ? "Đang chuyển..."
                                 : "Thanh toán"}
@@ -594,7 +595,7 @@ const HistoryTab = ({
                                 })
                               }
                             >
-                              <i className="fas fa-trash"></i>
+                              <AppIcon className="trash" />
                             </button>
                           )}
 
@@ -608,7 +609,7 @@ const HistoryTab = ({
                                 })
                               }
                             >
-                              <i className="fas fa-trash"></i>
+                              <AppIcon className="trash" />
                             </button>
                           )}
                         </div>
@@ -636,7 +637,7 @@ const HistoryTab = ({
           {soldPosts.length > 0 && (
             <div className="sold-pass-section" data-testid="sold-passes">
               <h4>
-                <i className="fas fa-exchange-alt"></i> Sân đã pass cho người khác
+                <AppIcon className="exchange-alt" /> Sân đã pass cho người khác
               </h4>
               <p className="sold-pass-note">
                 Các booking này đã chuyển sang người nhận nên không còn trong lịch sử của bạn.
@@ -658,7 +659,7 @@ const HistoryTab = ({
                         navigate(`/pass-market?postId=${encodeURIComponent(post.id)}`)
                       }
                     >
-                      <i className="fas fa-eye"></i> Xem tin
+                      <AppIcon className="eye" /> Xem tin
                     </button>
                   </li>
                 ))}
@@ -680,7 +681,7 @@ const HistoryTab = ({
                 onClick={() => handlePageChange(currentPage - 1)}
                 disabled={currentPage === 1 || loading}
               >
-                <i className="fas fa-chevron-left"></i>
+                <AppIcon className="chevron-left" />
               </button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(
                 (page) => (
@@ -699,7 +700,7 @@ const HistoryTab = ({
                 onClick={() => handlePageChange(currentPage + 1)}
                 disabled={currentPage === totalPages || loading}
               >
-                <i className="fas fa-chevron-right"></i>
+                <AppIcon className="chevron-right" />
               </button>
             </div>
             <div className="pagination-options">

@@ -81,7 +81,7 @@ describe("admin identity integration", () => {
     ).not.toBeInTheDocument();
     expect(calls).toHaveLength(0);
   });
-  it.each(["super_admin", "center_manager"])(
+  it.each(["super_admin", "center_manager", "staff"])(
     "logs in %s, restores the deep link, attaches JWT and fully logs out",
     async (role) => {
       response = adminSession(role);
@@ -94,10 +94,12 @@ describe("admin identity integration", () => {
       expect(JSON.parse(calls[0].data)).toEqual({
         email: "admin@example.com",
         password: "example-password",
+        portal: "admin",
       });
       expect(calls[0].headers.Authorization).toBeUndefined();
       await http.get("/api/booking/bookings");
-      expect(calls[1].headers.Authorization).toBe("Bearer test-access-token");
+      const bookingCall = calls.find((call) => call.url === "/api/booking/bookings");
+      expect(bookingCall.headers.Authorization).toBe("Bearer test-access-token");
       fireEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
       expect(
         await screen.findByRole("heading", { name: "Đăng nhập quản trị" }),
@@ -205,7 +207,8 @@ describe("admin identity integration", () => {
     ).toBeInTheDocument();
     expect(calls[0].url).toBe("/api/auth/refresh");
     await http.get("/api/booking/bookings");
-    expect(calls[1].headers.Authorization).toBe("Bearer restored-token");
+    const bookingCall = calls.find((call) => call.url === "/api/booking/bookings");
+    expect(bookingCall.headers.Authorization).toBe("Bearer restored-token");
   });
 
   it("deduplicates concurrent 401 refreshes and retries failed requests once", async () => {

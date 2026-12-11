@@ -1,13 +1,13 @@
 // Notification `type` is the domain event type (contracts/events/domain-event.schema.json).
 // The server already writes a Vietnamese title; these are icon + fallback title.
 const STYLES = {
-  pass: { icon: "fa-ticket-alt", bg: "bg-yellow-500", border: "border-yellow-500" },
-  booking: { icon: "fa-calendar-check", bg: "bg-green-600", border: "border-green-600" },
-  payment: { icon: "fa-credit-card", bg: "bg-indigo-600", border: "border-indigo-600" },
-  social: { icon: "fa-user-friends", bg: "bg-pink-600", border: "border-pink-600" },
-  chat: { icon: "fa-comment-dots", bg: "bg-sky-600", border: "border-sky-600" },
-  system: { icon: "fa-bell", bg: "bg-blue-600", border: "border-blue-600" },
-  alert: { icon: "fa-exclamation-triangle", bg: "bg-red-600", border: "border-red-600" },
+  pass: { icon: "ticket-alt", bg: "bg-yellow-500", border: "border-yellow-500" },
+  booking: { icon: "calendar-check", bg: "bg-green-600", border: "border-green-600" },
+  payment: { icon: "credit-card", bg: "bg-indigo-600", border: "border-indigo-600" },
+  social: { icon: "user-friends", bg: "bg-pink-600", border: "border-pink-600" },
+  chat: { icon: "comment-dots", bg: "bg-sky-600", border: "border-sky-600" },
+  system: { icon: "bell", bg: "bg-blue-600", border: "border-blue-600" },
+  alert: { icon: "exclamation-triangle", bg: "bg-red-600", border: "border-red-600" },
 };
 
 const TYPES = {

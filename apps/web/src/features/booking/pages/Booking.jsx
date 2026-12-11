@@ -21,6 +21,7 @@ import {
 } from "../api/booking_service/rest/booking.js";
 
 import "../../../shared/styles/booking.css";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 // --- CONSTANTS & HELPERS ---
 
@@ -559,7 +560,7 @@ const BookingSchedule = () => {
           className="back-button"
           data-testid="back-to-centers-button"
         >
-          <i className="fas fa-arrow-left"></i> Quay lại
+          <AppIcon className="arrow-left" /> Quay lại
         </button>
         <h1>Đặt sân</h1>
         <div></div>
@@ -568,20 +569,20 @@ const BookingSchedule = () => {
       {centerInfo && (
         <div className="center-info-bar" data-testid="center-info-bar">
           <div className="center-name" data-testid="center-name">
-            <i className="fas fa-building"></i> {centerInfo.name}
+            <AppIcon className="building" /> {centerInfo.name}
           </div>
           <div className="center-details">
             <span data-testid="center-address">
-              <i className="fas fa-map-marker-alt"></i> {centerInfo.address}
+              <AppIcon className="map-marker-alt" /> {centerInfo.address}
             </span>
             <span data-testid="center-phone">
-              <i className="fas fa-phone-alt"></i> {centerInfo.phone}
+              <AppIcon className="phone-alt" /> {centerInfo.phone}
             </span>
             <span data-testid="center-open-hours">
-              <i className="fas fa-clock"></i> {openHours}
+              <AppIcon className="clock" /> {openHours}
             </span>
             <span data-testid="center-total-courts">
-              <i className="fas fa-table-tennis"></i> {centerInfo.totalCourts}{" "}
+              <AppIcon className="table-tennis" /> {centerInfo.totalCourts}{" "}
               sân
             </span>
           </div>
@@ -590,7 +591,7 @@ const BookingSchedule = () => {
 
       <div className="date-legend-container">
         <div className="current-date" data-testid="selected-date-display">
-          <i className="fas fa-calendar-alt"></i>
+          <AppIcon className="calendar-alt" />
           <span>{formatDisplayDate(selectedDate)}</span>
         </div>
 
@@ -601,7 +602,7 @@ const BookingSchedule = () => {
             className="text-sm text-blue-600 hover:text-blue-800 underline ml-2"
             title="Làm mới trạng thái sân"
           >
-            <i className="fas fa-sync-alt"></i>
+            <AppIcon className="sync-alt" />
           </button>
 
           <div className="date-price-controls">
@@ -621,13 +622,13 @@ const BookingSchedule = () => {
               className="price-list-button"
               data-testid="view-pricing-button"
             >
-              <i className="fas fa-tags"></i> Xem bảng giá
+              <AppIcon className="tags" /> Xem bảng giá
             </button>
           </div>
         </div>
 
         <div className="booking-reminder" data-testid="booking-reminder">
-          <i className="fas fa-info-circle"></i>
+          <AppIcon className="info-circle" />
           <p>
             Nếu bạn cần đặt lịch cố định, vui lòng liên hệ:{" "}
             <a href="tel:0918773883" data-testid="contact-phone-link">
@@ -678,7 +679,7 @@ const BookingSchedule = () => {
               aria-label={isExpanded ? "Thu gọn" : "Mở rộng"}
               data-testid="expand-details-button"
             >
-              <i className={`fas fa-chevron-${isExpanded ? "down" : "up"}`}></i>
+              <AppIcon className={`fas chevron-${isExpanded ? "down" : "up"}`} />
             </button>
           </div>
 
@@ -723,7 +724,7 @@ const BookingSchedule = () => {
                 className="reminder-note"
                 data-testid="booking-reminder-note"
               >
-                <i className="fas fa-info-circle"></i>
+                <AppIcon className="info-circle" />
                 <p>Vui lòng đến sớm 10 phút trước giờ đặt sân.</p>
               </div>
             </div>
@@ -747,12 +748,12 @@ const BookingSchedule = () => {
           >
             {isSubmitting ? (
               <span className="animate-spin mr-2">
-                <i className="fas fa-spinner"></i>
+                <AppIcon className="spinner" />
               </span>
             ) : (
               <>
                 <span>Tiếp tục</span>
-                <i className="fas fa-arrow-right"></i>
+                <AppIcon className="arrow-right" />
               </>
             )}
           </button>
