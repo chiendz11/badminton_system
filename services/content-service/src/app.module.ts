@@ -1,55 +1,15 @@
-
 import {
+    MiddlewareConsumer,
     Module,
-    Controller,
-    Get,
-    ServiceUnavailableException,
+    NestModule,
 } from '@nestjs/common';
-import { InjectConnection, MongooseModule } from '@nestjs/mongoose';
-import type { Connection } from 'mongoose';
+import { MongooseModule } from '@nestjs/mongoose';
 
-import { RatingsModule } from './ratings/ratings.module';
+import { RequestContextMiddleware } from './common/http/request-context.middleware';
+import { EventsModule } from './events/events.module';
+import { HealthController } from './health/health.controller';
 import { NewsModule } from './news/news.module';
-
-@Controller('health')
-class HealthController {
-    constructor(@InjectConnection() private readonly connection: Connection) {}
-
-    @Get()
-    getHealth() {
-        return {
-            status: 'ok',
-            service: 'content-service',
-        };
-    }
-
-    @Get('live')
-    getLive() {
-        return {
-            status: 'live',
-            service: 'content-service',
-        };
-    }
-
-    @Get('ready')
-    async getReady() {
-        try {
-            if (this.connection.readyState !== 1 || !this.connection.db) {
-                throw new Error('MongoDB not connected');
-            }
-            await this.connection.db.admin().ping();
-            return {
-                status: 'ready',
-                service: 'content-service',
-            };
-        } catch {
-            throw new ServiceUnavailableException({
-                status: 'not_ready',
-                service: 'content-service',
-            });
-        }
-    }
-}
+import { RatingsModule } from './ratings/ratings.module';
 
 @Module({
     imports: [
@@ -60,9 +20,14 @@ class HealthController {
                 serverSelectionTimeoutMS: 5000,
             },
         ),
+        EventsModule,
         RatingsModule,
         NewsModule,
     ],
     controllers: [HealthController],
 })
-export class AppModule { }
+export class AppModule implements NestModule {
+    configure(consumer: MiddlewareConsumer) {
+        consumer.apply(RequestContextMiddleware).forRoutes('*');
+    }
+}

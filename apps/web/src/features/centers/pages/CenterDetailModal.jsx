@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import "../../../shared/styles/centerDetailModal.css";
 import { getCenterInfoByIdGQL } from "../api/center_service/grahql/center.api.js"; // API V2 GraphQL
+import CenterReviews from "../../content/ui/CenterReviews.jsx";
 
 const CenterDetailModal = ({ center, isOpen, onClose }) => {
   const modalRef = useRef(null);
@@ -230,6 +231,8 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
             </div>
           </div>
         </div>
+
+        {center?._id && <CenterReviews centerId={center._id} />}
 
         <div className="modal-footer">
           <button className="close-btn" onClick={onClose}>

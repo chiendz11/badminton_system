@@ -629,7 +629,11 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["email", "username", "password"],
+                "required": [
+                  "email",
+                  "username",
+                  "password"
+                ],
                 "properties": {
                   "email": {
                     "type": "string",
@@ -637,7 +641,11 @@
                     "maxLength": 254,
                     "description": "Whitespace is forbidden"
                   },
-                  "username": { "type": "string", "minLength": 3, "maxLength": 80 },
+                  "username": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 80
+                  },
                   "password": {
                     "type": "string",
                     "minLength": 12,
@@ -656,12 +664,26 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["userId", "role", "isVerified", "verificationEmailSent"],
+                  "required": [
+                    "userId",
+                    "role",
+                    "isVerified",
+                    "verificationEmailSent"
+                  ],
                   "properties": {
-                    "userId": { "type": "string", "format": "uuid" },
-                    "role": { "const": "user" },
-                    "isVerified": { "const": false },
-                    "verificationEmailSent": { "type": "boolean" }
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "const": "user"
+                    },
+                    "isVerified": {
+                      "const": false
+                    },
+                    "verificationEmailSent": {
+                      "type": "boolean"
+                    }
                   }
                 }
               }
@@ -677,7 +699,10 @@
             "description": "Too many registration attempts",
             "headers": {
               "Retry-After": {
-                "schema": { "type": "integer", "minimum": 0 }
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -701,7 +726,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["token"],
+                "required": [
+                  "token"
+                ],
                 "properties": {
                   "token": {
                     "type": "string",
@@ -725,7 +752,10 @@
             "description": "Too many verification attempts",
             "headers": {
               "Retry-After": {
-                "schema": { "type": "integer", "minimum": 0 }
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -749,9 +779,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["email"],
+                "required": [
+                  "email"
+                ],
                 "properties": {
-                  "email": { "type": "string", "format": "email", "maxLength": 254 }
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  }
                 }
               }
             }
@@ -764,25 +800,38 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["message"],
+                  "required": [
+                    "message"
+                  ],
                   "properties": {
-                    "message": { "type": "string" }
+                    "message": {
+                      "type": "string"
+                    }
                   }
                 }
               }
             }
           },
-          "400": { "description": "Invalid email" },
+          "400": {
+            "description": "Invalid email"
+          },
           "429": {
             "description": "Too many resend attempts",
             "headers": {
               "Retry-After": {
-                "schema": { "type": "integer", "minimum": 0 }
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
-          "502": { "description": "Identity is unavailable or returned an invalid response" },
-          "504": { "description": "Identity did not respond in time" }
+          "502": {
+            "description": "Identity is unavailable or returned an invalid response"
+          },
+          "504": {
+            "description": "Identity did not respond in time"
+          }
         },
         "x-implementation-status": "implemented"
       }
@@ -1019,6 +1068,15 @@
     "/api/content/reviews/{reviewId}/report": {
       "$ref": "../content/openapi.json#/paths/~1reviews~1{reviewId}~1report"
     },
+    "/api/content/news/{newsId}": {
+      "$ref": "../content/openapi.json#/paths/~1news~1{newsId}"
+    },
+    "/api/content/reviews": {
+      "$ref": "../content/openapi.json#/paths/~1reviews"
+    },
+    "/api/content/reviews/reports": {
+      "$ref": "../content/openapi.json#/paths/~1reviews~1reports"
+    },
     "/api/notifications": {
       "$ref": "../notification/openapi.json#/paths/~1notifications"
     },
@@ -1248,27 +1306,42 @@
     "/api/content/centers/{centerId}/reviews": {
       "service": "content-service",
       "path": "/centers/{centerId}/reviews",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/content/reviews/{reviewId}/moderation": {
       "service": "content-service",
       "path": "/reviews/{reviewId}/moderation",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/content/news": {
       "service": "content-service",
       "path": "/news",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/content/news/{newsId}/publication": {
       "service": "content-service",
       "path": "/news/{newsId}/publication",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/content/reviews/{reviewId}/report": {
       "service": "content-service",
       "path": "/reviews/{reviewId}/report",
-      "status": "proposed"
+      "status": "implemented"
+    },
+    "/api/content/news/{newsId}": {
+      "service": "content-service",
+      "path": "/news/{newsId}",
+      "status": "implemented"
+    },
+    "/api/content/reviews": {
+      "service": "content-service",
+      "path": "/reviews",
+      "status": "implemented"
+    },
+    "/api/content/reviews/reports": {
+      "service": "content-service",
+      "path": "/reviews/reports",
+      "status": "implemented"
     },
     "/api/notifications": {
       "service": "notification-service",

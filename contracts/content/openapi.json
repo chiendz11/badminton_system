@@ -2,13 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Badminton Content API",
-    "version": "0.1.0-proposed",
-    "description": "PROPOSED provider API, not implemented. Public Gateway routes are recorded as x-gateway-path. Decisions remain subject to ADR review."
+    "version": "0.2.0",
+    "description": "Content Service (UC-07 Tin tức/Sự kiện, UC-08 Đánh giá & Khiếu nại). Đã triển khai trong services/content-service. Client công khai đi qua Gateway tại x-gateway-path; base URL provider nội bộ là /content trên cổng 3001 (ID tài nguyên và centerId là UUID)."
   },
   "servers": [
     {
-      "url": "http://content-service:3005/api/v1",
-      "description": "Proposed provider base URL; no deployed host is claimed."
+      "url": "http://content-service:3001/content",
+      "description": "Provider nội bộ (private network); client đi qua Gateway."
     }
   ],
   "paths": {
@@ -19,12 +19,12 @@
           "Content"
         ],
         "summary": "Read published reviews",
-        "description": "PROPOSED — not implemented. Public; hide moderated content.",
-        "x-delivery-status": "proposed",
+        "description": "Công khai: chỉ đánh giá PUBLISHED của trung tâm, kèm averageRating (null nếu chưa có) và reviewCount.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Public; hide moderated content.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -97,7 +97,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "x-gateway-path": "/api/content/centers/{centerId}/reviews"
       },
@@ -106,13 +106,13 @@
         "tags": [
           "Content"
         ],
-        "summary": "Review booking",
-        "description": "PROPOSED — not implemented. Owner of completed eligible booking for center; rule pending product approval.",
-        "x-delivery-status": "proposed",
-        "x-owner-policy": "Owner of completed eligible booking for center; rule pending product approval.",
+        "summary": "Đánh giá trung tâm",
+        "description": "Role user. Content Service xác minh đúng booking client gửi qua Booking Core (bằng chính token của người dùng): booking phải thuộc người dùng, thuộc centerId và ở trạng thái CONFIRMED; nếu không => 403. Mỗi booking chỉ có một đánh giá (trùng khác Idempotency-Key => 409, cùng key => trả lại bản đã tạo). Phát content.review-created.v1 cho manager sân (nếu có).",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Role user, chủ của booking CONFIRMED tại centerId.",
         "responses": {
           "201": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -178,7 +178,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -194,13 +194,13 @@
         "tags": [
           "Content"
         ],
-        "summary": "Moderate review",
-        "description": "PROPOSED — not implemented. super_admin or explicit moderator permission; audit reason.",
-        "x-delivery-status": "proposed",
-        "x-owner-policy": "super_admin or explicit moderator permission; audit reason.",
+        "summary": "Ẩn / khôi phục đánh giá",
+        "description": "Chỉ super_admin. HIDDEN ẩn khỏi danh sách công khai và đánh dấu báo cáo chờ là RESOLVED; PUBLISHED khôi phục/giữ hiển thị và bác báo cáo chờ (REJECTED). Lưu lịch sử kiểm duyệt kèm lý do; phát content.review-moderated.v1.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "super_admin; audit reason.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -266,7 +266,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -282,13 +282,13 @@
         "tags": [
           "Content"
         ],
-        "summary": "Read published news",
-        "description": "PROPOSED — not implemented. Public published only.",
-        "x-delivery-status": "proposed",
+        "summary": "Danh sách tin/sự kiện",
+        "description": "Công khai: chỉ PUBLISHED. Có Bearer: center_manager thấy thêm bài do mình tạo (và mọi bài của sân mình quản lý khi lọc centerId); super_admin thấy tất cả. Sắp xếp mới nhất trước, phân trang cursor.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Public published only.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -327,7 +327,12 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "security": [],
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/XRequestId"
@@ -350,9 +355,56 @@
               "maximum": 100,
               "default": 20
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PENDING_REVIEW",
+                "PUBLISHED",
+                "REJECTED",
+                "ARCHIVED"
+              ]
+            },
+            "description": "Giao với phạm vi được phép xem"
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "true => chỉ bài do chính người gọi tạo (cần Bearer)"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "x-gateway-path": "/api/content/news"
       },
@@ -361,13 +413,13 @@
         "tags": [
           "Content"
         ],
-        "summary": "Tạo tin bài hoặc đề xuất sự kiện CLB (draft)",
-        "description": "Center Manager đề xuất sự kiện thi đấu, giao lưu CLB tại cơ sở ở trạng thái DRAFT hoặc Super Admin tạo trực tiếp tin tức hệ thống. Tin bài DRAFT cần được Super Admin phê duyệt qua POST /news/{newsId}/publication trước khi hiển thị công khai toàn sàn.",
-        "x-delivery-status": "proposed",
-        "x-owner-policy": "super_admin or center_manager for centerId drafts.",
+        "summary": "Tạo tin bài hoặc đề xuất sự kiện CLB",
+        "description": "center_manager đề xuất sự kiện/giải đấu cho sân mình quản lý (centerId bắt buộc) ở DRAFT hoặc PENDING_REVIEW; PENDING_REVIEW phát content.news-submitted.v1. super_admin tạo tin nền tảng (DRAFT/PENDING_REVIEW), không publish trực tiếp. Idempotency-Key bắt buộc: retry cùng key của cùng tác giả trả lại bài đã tạo.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "super_admin, hoặc center_manager cho centerId mình quản lý (xác minh qua Booking Core).",
         "responses": {
           "201": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -424,7 +476,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -440,13 +492,13 @@
         "tags": [
           "Content"
         ],
-        "summary": "Publish/archive news",
-        "description": "PROPOSED — not implemented. Authorized content editor/admin, audit.",
-        "x-delivery-status": "proposed",
-        "x-owner-policy": "Authorized content editor/admin, audit.",
+        "summary": "Duyệt / từ chối / lưu trữ tin",
+        "description": "Chỉ super_admin. PUBLISHED (từ DRAFT, PENDING_REVIEW, ARCHIVED); REJECTED (từ PENDING_REVIEW, bắt buộc reason); ARCHIVED (từ PUBLISHED). Idempotent: lặp lại cùng trạng thái trả bản hiện tại, không phát lại event. Phát content.news-publication-changed.v1 cho center_manager tác giả.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "super_admin; ghi nhận reviewedBy/reviewedAt.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -512,7 +564,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -529,12 +581,12 @@
           "Operations"
         ],
         "summary": "Liveness per service",
-        "description": "PROPOSED — not implemented. Private network only; planned for new skeleton services.",
-        "x-delivery-status": "proposed",
+        "description": "Liveness nhẹ, không truy cập DB.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network only; planned for new skeleton services.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -579,12 +631,12 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "servers": [
           {
-            "url": "http://content-service:3005",
-            "description": "Proposed private service origin"
+            "url": "http://content-service:3001",
+            "description": "Private service origin"
           }
         ]
       }
@@ -596,12 +648,12 @@
           "Operations"
         ],
         "summary": "Readiness per service",
-        "description": "PROPOSED — not implemented. Private network, fail when mandatory store unavailable.",
-        "x-delivery-status": "proposed",
+        "description": "Readiness: ping MongoDB thật, 503 khi mất DB.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network, fail when mandatory store unavailable.",
         "responses": {
           "200": {
-            "description": "Proposed success response",
+            "description": "Thành công",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -646,12 +698,12 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "servers": [
           {
-            "url": "http://content-service:3005",
-            "description": "Proposed private service origin"
+            "url": "http://content-service:3001",
+            "description": "Private service origin"
           }
         ]
       }
@@ -663,8 +715,8 @@
           "Content"
         ],
         "summary": "Báo cáo đánh giá vi phạm",
-        "description": "Người dùng hoặc Center Manager gửi báo cáo về đánh giá có nội dung spam, xúc phạm hoặc sai sự thật để Super Admin kiểm duyệt gỡ bỏ.",
-        "x-delivery-status": "proposed",
+        "description": "User hoặc center_manager (chỉ đánh giá thuộc sân mình quản lý) báo cáo nội dung spam/xúc phạm/sai sự thật. Không tự báo cáo đánh giá của mình; mỗi người một báo cáo/đánh giá (trùng khác Idempotency-Key => 409). Phát content.review-reported.v1.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Authenticated user or center manager.",
         "responses": {
           "201": {
@@ -734,7 +786,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -742,6 +794,513 @@
           }
         ],
         "x-gateway-path": "/api/content/reviews/{reviewId}/report"
+      }
+    },
+    "/news/{newsId}": {
+      "get": {
+        "operationId": "getNews",
+        "tags": [
+          "Content"
+        ],
+        "summary": "Chi tiết tin",
+        "description": "Công khai nếu PUBLISHED; DRAFT/PENDING_REVIEW/REJECTED chỉ tác giả, manager của sân và super_admin xem được (còn lại 404).",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Public khi PUBLISHED; còn lại theo quyền.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/News"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "newsId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-gateway-path": "/api/content/news/{newsId}"
+      },
+      "patch": {
+        "operationId": "updateNews",
+        "tags": [
+          "Content"
+        ],
+        "summary": "Sửa tin / gửi duyệt lại",
+        "description": "center_manager chỉ sửa bài của mình khi DRAFT/PENDING_REVIEW/REJECTED và có thể đổi status DRAFT|PENDING_REVIEW (gửi duyệt phát news-submitted). super_admin sửa nội dung mọi bài, không đổi status ở đây. Idempotency-Key bắt buộc theo hợp đồng.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Tác giả center_manager hoặc super_admin.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/News"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "newsId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-gateway-path": "/api/content/news/{newsId}",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsPatch"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteNews",
+        "tags": [
+          "Content"
+        ],
+        "summary": "Xóa tin",
+        "description": "Chỉ super_admin.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "super_admin.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "newsId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-gateway-path": "/api/content/news/{newsId}"
+      }
+    },
+    "/reviews": {
+      "get": {
+        "operationId": "listAllReviews",
+        "tags": [
+          "Content"
+        ],
+        "summary": "Danh sách đánh giá để kiểm duyệt",
+        "description": "Chỉ super_admin; lọc status/centerId, phân trang cursor.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "super_admin.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAdminPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PUBLISHED",
+                "HIDDEN"
+              ]
+            }
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-gateway-path": "/api/content/reviews"
+      }
+    },
+    "/reviews/reports": {
+      "get": {
+        "operationId": "listReviewReports",
+        "tags": [
+          "Content"
+        ],
+        "summary": "Hàng đợi báo cáo đánh giá",
+        "description": "Chỉ super_admin; mặc định status=PENDING, kèm bản sao đánh giá bị báo cáo.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "super_admin.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewReportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "RESOLVED",
+                "REJECTED"
+              ],
+              "default": "PENDING"
+            }
+          }
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-gateway-path": "/api/content/reviews/reports"
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "metricsScrape",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Prometheus metrics",
+        "description": "Khóa bằng Bearer METRICS_TOKEN; 404 khi chưa cấu hình token.",
+        "x-delivery-status": "implemented",
+        "x-owner-policy": "Monitoring token.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [],
+        "security": [
+          {
+            "MetricsToken": []
+          }
+        ],
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "servers": [
+          {
+            "url": "http://content-service:3001",
+            "description": "Private service origin"
+          }
+        ]
       }
     }
   },
@@ -761,11 +1320,26 @@
               "string",
               "null"
             ]
+          },
+          "averageRating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Trung bình sao của các đánh giá PUBLISHED; null khi chưa có đánh giá nào."
+          },
+          "reviewCount": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "items",
-          "nextCursor"
+          "nextCursor",
+          "averageRating",
+          "reviewCount"
         ],
         "additionalProperties": false
       },
@@ -847,7 +1421,8 @@
           "stars",
           "comment"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Cần bookingId, stars và comment. Mỗi booking đã được xác minh chỉ có một đánh giá."
       },
       "ModerationRequest": {
         "type": "object",
@@ -911,7 +1486,7 @@
           },
           "body": {
             "type": "string",
-            "maxLength": 100000
+            "maxLength": 20000
           },
           "imageFileId": {
             "type": "string",
@@ -929,7 +1504,9 @@
             "type": "string",
             "enum": [
               "DRAFT",
+              "PENDING_REVIEW",
               "PUBLISHED",
+              "REJECTED",
               "ARCHIVED"
             ]
           },
@@ -944,6 +1521,19 @@
           "centerId": {
             "type": "string",
             "format": "uuid"
+          },
+          "authorUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "publicationReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -952,7 +1542,9 @@
           "summary",
           "body",
           "status",
-          "createdAt"
+          "createdAt",
+          "updatedAt",
+          "authorUserId"
         ],
         "additionalProperties": false
       },
@@ -970,7 +1562,7 @@
           },
           "body": {
             "type": "string",
-            "maxLength": 100000
+            "maxLength": 20000
           },
           "imageFileId": {
             "type": "string",
@@ -986,7 +1578,17 @@
           },
           "centerId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Bắt buộc với center_manager; UUID khớp Center.id."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING_REVIEW"
+            ],
+            "default": "DRAFT",
+            "description": "Trạng thái ban đầu. Xuất bản chỉ qua PUT /news/{newsId}/publication (super_admin)."
           }
         },
         "required": [
@@ -994,7 +1596,8 @@
           "summary",
           "body"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "center_manager phải có centerId của trung tâm mình quản lý. Chỉ DRAFT hoặc PENDING_REVIEW được chọn khi tạo."
       },
       "PublishRequest": {
         "type": "object",
@@ -1003,6 +1606,7 @@
             "type": "string",
             "enum": [
               "PUBLISHED",
+              "REJECTED",
               "ARCHIVED"
             ]
           },
@@ -1013,10 +1617,24 @@
           }
         },
         "required": [
-          "status",
-          "reason"
+          "status"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "status": {
+              "const": "REJECTED"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        "then": {
+          "required": [
+            "reason"
+          ]
+        }
       },
       "Health": {
         "type": "object",
@@ -1084,6 +1702,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 1000
           }
         },
         "required": [
@@ -1095,6 +1717,161 @@
           "createdAt"
         ],
         "additionalProperties": false
+      },
+      "NewsDeleted": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "deleted"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewAdminPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Review"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewReportQueueItem": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reporterUserId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "RESOLVED",
+              "REJECTED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "review": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reportId",
+          "reviewId",
+          "reporterUserId",
+          "reason",
+          "status",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewReportPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReportQueueItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "NewsPatch": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "imageFileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING_REVIEW"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Cập nhật một phần. centerId bất biến; status chỉ DRAFT hoặc PENDING_REVIEW. Xuất bản là thao tác riêng của super_admin."
       }
     },
     "responses": {
@@ -1199,9 +1976,14 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "Current claim profile sub/role/iss/aud/exp; issuer/algorithm rollout per ADR-006."
+      },
+      "MetricsToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "METRICS_TOKEN của service (Prometheus)."
       }
     }
   },
   "x-owner": "Người 4",
-  "x-implementation-status": "proposed"
+  "x-implementation-status": "implemented"
 }

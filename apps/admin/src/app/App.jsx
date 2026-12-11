@@ -31,6 +31,10 @@ const CenterStatus = lazy(
 const CenterManagement = lazy(
   () => import("../features/centers/pages/CenterManagement.jsx"),
 );
+const NewsProposals = lazy(() => import("../features/content/pages/NewsProposals.jsx"));
+const ReviewReports = lazy(() => import("../features/content/pages/ReviewReports.jsx"));
+const NewsApprovalQueue = lazy(() => import("../features/content/pages/NewsApprovalQueue.jsx"));
+const ReviewModeration = lazy(() => import("../features/content/pages/ReviewModeration.jsx"));
 
 export default function App() {
   return (
@@ -50,6 +54,10 @@ export default function App() {
               <Route path="/admin-bill-list" element={<BillManage />} />
               <Route path="/center-status" element={<CenterStatus />} />
               <Route path="/center-management" element={<CenterManagement />} />
+              <Route path="/news-proposals" element={<NewsProposals />} />
+              <Route path="/review-reports" element={<ReviewReports />} />
+              <Route path="/news-approval" element={<NewsApprovalQueue />} />
+              <Route path="/review-moderation" element={<ReviewModeration />} />
               <Route
                 path="/create-fixed-booking"
                 element={<CreateFixedBooking />}

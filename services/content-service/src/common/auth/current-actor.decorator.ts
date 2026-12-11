@@ -22,3 +22,9 @@ export const CurrentActor = createParamDecorator(
         return request.actor;
     },
 );
+
+/** Như CurrentActor nhưng trả undefined cho người gọi ẩn danh (dùng với OptionalAuthGuard). */
+export const MaybeActor = createParamDecorator(
+    (_data: unknown, context: ExecutionContext): Actor | undefined =>
+        context.switchToHttp().getRequest<AuthRequest>().actor,
+);

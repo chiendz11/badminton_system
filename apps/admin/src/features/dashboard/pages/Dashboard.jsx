@@ -15,6 +15,10 @@ import {
   MdReceipt,
   MdCalendarToday,
   MdBusiness,
+  MdEvent,
+  MdReportProblem,
+  MdFactCheck,
+  MdGavel,
 } from "react-icons/md";
 
 // --- Hàm getFeatureIcon và các hằng số màu sắc (GIỮ NGUYÊN) ---
@@ -28,6 +32,14 @@ const getFeatureIcon = (title) => {
       return <MdReceipt size={30} />;
     case "Tạo Lịch cố định":
       return <MdCalendarToday size={30} />;
+    case "Đề xuất sự kiện":
+      return <MdEvent size={30} />;
+    case "Báo cáo đánh giá":
+      return <MdReportProblem size={30} />;
+    case "Duyệt tin tức":
+      return <MdFactCheck size={30} />;
+    case "Kiểm duyệt đánh giá":
+      return <MdGavel size={30} />;
     default:
       return <MdOutlineSportsSoccer size={30} />;
   }
@@ -104,6 +116,26 @@ const DashboardAdmin = () => {
         title: "Tạo Lịch cố định",
         path: "/create-fixed-booking",
         roles: ["super_admin", "center_manager"],
+      },
+      {
+        title: "Đề xuất sự kiện",
+        path: "/news-proposals",
+        roles: ["center_manager"],
+      },
+      {
+        title: "Báo cáo đánh giá",
+        path: "/review-reports",
+        roles: ["center_manager"],
+      },
+      {
+        title: "Duyệt tin tức",
+        path: "/news-approval",
+        roles: ["super_admin"],
+      },
+      {
+        title: "Kiểm duyệt đánh giá",
+        path: "/review-moderation",
+        roles: ["super_admin"],
       },
     ];
 
