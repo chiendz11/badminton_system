@@ -11,6 +11,7 @@ import Header from "../shared/ui/Header.jsx";
 import Footer from "../shared/ui/Footer.jsx";
 import Scroll from "../shared/ui/Scroll.jsx";
 import { ChatProvider } from "../shared/chat/ChatContext.jsx";
+import { EnsureWebQueryClient } from "../shared/query/queryClient";
 import AssistantDrawer from "../features/assistant/components/AssistantDrawer.tsx";
 import LoginPromptModal from "../features/assistant/components/LoginPromptModal.jsx";
 import LoginModal from "../features/assistant/components/LoginModal.jsx";
@@ -43,7 +44,8 @@ const BookingAssistant = lazy(
 
 export default function App() {
   return (
-    <ChatProvider>
+    <EnsureWebQueryClient>
+      <ChatProvider>
       <Router>
         <Scroll />
         <DirectorySync />
@@ -89,5 +91,6 @@ export default function App() {
         </Suspense>
       </Router>
     </ChatProvider>
+    </EnsureWebQueryClient>
   );
 }

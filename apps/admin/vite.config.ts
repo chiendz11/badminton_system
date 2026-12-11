@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             react: ["react", "react-dom", "react-router-dom"],
-            icons: ["react-icons", "lucide-react"],
+            icons: ["lucide-react"],
             calendar: ["react-datepicker"],
             dialogs: ["@headlessui/react"],
           },

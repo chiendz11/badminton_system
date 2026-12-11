@@ -13,13 +13,18 @@ export default function Login() {
   const [error, setError] = useState("");
   const pending = useRef(false);
   const from = location.state?.from;
+  const defaultDest = admin?.mustChangePassword
+    ? "/change-password"
+    : admin?.role === "staff"
+      ? "/center-status"
+      : "/dashboard";
   const destination =
     typeof from === "string" &&
     from.startsWith("/") &&
     !from.startsWith("//") &&
     !from.startsWith("/login")
       ? from
-      : "/dashboard";
+      : defaultDest;
 
   if (loading) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
   if (admin) return <Navigate to={destination} replace />;
@@ -39,14 +44,17 @@ export default function Login() {
       setError(
         failure.response?.status === 401
           ? "Email hoặc mật khẩu không đúng."
-          : failure.response?.status === 429
-            ? "Quá nhiều lần đăng nhập. Vui lòng thử lại sau."
-            : failure.response
-              ? "Không thể đăng nhập. Vui lòng kiểm tra thông tin hoặc thử lại sau."
-              : failure.message ===
-                  "Tài khoản không có quyền quản trị hoặc phiên không hợp lệ."
-                ? failure.message
-                : "Không kết nối được máy chủ. Vui lòng thử lại sau.",
+          : failure.response?.status === 403
+            ? failure.response?.data?.message ||
+              "Tài khoản không có quyền truy cập cổng Quản trị."
+            : failure.response?.status === 429
+              ? "Quá nhiều lần đăng nhập. Vui lòng thử lại sau."
+              : failure.response
+                ? "Không thể đăng nhập. Vui lòng kiểm tra thông tin hoặc thử lại sau."
+                : failure.message ===
+                    "Tài khoản không có quyền quản trị hoặc phiên không hợp lệ."
+                  ? failure.message
+                  : "Không kết nối được máy chủ. Vui lòng thử lại sau.",
       );
     } finally {
       pending.current = false;

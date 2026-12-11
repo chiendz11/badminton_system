@@ -9,6 +9,7 @@ import { login } from "../api/auth.js";
 import { SessionContext } from "../session/SessionContext.jsx";
 import { useChat } from "../chat/ChatContext.jsx";
 import http from "../api/http.js";
+import AppIcon from "./AppIcon.tsx";
 
 /** Same name as features/social/unreadMessages.js SOCIAL_UNREAD_EVENT (shared cannot import features). */
 export const SOCIAL_UNREAD_EVENT = "badminton:social-unread";
@@ -121,7 +122,7 @@ const Header = () => {
           <div className="flex items-center gap-3">
             <Link to="/" className="logo flex-shrink-0">
               <div className="logo-icon">
-                <i className="fas fa-table-tennis"></i>
+                <AppIcon className="table-tennis" />
               </div>
               ĐẶT<span>SÂN</span>247
             </Link>
@@ -143,11 +144,11 @@ const Header = () => {
             {/* CONTACT INFO */}
             <div className="header-contact flex items-center mr-6 hidden lg:flex">
               <div className="contact-item flex items-center whitespace-nowrap">
-                <i className="fas fa-phone-alt"></i>
+                <AppIcon className="phone-alt" />
                 <span>1900 1809</span>
               </div>
               <div className="contact-item flex items-center whitespace-nowrap">
-                <i className="fas fa-envelope"></i>
+                <AppIcon className="envelope" />
                 <span>23021710@vnu.edu.vn</span>
               </div>
             </div>
@@ -262,7 +263,7 @@ const Header = () => {
                         <span className="text-base font-medium max-w-[150px] truncate">
                           {user.name}
                         </span>
-                        <i className="fas fa-chevron-down text-sm ml-2"></i>
+                        <AppIcon className="chevron-down text-sm ml-2" />
                       </button>
 
                       {isDropdownOpen && (
@@ -285,7 +286,7 @@ const Header = () => {
                             }}
                             className="flex items-center gap-3 w-full px-4 py-3 text-left text-gray-800 text-sm hover:bg-gray-50 transition-colors font-medium border-b border-gray-100 cursor-pointer"
                           >
-                            <i className="fas fa-user text-base text-gray-500"></i>
+                            <AppIcon className="user text-base text-gray-500" />
                             <span>Lịch đặt sân của tôi</span>
                           </button>
 
@@ -324,7 +325,7 @@ const Header = () => {
                         setIsLoginOpen(true);
                       }}
                     >
-                      <i className="fas fa-user" aria-hidden="true"></i>
+                      <AppIcon className="user" aria-hidden="true" />
                       Đăng nhập
                     </button>
                   </li>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { listInterests } from "../api/passPosts.js";
 import { apiErrorMessage } from "../../../shared/api/errors.js";
 import { shortId } from "./passFormat.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const DEFAULT_AVATAR = "/default-avatar.svg";
 
@@ -46,7 +47,7 @@ export default function InterestedUsersModal({ post, onClose, onSelect }) {
             <p className="text-xs text-blue-100">Chọn người để chuyển nhượng sân</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Đóng" className="hover:bg-blue-500 p-2 rounded-full">
-            <i className="fas fa-times" aria-hidden="true"></i>
+            <AppIcon className="times" aria-hidden="true" />
           </button>
         </div>
 
@@ -72,7 +73,7 @@ export default function InterestedUsersModal({ post, onClose, onSelect }) {
           )}
           {!loading && !error && visible.length === 0 && (
             <div className="text-center text-gray-400 py-8">
-              <i className="fas fa-users-slash text-4xl mb-2" aria-hidden="true"></i>
+              <AppIcon className="users-slash text-4xl mb-2" aria-hidden="true" />
               <p>Chưa có ai quan tâm.</p>
             </div>
           )}
@@ -92,7 +93,7 @@ export default function InterestedUsersModal({ post, onClose, onSelect }) {
                   Quan tâm lúc {new Date(item.createdAt).toLocaleString("vi-VN")}
                 </span>
               </span>
-              <i className="fas fa-chevron-right text-gray-300" aria-hidden="true"></i>
+              <AppIcon className="chevron-right text-gray-300" aria-hidden="true" />
             </button>
           ))}
           {loading && <p className="text-center text-gray-500 text-sm py-2">Đang tải...</p>}

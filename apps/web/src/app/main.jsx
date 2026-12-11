@@ -1,20 +1,23 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "react-hot-toast";
 import "../shared/styles/fonts.css";
 import "../shared/styles/index.css";
 import App from "./App.jsx";
-import "@fortawesome/fontawesome-free/css/all.min.css";
-import "bootstrap/dist/css/bootstrap.min.css";
 import "../shared/styles/global.css";
 
-// Giả sử bạn có SessionContext
 import { SessionProvider } from "../shared/session/SessionContext.jsx";
+import { webQueryClient } from "../shared/query/queryClient.tsx";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>
-    <SessionProvider>
-      <App />
-    </SessionProvider>
+    <QueryClientProvider client={webQueryClient}>
+      <SessionProvider>
+        <App />
+        <Toaster position="top-right" />
+      </SessionProvider>
+    </QueryClientProvider>
   </React.StrictMode>,
 );

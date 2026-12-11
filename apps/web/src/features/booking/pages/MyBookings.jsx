@@ -21,6 +21,7 @@ import { getUserStatistics } from "../api/booking_service/rest/user.api.js";
 
 // Styles
 import "../../../shared/styles/UserProfile.css";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 // --- Helpers ---
 const getStatusClass = (status) => {
@@ -268,14 +269,14 @@ const MyBookings = () => {
             className={`tab-btn ${activeTab === "stats" ? "active" : ""}`}
             onClick={() => handleSwitchTab("stats")}
           >
-            <i className="fas fa-chart-pie"></i>
+            <AppIcon className="chart-pie" />
             <span>Thống kê</span>
           </button>
           <button
             className={`tab-btn ${activeTab === "history" ? "active" : ""}`}
             onClick={() => handleSwitchTab("history")}
           >
-            <i className="fas fa-history"></i>
+            <AppIcon className="history" />
             <span>Lịch sử</span>
           </button>
         </div>
@@ -293,7 +294,7 @@ const MyBookings = () => {
                 aria-label="Đóng thông báo"
                 onClick={() => setNotice("")}
               >
-                <i className="fas fa-times"></i>
+                <AppIcon className="times" />
               </button>
             </div>
           )}
@@ -308,7 +309,7 @@ const MyBookings = () => {
                 aria-label="Đóng thông báo"
                 onClick={() => setPayError("")}
               >
-                <i className="fas fa-times"></i>
+                <AppIcon className="times" />
               </button>
             </div>
           )}

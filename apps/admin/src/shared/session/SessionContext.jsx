@@ -16,7 +16,7 @@ import { setNotificationSessionUpdater } from "../notifications/notificationStre
 
 export const SessionContext = createContext(null);
 export const isAdminRole = (role) =>
-  [ROLES.SUPER_ADMIN, ROLES.CENTER_MANAGER].includes(role);
+  [ROLES.SUPER_ADMIN, ROLES.CENTER_MANAGER, ROLES.STAFF].includes(role);
 
 function normalizeSession(session) {
   if (
@@ -34,7 +34,12 @@ function normalizeSession(session) {
   }
   return {
     ...session,
-    profile: { ...session.profile, _id: session.profile.userId },
+    profile: {
+      ...session.profile,
+      _id: session.profile.userId,
+      mustChangePassword: Boolean(session.profile.mustChangePassword),
+      staffCenterId: session.profile.staffCenterId ?? null,
+    },
     expiresAt: Date.now() + session.expiresIn * 1000,
   };
 }

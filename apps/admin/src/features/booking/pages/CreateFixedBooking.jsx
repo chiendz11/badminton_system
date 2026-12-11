@@ -11,16 +11,16 @@ import { getAllCentersGQL } from "../../centers/api/center_service/graphql/cente
 
 // Icons & UI
 import {
-  ArrowLeftIcon,
-  CalendarIcon,
-  XMarkIcon,
-  BuildingOffice2Icon,
-  CheckCircleIcon,
-  ExclamationCircleIcon,
-  MagnifyingGlassIcon,
-  CalendarDaysIcon,
-  CurrencyDollarIcon, // Thêm Icon tiền
-} from "@heroicons/react/24/outline";
+  ArrowLeft as ArrowLeftIcon,
+  Calendar as CalendarIcon,
+  X as XMarkIcon,
+  Building2 as BuildingOffice2Icon,
+  CheckCircle2 as CheckCircleIcon,
+  AlertCircle as ExclamationCircleIcon,
+  Search as MagnifyingGlassIcon,
+  CalendarDays as CalendarDaysIcon,
+  DollarSign as CurrencyDollarIcon, // Thêm Icon tiền
+} from "lucide-react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 

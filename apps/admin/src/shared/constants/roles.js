@@ -6,6 +6,7 @@
 export const ROLES = {
   SUPER_ADMIN: "super_admin",
   CENTER_MANAGER: "center_manager",
+  STAFF: "staff",
   USER: "user",
   // (Các Role này phải khớp 100% với 'enum Role' trong Prisma)
 };

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "../styles/login-modal.css";
+import AppIcon from "./AppIcon.tsx";
 
 // onSubmit sẽ được nối với API Identity ở bước tích hợp.
 export default function LoginModal({ isOpen, onClose, onSubmit }) {
@@ -46,8 +47,12 @@ export default function LoginModal({ isOpen, onClose, onSubmit }) {
     try {
       await onSubmit({ email: email.trim().toLowerCase(), password });
       onClose();
-    } catch {
-      setError("Không thể đăng nhập. Vui lòng kiểm tra thông tin hoặc thử lại sau.");
+    } catch (failure) {
+      if (failure?.response?.status === 403 && failure?.response?.data?.message) {
+        setError(failure.response.data.message);
+      } else {
+        setError("Không thể đăng nhập. Vui lòng kiểm tra thông tin hoặc thử lại sau.");
+      }
     } finally {
       submittingRef.current = false;
       setBusy(false);
@@ -77,7 +82,7 @@ export default function LoginModal({ isOpen, onClose, onSubmit }) {
       <div className="identity-login__layout">
         <aside className="identity-login__welcome">
           <span className="identity-login__brand">ĐẶT<span>SÂN</span>247</span>
-          <i className="fas fa-table-tennis identity-login__symbol" aria-hidden="true"></i>
+          <AppIcon className="table-tennis identity-login__symbol" aria-hidden="true" />
           <h2>Xin chào bạn!</h2>
           <p>Đăng nhập để đặt sân và quản lý lịch chơi của bạn.</p>
         </aside>
@@ -102,7 +107,7 @@ export default function LoginModal({ isOpen, onClose, onSubmit }) {
                 <button type="button" className="identity-login__toggle" disabled={busy}
                   aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={showPassword}
                   onClick={() => setShowPassword((value) => !value)}>
-                  <i className={showPassword ? "fas fa-eye-slash" : "fas fa-eye"} aria-hidden="true"></i>
+                  <AppIcon className={showPassword ? "eye-slash" : "eye"} aria-hidden="true" />
                 </button>
               </div>
             </div>

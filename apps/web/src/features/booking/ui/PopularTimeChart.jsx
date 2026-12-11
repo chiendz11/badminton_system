@@ -1,5 +1,6 @@
 import React from "react";
 import "../../../shared/styles/UserProfile.css";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const PopularTimeChart = ({ data, loading }) => {
   // 1. Xử lý Loading State
@@ -9,7 +10,7 @@ const PopularTimeChart = ({ data, loading }) => {
       <div className="stats-detail-card">
         <div className="detail-card-header">
           <h4>
-            <i className="fas fa-clock"></i>
+            <AppIcon className="clock" />
             Thời gian đặt sân phổ biến
           </h4>
         </div>
@@ -36,7 +37,7 @@ const PopularTimeChart = ({ data, loading }) => {
       <div className="stats-detail-card">
         <div className="detail-card-header">
           <h4>
-            <i className="fas fa-clock"></i>
+            <AppIcon className="clock" />
             Thời gian đặt sân phổ biến
           </h4>
         </div>
@@ -45,10 +46,10 @@ const PopularTimeChart = ({ data, loading }) => {
             className="no-data-state"
             style={{ textAlign: "center", padding: "30px", color: "#888" }}
           >
-            <i
-              className="fas fa-chart-bar"
+            <AppIcon
+              className="chart-bar"
               style={{ fontSize: "2rem", marginBottom: "10px" }}
-            ></i>
+             />
             <p>Chưa có dữ liệu thống kê khung giờ.</p>
           </div>
         </div>
@@ -66,7 +67,7 @@ const PopularTimeChart = ({ data, loading }) => {
     <div className="stats-detail-card">
       <div className="detail-card-header">
         <h4>
-          <i className="fas fa-clock"></i>
+          <AppIcon className="clock" />
           Thời gian đặt sân phổ biến
         </h4>
       </div>
@@ -92,7 +93,7 @@ const PopularTimeChart = ({ data, loading }) => {
 
         {/* Text chú thích khung giờ phổ biến nhất */}
         <div className="most-popular-time">
-          <i className="fas fa-star"></i>
+          <AppIcon className="star" />
           <span>
             Khung giờ phổ biến nhất: <strong>{popularTimeRange}</strong>
             {/* Chỉ hiển thị số lượt nếu > 0 */}
