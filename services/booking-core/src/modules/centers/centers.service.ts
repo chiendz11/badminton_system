@@ -299,7 +299,30 @@ export class CentersService {
     actor: Actor,
     centerId: string,
     data: UpsertCenterPaymentConfigDto,
+    authorization?: string,
+    requestId?: string,
   ) {
+    if (authorization !== undefined || data.currentPassword !== undefined) {
+      const existingPrecheck = await this.prisma.centerPaymentConfig.findUnique(
+        {
+          where: { centerId },
+          select: { id: true },
+        },
+      );
+      if (existingPrecheck || data.currentPassword !== undefined) {
+        if (!data.currentPassword) {
+          throw new BadRequestException(
+            "Vui lòng nhập mật khẩu hiện tại để xác nhận thay đổi tài khoản nhận tiền / PayOS",
+          );
+        }
+        await this.identityClient.verifyPassword(
+          authorization,
+          data.currentPassword,
+          requestId,
+        );
+      }
+    }
+
     const saved = await this.transactions.run("payment_config_upsert", async (tx) => {
       await this.transactions.lock(tx, centerId);
       const center = await this.getInTransaction(tx, centerId);
@@ -361,6 +384,7 @@ export class CentersService {
             mode: data.mode,
             bankBin: data.bankBin.trim(),
             bankAccountNo: data.bankAccountNo.trim(),
+            reauthenticated: Boolean(data.currentPassword),
           },
         },
       });

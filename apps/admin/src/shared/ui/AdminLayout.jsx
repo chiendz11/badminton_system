@@ -1,12 +1,14 @@
 import { useContext } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
+  BarChart3,
   Bell,
   Building2,
   CalendarDays,
   CreditCard,
   LayoutDashboard,
   LogOut,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   UserCog,
@@ -28,6 +30,8 @@ const STAFF_BLOCKED_PREFIXES = [
   "/users",
   "/partner-applications",
   "/subscriptions",
+  "/b2b-revenue",
+  "/disputes",
 ];
 
 function navLinkClass(active) {
@@ -119,6 +123,24 @@ function AdminLayoutShell({ admin, logout }) {
                 >
                   <Building2 size={15} aria-hidden="true" />
                   <span>Đối tác</span>
+                </Link>
+              )}
+              {isSuperAdmin && (
+                <Link
+                  to="/b2b-revenue"
+                  className={navLinkClass(location.pathname.startsWith("/b2b-revenue"))}
+                >
+                  <BarChart3 size={15} aria-hidden="true" />
+                  <span>Doanh thu B2B</span>
+                </Link>
+              )}
+              {isSuperAdmin && (
+                <Link
+                  to="/disputes"
+                  className={navLinkClass(location.pathname.startsWith("/disputes"))}
+                >
+                  <ShieldAlert size={15} aria-hidden="true" />
+                  <span>Khiếu nại</span>
                 </Link>
               )}
               <Link

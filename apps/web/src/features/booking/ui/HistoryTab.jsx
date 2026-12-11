@@ -11,6 +11,10 @@ import {
   useNow,
 } from "../../payments/ui/countdown.js";
 import AppIcon from "../../../shared/ui/AppIcon.tsx";
+import {
+  BookingReviewModal,
+  DisputeReportModal,
+} from "../../trust/components/ReviewAndDisputeModals";
 
 // Badge for the owner's latest pass post on a booking (booking view `passPost`).
 const PASS_BADGE = {
@@ -59,6 +63,8 @@ const HistoryTab = ({
   const [soldPosts, setSoldPosts] = useState([]);
 
   // Modal State
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const [disputeTarget, setDisputeTarget] = useState(null);
 
   // Polling Ref to manage interval
   const pollingIntervalRef = useRef(null);
@@ -599,6 +605,31 @@ const HistoryTab = ({
                             </button>
                           )}
 
+                          {["checked_in", "completed"].includes(
+                            (booking.status || "").toLowerCase(),
+                          ) && (
+                            <button
+                              type="button"
+                              className="action-btn-text pass-btn"
+                              title="Đánh giá cụm sân sau check-in"
+                              onClick={() => setReviewTarget(booking)}
+                            >
+                              Đánh giá
+                            </button>
+                          )}
+
+                          {(booking.status || "").toLowerCase() !==
+                            "cancelled" && (
+                            <button
+                              type="button"
+                              className="action-btn-text unpass-btn"
+                              title="Báo cáo sự cố tới Ban Quản trị"
+                              onClick={() => setDisputeTarget(booking)}
+                            >
+                              Báo cáo sự cố
+                            </button>
+                          )}
+
                           {(booking.status === "confirmed" &&
                             Date.parse(booking.endsAt) <= Date.now()) && (
                             <button
@@ -733,6 +764,24 @@ const HistoryTab = ({
           </div>
         </div>
       </div>
+
+      {reviewTarget && (
+        <BookingReviewModal
+          bookingId={reviewTarget.bookingId}
+          centerName={reviewTarget.centerName || "Cụm sân"}
+          onClose={() => setReviewTarget(null)}
+          onSubmitted={fetchBookingHistory}
+        />
+      )}
+
+      {disputeTarget && (
+        <DisputeReportModal
+          bookingId={disputeTarget.bookingId}
+          centerId={disputeTarget.centerId}
+          centerName={disputeTarget.centerName || "Cụm sân"}
+          onClose={() => setDisputeTarget(null)}
+        />
+      )}
     </div>
   );
 };

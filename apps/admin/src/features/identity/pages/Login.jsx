@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { login } from "../api/auth.js";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 
@@ -130,6 +130,14 @@ export default function Login() {
           >
             {busy ? "Đang đăng nhập…" : "Đăng nhập"}
           </button>
+          <div className="text-center text-sm pt-1">
+            <Link
+              to="/forgot-password"
+              className="text-emerald-700 font-medium hover:underline"
+            >
+              Quên mật khẩu?
+            </Link>
+          </div>
         </form>
       </section>
     </main>

@@ -8,7 +8,11 @@ import { registrationRouter } from "./registration";
 import { emailVerificationRouter } from "./email-verification";
 import { createEmailVerificationStore } from "./email-verification-store";
 import { createApp } from "./app";
-import { mailpitSender, mailpitRoleNotice } from "./mailpit";
+import {
+  mailpitSender,
+  mailpitPasswordResetSender,
+  mailpitRoleNotice,
+} from "./mailpit";
 import {
   createSessionStore,
   emailVerificationEligibility,
@@ -31,6 +35,8 @@ const prisma = new PrismaClient({
 const verification = createEmailVerificationStore(prisma);
 const sessions = createSessionStore(prisma);
 const sendVerificationEmail = config.mailpit && mailpitSender(config.mailpit);
+const sendPasswordResetEmail =
+  config.mailpit && mailpitPasswordResetSender(config.mailpit);
 const app = createApp(
   async () => {
     await prisma.$queryRaw`SELECT 1`;
@@ -60,6 +66,7 @@ const app = createApp(
     },
     config,
     invalidateAccount,
+    sendPasswordResetEmail,
   )
     .use(
       registrationRouter(

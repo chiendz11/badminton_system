@@ -94,6 +94,35 @@ enum SubscriptionInvoiceStatus {
   EXPIRED
   FAILED
 }
+enum AdCampaignPlacement {
+  HOME_BANNER
+  TOURNAMENT_SPOTLIGHT
+  CENTER_FEATURED
+}
+enum AdCampaignPaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+enum DisputeCategory {
+  QR_NOT_APPROVED
+  DOUBLE_BOOKING
+  PASS_SCAM
+  COURT_QUALITY
+  OTHER
+}
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+enum DisputeActionTaken {
+  NONE
+  WARN_CENTER
+  SUSPEND_CENTER
+  WARN_USER
+}
 model Center {
   id String @id @default(uuid()) @db.Uuid
   managerId String
@@ -119,6 +148,9 @@ model Center {
   courtBlocks CourtBlock[]
   subscription CenterSubscription?
   subscriptionInvoices SubscriptionInvoice[]
+  adCampaigns AdCampaign[]
+  reviews CenterReview[]
+  disputes Dispute[]
   @@index([managerId])
 }
 model Court {
@@ -208,6 +240,8 @@ model Booking {
   paymentAttempts PaymentAttempt[]
   passPosts PassPost[]
   passTransfers PassTransfer[]
+  review CenterReview?
+  disputes Dispute[]
   @@index([ownerUserId])
 }
 model BookingReminder {
@@ -469,4 +503,68 @@ model PartnerApplication {
   @@index([status,createdAt])
   @@index([applicantUserId,createdAt])
   @@index([applicantEmail])
+}
+model AdCampaign {
+  id String @id @default(uuid()) @db.Uuid
+  partnerName String
+  partnerContact String @default("")
+  centerId String? @db.Uuid
+  center Center? @relation(fields:[centerId],references:[id],onDelete:SetNull)
+  contentNewsId String?
+  title String
+  summary String @default("")
+  imageUrl String?
+  targetUrl String?
+  placement AdCampaignPlacement @default(HOME_BANNER)
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  feeAmount Int @default(0)
+  paymentStatus AdCampaignPaymentStatus @default(PENDING)
+  paidAt DateTime? @db.Timestamptz(3)
+  isActive Boolean @default(true)
+  createdBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@index([isActive,paymentStatus,startsAt,endsAt])
+  @@index([paymentStatus,paidAt])
+}
+model CenterReview {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @unique @db.Uuid
+  booking Booking @relation(fields:[bookingId],references:[id],onDelete:Cascade)
+  centerId String @db.Uuid
+  center Center @relation(fields:[centerId],references:[id],onDelete:Cascade)
+  userId String
+  userName String
+  rating Int
+  comment String @default("")
+  managerReply String?
+  repliedBy String?
+  repliedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@index([centerId,createdAt])
+  @@index([userId,createdAt])
+}
+model Dispute {
+  id String @id @default(uuid()) @db.Uuid
+  reporterUserId String
+  reporterName String
+  centerId String? @db.Uuid
+  center Center? @relation(fields:[centerId],references:[id],onDelete:SetNull)
+  bookingId String? @db.Uuid
+  booking Booking? @relation(fields:[bookingId],references:[id],onDelete:SetNull)
+  category DisputeCategory
+  description String
+  evidenceFileIds String[] @default([])
+  status DisputeStatus @default(OPEN)
+  actionTaken DisputeActionTaken @default(NONE)
+  resolutionNote String?
+  resolvedBy String?
+  resolvedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@index([status,createdAt])
+  @@index([reporterUserId,createdAt])
+  @@index([centerId,status])
 }

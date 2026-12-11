@@ -44,6 +44,12 @@ const BookingAssistant = lazy(
 const PartnerRegister = lazy(
   () => import("../features/partner/pages/PartnerRegisterPage"),
 );
+const ForgotPassword = lazy(
+  () => import("../features/identity/pages/ForgotPasswordPage"),
+);
+const ResetPassword = lazy(
+  () => import("../features/identity/pages/ResetPasswordPage"),
+);
 
 export default function App() {
   return (
@@ -99,6 +105,26 @@ export default function App() {
             />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
+            <Route
+              path="/forgot-password"
+              element={
+                <>
+                  <Header />
+                  <ForgotPassword />
+                  <Footer />
+                </>
+              }
+            />
+            <Route
+              path="/reset-password"
+              element={
+                <>
+                  <Header />
+                  <ResetPassword />
+                  <Footer />
+                </>
+              }
+            />
             <Route path="*" element={<Navigate to="/centers" replace />} />
           </Routes>
         </Suspense>

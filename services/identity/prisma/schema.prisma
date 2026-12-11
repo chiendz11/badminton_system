@@ -33,6 +33,7 @@ model User {
   authVersion        Int                      @default(0)
   centerAssignments  CenterAssignment[]
   staffAssignment    StaffAssignment?
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Profile {
@@ -47,6 +48,18 @@ model EmailVerificationToken {
   userId     String    @db.Uuid
   expiresAt  DateTime
   consumedAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  tokenHash  String    @id @db.Char(64)
+  userId     String    @db.Uuid
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])

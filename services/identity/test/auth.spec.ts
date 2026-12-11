@@ -785,4 +785,102 @@ describe("portal separation and mandatory first-login password change", () => {
     expect(claims.authVersion).toBe(1);
     expect(await compare("StaffSecret1!", current.passwordHash!)).toBe(true);
   });
+
+  it("supports forgot-password, one-time reset-password, and verify-password re-auth", async () => {
+    let current = { ...user };
+    const tokens = new Map<
+      string,
+      { userId: string; expiresAt: Date; consumedAt: Date | null }
+    >();
+    const sent: Array<{ email: string; token: string }> = [];
+    const invalidated = vi.fn(async () => {});
+
+    const server = createApp(
+      async () => {},
+      authRouter(
+        {
+          byEmail: async (email) =>
+            email === current.email ? current : null,
+          byId: async (id) => (id === current.id ? current : null),
+          createSession: async () => current,
+          rotateSession: async () => null,
+          revokeSession: async () => {},
+          createPasswordResetToken: async (userId, tokenHash, expiresAt) => {
+            tokens.set(tokenHash, { userId, expiresAt, consumedAt: null });
+          },
+          consumePasswordResetToken: async (tokenHash, passwordHash) => {
+            const entry = tokens.get(tokenHash);
+            if (!entry || entry.consumedAt || entry.expiresAt <= new Date()) {
+              return null;
+            }
+            entry.consumedAt = new Date();
+            current = {
+              ...current,
+              passwordHash,
+              authVersion: current.authVersion + 1,
+            };
+            return { userId: entry.userId };
+          },
+        },
+        config,
+        invalidated,
+        async (email, resetToken) => {
+          sent.push({ email, token: resetToken });
+          return true;
+        },
+      ),
+    );
+
+    // Unknown email still answers generic 202 without sending mail
+    await request(server)
+      .post("/api/auth/forgot-password")
+      .send({ email: "nobody@example.test" })
+      .expect(202);
+    expect(sent).toHaveLength(0);
+
+    // Known user issues token and sends mail
+    await request(server)
+      .post("/api/auth/forgot-password")
+      .send({ email: current.email })
+      .expect(202);
+    expect(sent).toHaveLength(1);
+    const issuedToken = sent[0].token;
+
+    // Wrong verify-password fails, right one passes before reset
+    const loginBefore = await request(server)
+      .post("/api/auth/login")
+      .send({ email: current.email, password: "example-password" })
+      .expect(200);
+
+    await request(server)
+      .post("/api/auth/verify-password")
+      .auth(loginBefore.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "wrong-password" })
+      .expect(401);
+
+    await request(server)
+      .post("/api/auth/verify-password")
+      .auth(loginBefore.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "example-password" })
+      .expect(200);
+
+    // Reset password consumes one-time token & invalidates cache
+    await request(server)
+      .post("/api/auth/reset-password")
+      .send({ token: issuedToken, newPassword: "NewResetPass1!" })
+      .expect(200);
+    expect(invalidated).toHaveBeenCalledWith(current.id);
+
+    // Reusing consumed token is rejected
+    await request(server)
+      .post("/api/auth/reset-password")
+      .send({ token: issuedToken, newPassword: "AnotherPass1!" })
+      .expect(400);
+
+    // Can login with new password
+    await request(server)
+      .post("/api/auth/login")
+      .send({ email: current.email, password: "NewResetPass1!" })
+      .expect(200);
+  });
 });

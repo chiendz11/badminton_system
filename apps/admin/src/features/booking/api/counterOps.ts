@@ -24,6 +24,7 @@ export interface UpsertCenterPaymentConfigInput {
   payosClientId?: string;
   payosApiKey?: string;
   payosChecksumKey?: string;
+  currentPassword?: string;
 }
 
 export interface CourtBlockItem {

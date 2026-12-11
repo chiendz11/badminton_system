@@ -46,6 +46,18 @@ const PartnerApplicationsPage = lazy(
 const SubscriptionManagementPage = lazy(
   () => import("../features/partner/pages/SubscriptionManagementPage"),
 );
+const B2bRevenueAndAdsPage = lazy(
+  () => import("../features/partner/pages/B2bRevenueAndAdsPage"),
+);
+const DisputesPage = lazy(
+  () => import("../features/partner/pages/DisputesPage"),
+);
+const ForgotPasswordPage = lazy(
+  () => import("../features/identity/pages/ForgotPasswordPage"),
+);
+const ResetPasswordPage = lazy(
+  () => import("../features/identity/pages/ResetPasswordPage"),
+);
 
 function ForceChangePasswordRoute() {
   const { admin, loading } = useContext(SessionContext) || {};
@@ -75,6 +87,8 @@ export default function App() {
           <Suspense fallback={null}>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route
                 path="/change-password"
                 element={<ForceChangePasswordRoute />}
@@ -96,6 +110,11 @@ export default function App() {
                   path="/subscriptions"
                   element={<SubscriptionManagementPage />}
                 />
+                <Route
+                  path="/b2b-revenue"
+                  element={<B2bRevenueAndAdsPage />}
+                />
+                <Route path="/disputes" element={<DisputesPage />} />
                 <Route
                   path="/create-fixed-booking"
                   element={<CreateFixedBooking />}
