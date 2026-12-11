@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from "@nestjs/common";
@@ -34,6 +35,18 @@ export class PaymentsController {
     @Headers("idempotency-key") key?: string,
   ) {
     return this.service.checkout(req.actor, data.bookingId, key);
+  }
+
+  @Get("reconciliations")
+  @UseGuards(AuthGuard)
+  reconciliations(
+    @Req() req: AuthRequest,
+    @Query("centerId") centerId?: string,
+  ) {
+    return this.service.listReconciliations(
+      req.actor,
+      centerId?.trim() || undefined,
+    );
   }
 
   @Get(":paymentAttemptId")

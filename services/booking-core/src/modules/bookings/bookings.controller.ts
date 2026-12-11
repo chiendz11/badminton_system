@@ -62,6 +62,13 @@ export class BookingsController {
   ) {
     return this.commands.counterBooking(req.actor, data, key);
   }
+  @Get(":id/manual-payment-info")
+  manualPaymentInfo(
+    @Req() req: AuthRequest,
+    @Param("id", uuid) id: string,
+  ) {
+    return this.service.manualPaymentInfo(req.actor, id);
+  }
   @Get(":id") get(@Req() req: AuthRequest, @Param("id", uuid) id: string) {
     return this.service.get(req.actor, id);
   }

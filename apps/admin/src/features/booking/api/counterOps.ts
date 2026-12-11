@@ -187,6 +187,36 @@ export async function forceCancelBooking(bookingId: string, reason: string) {
   return data;
 }
 
+export interface ReconciliationItem {
+  paymentAttemptId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  status: string;
+  expiresAt: string;
+  settledAt: string | null;
+  centerId: string;
+  centerName: string;
+  bookingDate: string;
+  customerName: string;
+  selections: Array<{
+    courtId: string;
+    courtName: string;
+    slots: number[];
+    price: number;
+  }>;
+}
+
+export async function fetchReconciliations(
+  centerId?: string,
+): Promise<{ items: ReconciliationItem[] }> {
+  const { data } = await axiosInstance.get<{ items: ReconciliationItem[] }>(
+    "/api/booking/payments/reconciliations",
+    { params: centerId ? { centerId } : undefined },
+  );
+  return data;
+}
+
 export async function reconcilePaymentAttempt(
   paymentAttemptId: string,
   payload: {

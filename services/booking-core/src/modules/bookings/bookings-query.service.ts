@@ -11,7 +11,13 @@ import {
   assertCenterStaffOrManager,
 } from "../../common/auth/center-access";
 import { calendarDate, vietnamDate } from "../../common/domain/calendar";
+import { buildVietQrUrl } from "../../common/domain/center-payment";
 import { effectivePassStatus } from "../../common/domain/pass";
+import {
+  attemptExpiresAt,
+  bookingStartsAt,
+  paymentAttemptTtlSeconds,
+} from "../../common/domain/payment";
 import { Clock } from "../../common/observability/telemetry";
 import { ListDto } from "../../common/http/list.dto";
 import {
@@ -137,6 +143,62 @@ export class BookingsQueryService {
       return bookingView(row);
     }
     return (await this.ownerViews([row], actor.userId))[0];
+  }
+
+  async manualPaymentInfo(actor: Actor, id: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id },
+      include: {
+        reservation: {
+          include: {
+            center: { include: { paymentConfig: true } },
+          },
+        },
+      },
+    });
+    if (!booking) throw new NotFoundException("Không tìm thấy booking");
+    if (booking.ownerUserId !== actor.userId) {
+      assertCenterStaffOrManager(actor, booking.reservation.center);
+    }
+    const res = booking.reservation;
+    const center = res.center;
+    const cfg = center.paymentConfig;
+    const transferContent = `DATSAN ${booking.id.slice(0, 8).toUpperCase()}`;
+    const startsAt =
+      bookingStartsAt(res.date, res.selections) ??
+      new Date(booking.createdAt.getTime() + paymentAttemptTtlSeconds() * 1000);
+    const expiresAt = attemptExpiresAt(
+      booking.createdAt,
+      paymentAttemptTtlSeconds(),
+      startsAt,
+    );
+    const vietQrUrl = cfg
+      ? buildVietQrUrl({
+          bankBin: cfg.bankBin,
+          bankAccountNo: cfg.bankAccountNo,
+          bankAccountName: cfg.bankAccountName,
+          amount: res.totalPrice,
+          transferContent,
+        })
+      : null;
+
+    return {
+      bookingId: booking.id,
+      centerId: center.id,
+      centerName: center.name,
+      amount: res.totalPrice,
+      paymentStatus: booking.paymentStatus,
+      bookingStatus: booking.status,
+      mode: cfg?.mode ?? "VIETQR_MANUAL",
+      configured: Boolean(cfg),
+      bankBin: cfg?.bankBin ?? null,
+      bankAccountNo: cfg?.bankAccountNo ?? null,
+      bankAccountName: cfg?.bankAccountName ?? null,
+      transferContent,
+      vietQrUrl,
+      expiresAt: expiresAt.toISOString(),
+      billImageFileId: booking.billImageFileId ?? null,
+    };
   }
   /**
    * Owner-only extras for "my bookings": the owner's latest pass post on the

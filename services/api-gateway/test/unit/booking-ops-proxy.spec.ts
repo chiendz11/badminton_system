@@ -134,6 +134,16 @@ describe("Alobo Wave 1 /api/booking/* proxy routes", () => {
       .send({ resolution: "REFUNDED_DIRECTLY", reason: "Đã hoàn trực tiếp" })
       .expect(200);
 
+    await request(app)
+      .get(`/api/booking/payments/reconciliations?centerId=${uuid}`)
+      .set("Authorization", auth)
+      .expect(200);
+
+    await request(app)
+      .get(`/api/booking/bookings/${uuid}/manual-payment-info`)
+      .set("Authorization", auth)
+      .expect(200);
+
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       `PUT http://core:3000/api/v1/centers/${uuid}/payment-config`,
       `POST http://core:3000/api/v1/centers/${uuid}/court-blocks`,
@@ -147,6 +157,8 @@ describe("Alobo Wave 1 /api/booking/* proxy routes", () => {
       `POST http://core:3000/api/v1/bookings/${uuid}/reschedule`,
       `POST http://core:3000/api/v1/bookings/${uuid}/force-cancel`,
       `POST http://core:3000/api/v1/payments/${uuid}/reconcile`,
+      `GET http://core:3000/api/v1/payments/reconciliations?centerId=${uuid}`,
+      `GET http://core:3000/api/v1/bookings/${uuid}/manual-payment-info`,
     ]);
     expect(calls[3].headers["Idempotency-Key"]).toBe("idem-counter-001");
   });

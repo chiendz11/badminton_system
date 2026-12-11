@@ -28,6 +28,7 @@ const HistoryTab = ({
   promptAction,
   onPay,
   onResumePay,
+  onManualVietQr,
   payingBookingId,
   getStatusClass,
   getStatusText,
@@ -581,6 +582,20 @@ const HistoryTab = ({
                               {payingBookingId === booking.bookingId
                                 ? "Đang chuyển..."
                                 : "Thanh toán"}
+                            </button>
+                          )}
+
+                          {booking.status === "confirmed" &&
+                            booking.paymentStatus === "UNPAID" &&
+                            Date.parse(booking.startsAt) > Date.now() &&
+                            onManualVietQr && (
+                            <button
+                              type="button"
+                              className="action-btn-text pay-btn"
+                              title="Chuyển khoản VietQR trực tiếp tới chủ sân"
+                              onClick={() => onManualVietQr(booking)}
+                            >
+                              <AppIcon className="qrcode" /> Chuyển khoản VietQR
                             </button>
                           )}
 
