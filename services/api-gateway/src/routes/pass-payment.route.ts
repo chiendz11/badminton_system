@@ -281,24 +281,6 @@ const routes: readonly ProxyRoute[] = [
   },
   {
     method: "GET",
-    path: "/centers/:centerId/reviews",
-    upstream: (p) => `/api/v1/centers/${p.centerId}/reviews`,
-    auth: "none",
-  },
-  {
-    method: "POST",
-    path: "/bookings/:bookingId/review",
-    upstream: (p) => `/api/v1/bookings/${p.bookingId}/review`,
-    auth: "required",
-  },
-  {
-    method: "POST",
-    path: "/reviews/:reviewId/reply",
-    upstream: (p) => `/api/v1/reviews/${p.reviewId}/reply`,
-    auth: "required",
-  },
-  {
-    method: "GET",
     path: "/disputes/mine",
     upstream: () => "/api/v1/disputes/mine",
     auth: "required",

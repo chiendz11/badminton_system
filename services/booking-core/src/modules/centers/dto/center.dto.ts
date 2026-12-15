@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   ValidateIf,
@@ -44,6 +45,9 @@ export class CenterDto {
   @Min(60)
   @Max(1440)
   closeMinute = 1440;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn([30, 60])
+  slotGranularity = 60;
   @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
   @Min(0)
@@ -100,6 +104,9 @@ export class UpdateCenterDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   isActive?: boolean;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn([30, 60])
+  slotGranularity?: 30 | 60;
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @MinLength(1)

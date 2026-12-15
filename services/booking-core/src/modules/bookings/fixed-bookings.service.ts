@@ -47,11 +47,11 @@ export class FixedBookingsService {
       occurrences = data.occurrences
         ?.map((item) => ({
           date: item.date,
-          selections: canonicalSelections(item.selections),
+          selections: canonicalSelections(item.selections, 30),
         }))
         .sort((a, b) => a.date.localeCompare(b.date)),
       dates = occurrences?.map((item) => item.date) ?? rangeDates,
-      details = canonicalSelections(data.selections),
+      details = canonicalSelections(data.selections, 30),
       hash = fingerprint({
         ...data,
         weekdays: [...data.weekdays].sort(),
@@ -124,7 +124,12 @@ export class FixedBookingsService {
             ),
           },
         });
-        await this.allocations.allocate(tx, reservation, selections);
+        await this.allocations.allocate(
+          tx,
+          reservation,
+          selections,
+          center.slotGranularity,
+        );
         const booking = await tx.booking.create({
           data: {
             reservationId: reservation.id,

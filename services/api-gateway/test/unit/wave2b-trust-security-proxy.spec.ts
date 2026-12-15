@@ -29,7 +29,7 @@ const bearer = (sub = "user-1", role = "user") =>
     { issuer: config.issuer, audience: config.audience, expiresIn: "1h" },
   );
 
-describe("Wave 2B security, ads, B2B revenue, reviews & disputes proxy routes", () => {
+describe("Wave 2B security, ads, B2B revenue & disputes proxy routes", () => {
   it("relays forgot-password, reset-password, verify-password to Identity", async () => {
     const calls: Array<{ url: string; method?: string }> = [];
     const transport = vi.fn<typeof fetch>(async (url, init) => {
@@ -60,7 +60,7 @@ describe("Wave 2B security, ads, B2B revenue, reviews & disputes proxy routes", 
     ]);
   });
 
-  it("allows public active ads & center reviews while gating B2B revenue, booking reviews & disputes", async () => {
+  it("allows public active ads while gating B2B revenue & disputes", async () => {
     const calls: Array<{ url: string; method?: string }> = [];
     const transport = vi.fn<typeof fetch>(async (url, init) => {
       calls.push({ url: String(url), method: init?.method });
@@ -72,11 +72,9 @@ describe("Wave 2B security, ads, B2B revenue, reviews & disputes proxy routes", 
     const adminAuth = bearer("admin-1", "super_admin");
 
     await request(app).get("/api/booking/ad-campaigns/active").expect(200);
-    await request(app).get(`/api/booking/centers/${uuid}/reviews`).expect(200);
 
     await request(app).get("/api/booking/revenue/b2b").expect(401);
     await request(app).get("/api/booking/disputes/mine").expect(401);
-    await request(app).post(`/api/booking/bookings/${uuid}/review`).send({}).expect(401);
 
     await request(app)
       .get("/api/booking/revenue/b2b")
@@ -87,11 +85,6 @@ describe("Wave 2B security, ads, B2B revenue, reviews & disputes proxy routes", 
       .set("Authorization", userAuth)
       .expect(200);
     await request(app)
-      .post(`/api/booking/bookings/${uuid}/review`)
-      .set("Authorization", userAuth)
-      .send({ rating: 5, comment: "Rất tốt" })
-      .expect(200);
-    await request(app)
       .post(`/api/booking/disputes/${uuid}/resolve`)
       .set("Authorization", adminAuth)
       .send({ status: "RESOLVED", actionTaken: "WARN_CENTER", resolutionNote: "Đã xử lý" })
@@ -99,10 +92,8 @@ describe("Wave 2B security, ads, B2B revenue, reviews & disputes proxy routes", 
 
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       "GET http://core:3000/api/v1/ad-campaigns/active",
-      `GET http://core:3000/api/v1/centers/${uuid}/reviews`,
       "GET http://core:3000/api/v1/revenue/b2b",
       "GET http://core:3000/api/v1/disputes/mine",
-      `POST http://core:3000/api/v1/bookings/${uuid}/review`,
       `POST http://core:3000/api/v1/disputes/${uuid}/resolve`,
     ]);
   });

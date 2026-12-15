@@ -18,6 +18,7 @@ export const centerTypeDefs = `
         phone: String
         description: String
         totalCourts: Int
+        slotGranularity: Int
         facilities: [String]
         googleMapUrl: String
         isActive: Boolean
@@ -58,6 +59,7 @@ export const centerTypeDefs = `
         description: String
         googleMapUrl: String
         totalCourts: Int
+        slotGranularity: Int
         facilities: [String]
 
         logoFileId: String
@@ -88,6 +90,7 @@ export const centerTypeDefs = `
             phone: String!,
             description: String,
             totalCourts: Int,
+            slotGranularity: Int,
             facilities: [String],
 
             logoFileId: String,

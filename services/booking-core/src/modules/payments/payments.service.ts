@@ -614,7 +614,7 @@ export class PaymentsService {
       const attempt = await tx.paymentAttempt.findUniqueOrThrow({
         where: { id: paymentAttemptId },
         include: {
-          booking: { include: { reservation: true } },
+          booking: { include: { reservation: { include: { center: true } } } },
         },
       });
       if (attempt.status !== "REQUIRES_RECONCILIATION") {
@@ -625,6 +625,7 @@ export class PaymentsService {
 
       const now = this.clock.now();
       const res = attempt.booking.reservation;
+      const step = res.center?.slotGranularity === 30 ? 30 : 60;
 
       if (data.resolution === "RESTORE_BOOKING") {
         const selections = res.selections as unknown as QuoteSelection[];
@@ -633,7 +634,7 @@ export class PaymentsService {
             courtId: sel.courtId,
             reservationId: res.id,
             startsAt: slotTime(res.date, slot),
-            endsAt: slotTime(res.date, slot + 60),
+            endsAt: slotTime(res.date, slot + step),
           })),
         );
 

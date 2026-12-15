@@ -396,11 +396,11 @@ test("readiness and protected Prometheus metrics expose bounded route labels and
   expect(metrics.text).not.toContain(centerId);
 });
 test("per-user hold limit prevents hoarding and releasing a hold restores capacity", async () => {
-  for (let n = 0; n < 5; n++)
+  for (let n = 0; n < 3; n++)
     await hold("hold-cap-key-" + n, "customer", "2030-01-08", [
       600 + n * 60,
     ]).expect(201);
-  await hold("hold-cap-sixth", "customer", "2030-01-08", [960]).expect(409);
+  await hold("hold-cap-fourth", "customer", "2030-01-08", [960]).expect(409);
   const first = await db.reservation.findFirstOrThrow({
     where: { userId: "customer", status: "HELD" },
   });

@@ -21,7 +21,7 @@ export function earliestStartMinute(rawSelections: unknown): number | null {
         typeof slot === "number" &&
         Number.isInteger(slot) &&
         slot >= 0 &&
-        slot <= 1380
+        slot <= 1410
       )
         earliest = earliest === null ? slot : Math.min(earliest, slot);
     }
@@ -30,8 +30,12 @@ export function earliestStartMinute(rawSelections: unknown): number | null {
 }
 
 /** Latest slot end (minutes from 00:00 VN) across all selections, or null. */
-export function latestEndMinute(rawSelections: unknown): number | null {
+export function latestEndMinute(
+  rawSelections: unknown,
+  slotGranularity = 60,
+): number | null {
   if (!Array.isArray(rawSelections)) return null;
+  const step = slotGranularity === 30 ? 30 : 60;
   let latest: number | null = null;
   for (const item of rawSelections as { slots?: unknown }[]) {
     if (!Array.isArray(item?.slots)) continue;
@@ -40,9 +44,9 @@ export function latestEndMinute(rawSelections: unknown): number | null {
         typeof slot === "number" &&
         Number.isInteger(slot) &&
         slot >= 0 &&
-        slot <= 1380
+        slot <= 1440 - step
       ) {
-        const end = Math.min(1440, slot + 60);
+        const end = Math.min(1440, slot + step);
         latest = latest === null ? end : Math.max(latest, end);
       }
     }

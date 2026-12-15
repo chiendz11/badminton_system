@@ -114,6 +114,7 @@ const CenterModal = ({
         // Load thông tin text
         setFormData({
           ...center,
+          slotGranularity: center.slotGranularity === 30 ? 30 : 60,
           pricing: center.pricing || defaultPricing,
           facilitiesString: center.facilities
             ? center.facilities.join(", ")
@@ -128,6 +129,7 @@ const CenterModal = ({
           phone: "",
           description: "",
           totalCourts: 0,
+          slotGranularity: 60,
           googleMapUrl: "",
           isActive: false, // Onboarding Bước 1: Khởi tạo cơ sở ở trạng thái DRAFT
           centerManagerId: "",
@@ -198,6 +200,7 @@ const CenterModal = ({
     const submit = {
       ...data,
       totalCourts: parseInt(data.totalCourts || 0),
+      slotGranularity: Number(data.slotGranularity) === 30 ? 30 : 60,
       facilities: data.facilitiesString
         ? data.facilitiesString
             .split(",")
@@ -449,11 +452,11 @@ const CenterModal = ({
               </div>
             )}
 
-            {/* 4. SỐ SÂN & MAP */}
+            {/* 4. SỐ SÂN, BƯỚC NHẢY SLOT & MAP */}
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "1fr 2fr",
+                gridTemplateColumns: "1fr 1fr 2fr",
                 gap: "15px",
               }}
             >
@@ -487,6 +490,31 @@ const CenterModal = ({
                     *Chỉ được thiết lập khi tạo mới.
                   </p>
                 )}
+              </div>
+              <div>
+                <label style={{ fontWeight: "600", fontSize: "0.9rem" }}>
+                  Bước nhảy khung giờ
+                </label>
+                <select
+                  name="slotGranularity"
+                  value={formData.slotGranularity || 60}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      slotGranularity: Number(e.target.value) === 30 ? 30 : 60,
+                    }))
+                  }
+                  style={{
+                    width: "100%",
+                    padding: "8px",
+                    border: "1px solid #ddd",
+                    borderRadius: "4px",
+                    backgroundColor: "white",
+                  }}
+                >
+                  <option value={60}>60 phút / slot</option>
+                  <option value={30}>30 phút / slot</option>
+                </select>
               </div>
               <div>
                 <div

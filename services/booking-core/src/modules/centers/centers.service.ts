@@ -149,6 +149,16 @@ export class CentersService {
         throw new ForbiddenException(
           "Chỉ admin hệ thống được phân công quản lý",
         );
+      if (
+        data.slotGranularity !== undefined &&
+        data.slotGranularity !== center.slotGranularity &&
+        (await tx.slotAllocation.count({
+          where: { court: { centerId: id }, endsAt: { gt: this.clock.now() } },
+        }))
+      )
+        throw new ConflictException(
+          "Không thể đổi bước nhảy khung giờ khi trung tâm còn lịch giữ chỗ hoặc booking tương lai",
+        );
       if (pricingBands)
         validateBands(pricingBands, center.openMinute, center.closeMinute);
       if (totalCourts !== undefined) {

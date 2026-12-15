@@ -8,6 +8,7 @@ interface QuoteCenter {
   isActive: boolean;
   openMinute: number;
   closeMinute: number;
+  slotGranularity?: number;
   courts: { id: string; name: string; isActive: boolean }[];
   pricing: PricingBand[];
 }
@@ -19,7 +20,8 @@ export function quoteSlots(
 ): QuoteSelection[] {
   futureDate(date, now);
   if (!center.isActive) throw new ConflictException("Trung tâm đang tạm dừng");
-  return canonicalSelections(details).map((detail) => {
+  const step = center.slotGranularity === 30 ? 30 : 60;
+  return canonicalSelections(details, step).map((detail) => {
     const court = center.courts.find(
       (c) => c.id === detail.courtId && c.isActive,
     );
@@ -28,7 +30,7 @@ export function quoteSlots(
     for (const slot of detail.slots)
       if (
         slot < center.openMinute ||
-        slot + 60 > center.closeMinute ||
+        slot + step > center.closeMinute ||
         slotTime(date, slot) <= now
       )
         throw new BadRequestException("Khung giờ đã qua hoặc ngoài giờ mở cửa");
@@ -36,7 +38,7 @@ export function quoteSlots(
       ...detail,
       courtName: court.name,
       price: detail.slots.reduce(
-        (sum, slot) => sum + slotPrice(center.pricing, date, slot),
+        (sum, slot) => sum + slotPrice(center.pricing, date, slot, step),
         0,
       ),
     };

@@ -22,13 +22,16 @@ export class BookingAdapter {
       req,
       `/api/v1/centers/${centerId}/availability?date=${date}`,
     );
+    const step = data.slotGranularity === 30 ? 30 : 60;
+    const count = Math.floor(((24 - 5) * 60) / step);
     return {
+      slotGranularity: step,
       mapping: Object.fromEntries(
         data.courts.map((court: any) => {
-          const slots = Array(19).fill("locked");
+          const slots = Array(count).fill("locked");
           for (const slot of court.slots) {
-            const index = slot.minute / 60 - 5;
-            if (index >= 0 && index < 19)
+            const index = Math.floor((slot.minute - 300) / step);
+            if (index >= 0 && index < count)
               slots[index] =
                 slot.state === "AVAILABLE"
                   ? "trống"

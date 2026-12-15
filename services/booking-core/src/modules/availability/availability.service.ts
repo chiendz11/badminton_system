@@ -25,10 +25,13 @@ export class AvailabilityService {
   private async calendar(center: FullCenter, date: string) {
     calendarDate(date);
     const centerId = center.id;
+    const step = center.slotGranularity === 30 ? 30 : 60;
+    const stepMs = step * 60_000;
     const occupied = await this.prisma.slotAllocation.findMany({
       where: {
         court: { centerId },
-        startsAt: { gte: slotTime(date, 0), lt: slotTime(date, 1440) },
+        startsAt: { lt: slotTime(date, 1440) },
+        endsAt: { gt: slotTime(date, 0) },
         reservation: {
           OR: [
             { status: "CONFIRMED" },
@@ -46,18 +49,25 @@ export class AvailabilityService {
         endsAt: { gt: slotTime(date, 0) },
       },
     });
-    const states = new Map(
-      occupied.map((a) => [
-        `${a.courtId}:${a.startsAt.getTime()}`,
-        a.reservation.status,
-      ]),
-    );
+    const states = new Map<string, string>();
+    for (const a of occupied) {
+      for (
+        let t = a.startsAt.getTime();
+        t < a.endsAt.getTime();
+        t += stepMs
+      ) {
+        const key = `${a.courtId}:${t}`;
+        if (states.get(key) !== "CONFIRMED") {
+          states.set(key, a.reservation.status);
+        }
+      }
+    }
     const blockedKeys = new Set<string>();
     for (const block of blocks) {
       for (
         let t = block.startsAt.getTime();
         t < block.endsAt.getTime();
-        t += 60 * 60_000
+        t += stepMs
       ) {
         blockedKeys.add(`${block.courtId}:${t}`);
       }
@@ -65,12 +75,13 @@ export class AvailabilityService {
     return {
       centerId,
       date,
+      slotGranularity: step,
       courts: center.courts.map((court) => ({
         ...court,
         slots: Array.from(
-          { length: (center.closeMinute - center.openMinute) / 60 },
+          { length: Math.floor((center.closeMinute - center.openMinute) / step) },
           (_, index) => {
-            const minute = center.openMinute + index * 60;
+            const minute = center.openMinute + index * step;
             const slotKey = `${court.id}:${slotTime(date, minute).getTime()}`;
             const state =
               !center.isActive || !court.isActive
@@ -86,7 +97,7 @@ export class AvailabilityService {
                         : "AVAILABLE";
             return {
               minute,
-              price: slotPrice(center.pricing, date, minute),
+              price: slotPrice(center.pricing, date, minute, step),
               state,
               available: state === "AVAILABLE",
             };
@@ -110,6 +121,7 @@ export class AvailabilityService {
     return {
       centerId: data.centerId,
       date: data.startDate,
+      slotGranularity: calendars[0].slotGranularity,
       dates,
       courts: calendars[0].courts.map((court) => ({
         ...court,

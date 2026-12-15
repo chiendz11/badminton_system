@@ -31,13 +31,6 @@ export interface CenterReviewItem {
   createdAt: string;
 }
 
-export interface CenterReviewsSummary {
-  centerId: string;
-  averageRating: number;
-  totalReviews: number;
-  items: CenterReviewItem[];
-}
-
 export type DisputeCategory =
   | "QR_NOT_APPROVED"
   | "DOUBLE_BOOKING"
@@ -56,16 +49,6 @@ export async function fetchActiveAdCampaigns(
     } as Record<string, unknown>,
   );
   return Array.isArray(data?.items) ? data.items : [];
-}
-
-export async function fetchCenterReviews(
-  centerId: string,
-): Promise<CenterReviewsSummary> {
-  const { data } = await http.get<CenterReviewsSummary>(
-    `/api/booking/centers/${centerId}/reviews`,
-    { skipAuth: true } as Record<string, unknown>,
-  );
-  return data;
 }
 
 export async function submitBookingReview(

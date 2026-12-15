@@ -33,6 +33,7 @@ export const CenterSchema = z.object({
   isActive: z.boolean(),
   openMinute: z.number().int(),
   closeMinute: z.number().int(),
+  slotGranularity: z.union([z.literal(30), z.literal(60)]).optional(),
   timezone: z.literal("Asia/Ho_Chi_Minh"),
   courts: z.array(CourtSchema),
   pricing: z.array(PricingSchema),
@@ -47,6 +48,7 @@ export const SlotSchema = z.object({
 export const AvailabilitySchema = z.object({
   centerId: z.string().uuid(),
   date: z.string(),
+  slotGranularity: z.union([z.literal(30), z.literal(60)]).optional(),
   courts: z.array(CourtSchema.extend({ slots: z.array(SlotSchema) })),
 });
 export const ReservationSchema = z.object({
@@ -87,6 +89,7 @@ export const BookingSchema = z.object({
   ]),
   type: z.enum(["DAILY", "FIXED"]),
   channel: z.enum(["ONLINE", "PHONE_BOOKING", "WALK_IN", "FIXED"]).optional(),
+  slotGranularity: z.union([z.literal(30), z.literal(60)]).optional(),
   paymentStatus: z.enum(["UNPAID", "PAID"]).optional(),
   totalPrice: z.number().int().nonnegative(),
   createdAt: z.string().datetime(),
