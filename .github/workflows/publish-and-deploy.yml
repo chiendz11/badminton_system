@@ -19,6 +19,7 @@ on:
       - 'services/social-service/**'
       - 'services/notification-service/**'
       - 'services/storage-service/**'
+      - 'services/commerce-service/**'
       - 'apps/web/**'
       - 'apps/admin/**'
       - 'packages/**'
@@ -94,6 +95,18 @@ jobs:
             dockerfile: services/storage-service/Dockerfile
             image: badminton-storage-service
             target: ""
+            build_args: ""
+          - name: commerce-service
+            context: .
+            dockerfile: services/commerce-service/Dockerfile
+            image: badminton-commerce-service
+            target: ""
+            build_args: ""
+          - name: commerce-service-migrations
+            context: .
+            dockerfile: services/commerce-service/Dockerfile
+            image: badminton-commerce-service-migrations
+            target: migrate
             build_args: ""
           - name: web
             context: .

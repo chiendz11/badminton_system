@@ -87,6 +87,8 @@ jobs:
             social-service
             notification-service
             storage-service
+            commerce-service
+            commerce-service-migrations
             web
             admin
           )

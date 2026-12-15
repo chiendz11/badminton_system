@@ -121,6 +121,8 @@ components:
       - social_service
       - notification_service
       - storage_service
+      - commerce_service
+      - commerce_api
     docker: true
     enabled: true
   identity_service:
@@ -181,6 +183,18 @@ components:
       - observability
     docker: true
     enabled: true
+  commerce_service:
+    path: services/commerce-service
+    runtime: node
+    database: postgres
+    prisma: true
+    depends_on:
+      - commerce_api
+      - events
+      - http_common
+      - auth_contracts
+    docker: true
+    enabled: true
   booking_core:
     path: services/booking-core
     runtime: node
@@ -231,5 +245,6 @@ components:
       - gateway_api
       - notification_api
       - sockets
+      - commerce_api
     docker: false
     enabled: true

@@ -8,11 +8,14 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  Package,
   ShieldAlert,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
   UserCog,
   Users,
+  Wallet,
 } from "lucide-react";
 import { ROLES } from "../constants/roles.js";
 import { isAdminRole, SessionContext } from "../session/SessionContext.jsx";
@@ -36,6 +39,8 @@ const STAFF_BLOCKED_PREFIXES = [
   "/review-reports",
   "/news-approval",
   "/review-moderation",
+  "/inventory",
+  "/cashbook",
 ];
 
 function navLinkClass(active) {
@@ -109,6 +114,33 @@ function AdminLayoutShell({ admin, logout }) {
                 <Users size={15} aria-hidden="true" />
                 <span>Xé vé</span>
               </Link>
+              {!isSuperAdmin && (
+                <Link
+                  to="/pos"
+                  className={navLinkClass(location.pathname.startsWith("/pos"))}
+                >
+                  <ShoppingCart size={15} aria-hidden="true" />
+                  <span>POS & Ca trực</span>
+                </Link>
+              )}
+              {!isStaff && (
+                <Link
+                  to="/inventory"
+                  className={navLinkClass(location.pathname.startsWith("/inventory"))}
+                >
+                  <Package size={15} aria-hidden="true" />
+                  <span>Kho hàng</span>
+                </Link>
+              )}
+              {!isStaff && (
+                <Link
+                  to="/cashbook"
+                  className={navLinkClass(location.pathname.startsWith("/cashbook"))}
+                >
+                  <Wallet size={15} aria-hidden="true" />
+                  <span>Sổ quỹ & Lãi</span>
+                </Link>
+              )}
               {!isStaff && (
                 <Link
                   to="/staff"
