@@ -12,14 +12,14 @@ export function createObservability(): CommerceMetrics {
   collectDefaultMetrics({ register: registry });
 
   const requestsTotal = new Counter({
-    name: "commerce_http_requests_total",
+    name: "commerce_service_http_requests_total",
     help: "Total HTTP requests in commerce-service",
     labelNames: ["method", "route", "status"] as const,
     registers: [registry],
   });
 
   const requestDuration = new Histogram({
-    name: "commerce_http_request_duration_seconds",
+    name: "commerce_service_http_duration_seconds",
     help: "HTTP request duration seconds in commerce-service",
     labelNames: ["method", "route"] as const,
     registers: [registry],

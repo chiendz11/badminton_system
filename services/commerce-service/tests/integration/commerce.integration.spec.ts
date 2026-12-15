@@ -277,4 +277,274 @@ describe("Commerce PostgreSQL Integration (Flow 9 POS/Inventory + Flow 10 Shift/
     expect(profitRes.body.totals.netOperatingProfit).toBe(-1430000);
     expect(profitRes.body.branches).toHaveLength(2);
   });
+
+  it("chống race condition khi 2 giao dịch POS bắn song song giành tồn kho cuối", async () => {
+    const prodRes = await request(app)
+      .post("/api/v1/products")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "race-prod-0001")
+      .send({
+        name: "Nước Revive",
+        price: 15000,
+        currency: "VND",
+        unitSell: "Chai",
+        unitImportQuantity: 1,
+        active: true,
+      })
+      .expect(201);
+    const productId = prodRes.body.id;
+
+    await request(app)
+      .post("/api/v1/stock-receipts")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "race-receipt-0001")
+      .send({
+        centerId: center1,
+        items: [{ productId, quantityImport: 3, unitImportQuantity: 1, importPrice: 8000 }],
+      })
+      .expect(201);
+
+    const [r1, r2] = await Promise.all([
+      request(app)
+        .post("/api/v1/sales")
+        .set("Authorization", "Bearer staff-1")
+        .set("Idempotency-Key", "race-sale-0001")
+        .send({ centerId: center1, items: [{ productId, quantity: 3 }], paymentMethod: "CASH" }),
+      request(app)
+        .post("/api/v1/sales")
+        .set("Authorization", "Bearer manager-1")
+        .set("Idempotency-Key", "race-sale-0002")
+        .send({ centerId: center1, items: [{ productId, quantity: 3 }], paymentMethod: "CASH" }),
+    ]);
+
+    expect([r1.status, r2.status].sort()).toEqual([201, 409]);
+
+    const inv = await request(app)
+      .get(`/api/v1/inventory?centerId=${center1}`)
+      .set("Authorization", "Bearer staff-1")
+      .expect(200);
+    expect(inv.body.items[0].quantity).toBe(0);
+  });
+
+  it("trả 409 khi Idempotency-Key bị tái sử dụng với payload khác trên /sales và /shifts/open", async () => {
+    await request(app)
+      .post("/api/v1/shifts/open")
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "idem-dup-shift-1")
+      .send({ centerId: center1, openingCash: 300000 })
+      .expect(201);
+
+    await request(app)
+      .post("/api/v1/shifts/open")
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "idem-dup-shift-1")
+      .send({ centerId: center1, openingCash: 999999 })
+      .expect(409);
+
+    const prod = await request(app)
+      .post("/api/v1/products")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "idem-dup-prod-1")
+      .send({
+        name: "Băng quấn cán",
+        price: 25000,
+        currency: "VND",
+        unitSell: "Cuộn",
+        unitImportQuantity: 1,
+        active: true,
+      })
+      .expect(201);
+
+    await request(app)
+      .post("/api/v1/stock-receipts")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "idem-dup-rec-1")
+      .send({
+        centerId: center1,
+        items: [{ productId: prod.body.id, quantityImport: 10, unitImportQuantity: 1, importPrice: 12000 }],
+      })
+      .expect(201);
+
+    await request(app)
+      .post("/api/v1/sales")
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "idem-dup-sale-1")
+      .send({ centerId: center1, items: [{ productId: prod.body.id, quantity: 1 }], paymentMethod: "CASH" })
+      .expect(201);
+
+    await request(app)
+      .post("/api/v1/sales")
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "idem-dup-sale-1")
+      .send({ centerId: center1, items: [{ productId: prod.body.id, quantity: 5 }], paymentMethod: "CASH" })
+      .expect(409);
+  });
+
+  it("cập nhật sản phẩm, điều chỉnh tồn kho, xem thẻ kho và báo cáo doanh thu POS", async () => {
+    const prod = await request(app)
+      .post("/api/v1/products")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "upd-prod-0001")
+      .send({
+        name: "Vợt thuê cơ bản",
+        price: 50000,
+        currency: "VND",
+        unitSell: "Lượt",
+        unitImportQuantity: 1,
+        active: true,
+      })
+      .expect(201);
+    const productId = prod.body.id;
+
+    await request(app)
+      .post("/api/v1/stock-receipts")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "upd-rec-0001")
+      .send({
+        centerId: center1,
+        items: [{ productId, quantityImport: 5, unitImportQuantity: 1, importPrice: 0 }],
+      })
+      .expect(201);
+
+    // Điều chỉnh giảm 2 và kiểm tra chặn giảm âm vượt tồn
+    await request(app)
+      .post("/api/v1/stock-adjustments")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "upd-adj-bad")
+      .send({ centerId: center1, productId, deltaQuantity: -99, reason: "Sai" })
+      .expect(409);
+
+    const adj = await request(app)
+      .post("/api/v1/stock-adjustments")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "upd-adj-ok")
+      .send({ centerId: center1, productId, deltaQuantity: -2, reason: "Hỏng dây" })
+      .expect(201);
+    expect(adj.body.balanceAfter).toBe(3);
+
+    const movements = await request(app)
+      .get(`/api/v1/stock-movements?centerId=${center1}`)
+      .set("Authorization", "Bearer staff-1")
+      .expect(200);
+    expect(movements.body.items.length).toBeGreaterThanOrEqual(2);
+
+    // Bán 1 đơn thành công rồi ngừng bán sản phẩm => đơn sau phải bị 409 PRODUCT_INACTIVE
+    await request(app)
+      .post("/api/v1/sales")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "upd-sale-1")
+      .send({ centerId: center1, items: [{ productId, quantity: 1 }], paymentMethod: "EXTERNAL_REFERENCE" })
+      .expect(201);
+
+    await request(app)
+      .patch(`/api/v1/products/${productId}`)
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "upd-prod-off")
+      .send({ active: false })
+      .expect(200);
+
+    await request(app)
+      .post("/api/v1/sales")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "upd-sale-2")
+      .send({ centerId: center1, items: [{ productId, quantity: 1 }], paymentMethod: "CASH" })
+      .expect(409);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const salesRep = await request(app)
+      .get(`/api/v1/reports/sales?centerId=${center1}&fromDate=${today}&toDate=${today}`)
+      .set("Authorization", "Bearer manager-1")
+      .expect(200);
+    expect(salesRep.body.saleCount).toBe(1);
+    expect(salesRep.body.totalAmount).toBe(50000);
+  });
+
+  it("chặn ghi phiếu/bán POS vào ca đã CLOSED và ẩn phiếu OPERATING khỏi staff", async () => {
+    const open = await request(app)
+      .post("/api/v1/shifts/open")
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "cls-open-0001")
+      .send({ centerId: center1, openingCash: 100000 })
+      .expect(201);
+    const shiftId = open.body.id;
+
+    await request(app)
+      .post("/api/v1/cash-vouchers")
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "cls-v-shift-1")
+      .send({ centerId: center1, shiftId, type: "IN", scope: "SHIFT", amount: 20000, category: "Phụ thu" })
+      .expect(201);
+
+    await request(app)
+      .post("/api/v1/cash-vouchers")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "cls-v-op-1")
+      .send({ centerId: center1, type: "OUT", scope: "OPERATING", amount: 400000, category: "Tiền điện" })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/shifts/${shiftId}/close`)
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "cls-close-0001")
+      .send({ actualCash: 120000 })
+      .expect(200);
+
+    await request(app)
+      .post("/api/v1/cash-vouchers")
+      .set("Authorization", "Bearer staff-1")
+      .set("Idempotency-Key", "cls-v-shift-after")
+      .send({ centerId: center1, shiftId, type: "OUT", scope: "SHIFT", amount: 10000, category: "Sau đóng ca" })
+      .expect(409);
+
+    const staffVouchers = await request(app)
+      .get(`/api/v1/cash-vouchers?centerId=${center1}`)
+      .set("Authorization", "Bearer staff-1")
+      .expect(200);
+    expect(staffVouchers.body.items).toHaveLength(1);
+    expect(staffVouchers.body.items[0].scope).toBe("SHIFT");
+  });
+
+  it("quản lý vòng đời PartnerContract đúng phân quyền super_admin vs center_manager", async () => {
+    const created = await request(app)
+      .post("/api/v1/partner-contracts")
+      .set("Authorization", "Bearer admin-1")
+      .set("Idempotency-Key", "pc-create-0001")
+      .send({
+        centerId: center1,
+        managerId: "manager-1",
+        packageType: "MONTHLY_6",
+        startDate: "2026-12-01",
+        endDate: "2027-06-01",
+        monthlyFee: 1500000,
+      })
+      .expect(201);
+
+    await request(app)
+      .post("/api/v1/partner-contracts")
+      .set("Authorization", "Bearer manager-1")
+      .set("Idempotency-Key", "pc-create-deny")
+      .send({
+        centerId: center1,
+        managerId: "manager-1",
+        packageType: "MONTHLY_3",
+        startDate: "2026-12-01",
+        endDate: "2027-03-01",
+        monthlyFee: 1000000,
+      })
+      .expect(403);
+
+    const listManager = await request(app)
+      .get(`/api/v1/partner-contracts?centerId=${center1}`)
+      .set("Authorization", "Bearer manager-1")
+      .expect(200);
+    expect(listManager.body.items).toHaveLength(1);
+
+    const updated = await request(app)
+      .patch(`/api/v1/partner-contracts/${created.body.id}/status`)
+      .set("Authorization", "Bearer admin-1")
+      .set("Idempotency-Key", "pc-status-0001")
+      .send({ status: "SUSPENDED", reason: "Quá hạn thanh toán B2B" })
+      .expect(200);
+    expect(updated.body.status).toBe("SUSPENDED");
+  });
 });

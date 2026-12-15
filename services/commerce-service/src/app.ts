@@ -32,11 +32,14 @@ export function createCommerceApp(deps: CommerceAppDeps) {
   app.use(observability.middleware, helmet());
   app.use(express.json({ limit: "256kb" }));
 
-  const v1 = express.Router();
-  v1.get("/health/live", (_req, res) => {
+  const handleLive = (_req: express.Request, res: express.Response) => {
     res.json({ status: "live" });
-  });
-  v1.get("/health/ready", async (_req, res, next) => {
+  };
+  const handleReady = async (
+    _req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
     try {
       if (deps.readyCheck) {
         await deps.readyCheck();
@@ -47,7 +50,14 @@ export function createCommerceApp(deps: CommerceAppDeps) {
     } catch {
       next(new AppError(503, "Cơ sở dữ liệu chưa sẵn sàng", "DB_NOT_READY"));
     }
-  });
+  };
+
+  app.get("/health/live", handleLive);
+  app.get("/health/ready", handleReady);
+
+  const v1 = express.Router();
+  v1.get("/health/live", handleLive);
+  v1.get("/health/ready", handleReady);
 
   app.get("/metrics", async (req, res, next) => {
     const token = deps.metricsToken || "";

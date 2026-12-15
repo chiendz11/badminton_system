@@ -12,8 +12,10 @@ import InventoryAndCatalogPage from "../../src/features/commerce/pages/Inventory
 import PosAndShiftPage from "../../src/features/commerce/pages/PosAndShiftPage";
 
 const center1 = "11111111-1111-4111-8111-111111111111";
+const center2 = "99999999-9999-4999-8999-999999999999";
 const product1 = "22222222-2222-4222-8222-222222222222";
 const shift1 = "33333333-3333-4333-8333-333333333333";
+const bookingWalkIn = "66666666-6666-4666-8666-666666666666";
 
 function wrapWithAdminProviders(
   ui: React.ReactElement,
@@ -45,16 +47,20 @@ function wrapWithAdminProviders(
 }
 
 describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
-  let requests: Array<{ method?: string; url?: string; data?: any }> = [];
+  let requests: Array<{ method?: string; url?: string; data?: any; params?: any }> = [];
+  let currentShiftOpen = true;
 
   beforeEach(() => {
     requests = [];
+    currentShiftOpen = true;
+    sessionStorage.clear();
+
     http.defaults.adapter = async (config) => {
       const url = config.url || "";
       const method = (config.method || "get").toUpperCase();
       const parsedData =
         typeof config.data === "string" ? JSON.parse(config.data) : config.data;
-      requests.push({ method, url, data: parsedData });
+      requests.push({ method, url, data: parsedData, params: config.params });
 
       if (url === "/api/identity/centers/mine") {
         return {
@@ -65,7 +71,7 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
           data: {
             role: "center_manager",
             staffCenterId: center1,
-            managedCenterIds: [center1],
+            managedCenterIds: [center1, center2],
           },
         };
       }
@@ -75,7 +81,14 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
           statusText: "OK",
           headers: {},
           config,
-          data: { data: { centers: [{ centerId: center1, name: "Sân Cầu Giấy" }] } },
+          data: {
+            data: {
+              centers: [
+                { centerId: center1, name: "Sân Cầu Giấy" },
+                { centerId: center2, name: "Sân Mỹ Đình" },
+              ],
+            },
+          },
         };
       }
       if (url === "/api/commerce/shifts/current") {
@@ -85,28 +98,82 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
           headers: {},
           config,
           data: {
-            shift: {
-              id: shift1,
-              centerId: center1,
-              staffId: "user-1",
-              staffName: "Nguyễn Văn A",
-              status: "OPEN",
-              openingCash: 500000,
-              cashSales: 100000,
-              courtCashIn: 0,
-              manualCashIn: 0,
-              manualCashOut: 0,
-              expectedCash: 600000,
-              actualCash: null,
-              discrepancy: null,
-              note: null,
-              openedAt: "2026-12-15T08:00:00.000Z",
-              closedAt: null,
-            },
+            shift: currentShiftOpen
+              ? {
+                  id: shift1,
+                  centerId: center1,
+                  staffId: "user-1",
+                  staffName: "Nguyễn Văn A",
+                  status: "OPEN",
+                  openingCash: 500000,
+                  cashSales: 100000,
+                  courtCashIn: 0,
+                  manualCashIn: 0,
+                  manualCashOut: 0,
+                  expectedCash: 600000,
+                  actualCash: null,
+                  discrepancy: null,
+                  note: null,
+                  openedAt: "2026-12-15T08:00:00.000Z",
+                  closedAt: null,
+                }
+              : null,
           },
         };
       }
-      if (url === "/api/commerce/products") {
+      if (url === "/api/commerce/shifts/open" && method === "POST") {
+        return {
+          status: 201,
+          statusText: "Created",
+          headers: {},
+          config,
+          data: {
+            id: shift1,
+            centerId: parsedData.centerId,
+            staffId: "user-1",
+            staffName: "Nguyễn Văn A",
+            status: "OPEN",
+            openingCash: parsedData.openingCash,
+            cashSales: 0,
+            courtCashIn: 0,
+            manualCashIn: 0,
+            manualCashOut: 0,
+            expectedCash: parsedData.openingCash,
+            actualCash: null,
+            discrepancy: null,
+            note: parsedData.note ?? null,
+            openedAt: "2026-12-15T08:00:00.000Z",
+            closedAt: null,
+          },
+        };
+      }
+      if (url === `/api/commerce/shifts/${shift1}/close` && method === "POST") {
+        return {
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+          data: {
+            id: shift1,
+            centerId: center1,
+            staffId: "user-1",
+            staffName: "Nguyễn Văn A",
+            status: "CLOSED",
+            openingCash: 500000,
+            cashSales: 100000,
+            courtCashIn: 0,
+            manualCashIn: 0,
+            manualCashOut: 0,
+            expectedCash: 600000,
+            actualCash: parsedData.actualCash,
+            discrepancy: parsedData.actualCash - 600000,
+            note: parsedData.note ?? null,
+            openedAt: "2026-12-15T08:00:00.000Z",
+            closedAt: "2026-12-15T20:00:00.000Z",
+          },
+        };
+      }
+      if (url === "/api/commerce/products" && method === "GET") {
         return {
           status: 200,
           statusText: "OK",
@@ -127,6 +194,15 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
             ],
             nextCursor: null,
           },
+        };
+      }
+      if (url === "/api/commerce/products" && method === "POST") {
+        return {
+          status: 201,
+          statusText: "Created",
+          headers: {},
+          config,
+          data: { id: "77777777-7777-4777-8777-777777777777", currency: "VND", ...parsedData },
         };
       }
       if (url === "/api/commerce/inventory") {
@@ -150,6 +226,26 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
               },
             ],
             nextCursor: null,
+          },
+        };
+      }
+      if (url === "/api/booking/bookings") {
+        return {
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+          data: {
+            data: [
+              {
+                _id: bookingWalkIn,
+                userName: "Anh Minh Vãng Lai",
+                bookingStatus: "checked_in",
+                paymentStatus: "UNPAID",
+                price: 120000,
+                court_time: "Sân 2 (19:00-20:00)",
+              },
+            ],
           },
         };
       }
@@ -254,7 +350,34 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
     });
   });
 
-  it("hiển thị ca mở, thêm sản phẩm vào giỏ POS và thanh toán qua /api/commerce/sales", async () => {
+  it("cho phép mở ca khi chưa có ca mở trên /pos", async () => {
+    currentShiftOpen = false;
+    wrapWithAdminProviders(
+      <Routes>
+        <Route element={<AdminLayout />}>
+          <Route path="/pos" element={<PosAndShiftPage />} />
+        </Route>
+      </Routes>,
+      ROLES.STAFF,
+      "/pos",
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Chưa mở ca trực cho cơ sở này/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Mở ca trực/i }));
+
+    await waitFor(() => {
+      const openCall = requests.find(
+        (r) => r.method === "POST" && r.url === "/api/commerce/shifts/open",
+      );
+      expect(openCall).toBeDefined();
+      expect(openCall?.data.openingCash).toBe(500000);
+    });
+  });
+
+  it("lập phiếu chi trong ca và đóng ca đối soát lệch két", async () => {
     wrapWithAdminProviders(
       <Routes>
         <Route element={<AdminLayout />}>
@@ -267,25 +390,138 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Ca đang mở — Nguyễn Văn A/i)).toBeInTheDocument();
-      expect(screen.getByText("Nước Revive")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText("Nước Revive"));
-    const payBtn = screen.getByRole("button", { name: /Thanh toán & Xuất hóa đơn/i });
-    expect(payBtn).toBeEnabled();
-    fireEvent.click(payBtn);
+    // Lập phiếu chi trong ca
+    fireEvent.click(screen.getByRole("button", { name: /Phiếu thu\/chi trong ca/i }));
+    fireEvent.change(screen.getByLabelText(/Số tiền phiếu trong ca/i), {
+      target: { value: "30000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Lưu phiếu/i }));
 
     await waitFor(() => {
-      const saleCall = requests.find(
-        (r) => r.method === "POST" && r.url === "/api/commerce/sales",
+      const voucherCall = requests.find(
+        (r) => r.method === "POST" && r.url === "/api/commerce/cash-vouchers",
       );
-      expect(saleCall).toBeDefined();
-      expect(saleCall?.data.centerId).toBe(center1);
-      expect(saleCall?.data.items).toEqual([{ productId: product1, quantity: 1 }]);
+      expect(voucherCall?.data).toMatchObject({
+        centerId: center1,
+        shiftId: shift1,
+        scope: "SHIFT",
+        type: "OUT",
+        amount: 30000,
+      });
+    });
+
+    // Đóng ca
+    fireEvent.click(screen.getByRole("button", { name: /Đóng ca & Đối soát/i }));
+    fireEvent.change(screen.getByLabelText(/Tiền thực tế trong két/i), {
+      target: { value: "590000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Xác nhận đóng ca/i }));
+
+    await waitFor(() => {
+      const closeCall = requests.find(
+        (r) =>
+          r.method === "POST" && r.url === `/api/commerce/shifts/${shift1}/close`,
+      );
+      expect(closeCall?.data.actualCash).toBe(590000);
     });
   });
 
-  it("hiển thị báo cáo lợi nhuận ròng và cho phép center_manager lập phiếu vận hành", async () => {
+  it("thanh toán gộp tiền sân WALK_IN UNPAID + POS và chốt PAID + COMPLETED", async () => {
+    wrapWithAdminProviders(
+      <Routes>
+        <Route element={<AdminLayout />}>
+          <Route path="/pos" element={<PosAndShiftPage />} />
+        </Route>
+      </Routes>,
+      ROLES.STAFF,
+      "/pos",
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Nước Revive")).toBeInTheDocument();
+      expect(screen.getByLabelText(/Gắn booking đang CHECKED_IN/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Nước Revive"));
+    fireEvent.change(screen.getByLabelText(/Gắn booking đang CHECKED_IN/i), {
+      target: { value: bookingWalkIn },
+    });
+
+    const combineCheckbox = await screen.findByRole("checkbox");
+    fireEvent.click(combineCheckbox);
+
+    fireEvent.click(screen.getByRole("button", { name: /Thanh toán & Xuất hóa đơn/i }));
+
+    await waitFor(() => {
+      expect(
+        requests.some(
+          (r) =>
+            r.method === "POST" &&
+            r.url === `/api/booking/bookings/${bookingWalkIn}/approve-payment`,
+        ),
+      ).toBe(true);
+      expect(
+        requests.some(
+          (r) =>
+            r.method === "POST" &&
+            r.url === `/api/booking/bookings/${bookingWalkIn}/complete`,
+        ),
+      ).toBe(true);
+      const saleCall = requests.find(
+        (r) => r.method === "POST" && r.url === "/api/commerce/sales",
+      );
+      expect(saleCall?.data).toMatchObject({
+        centerId: center1,
+        bookingId: bookingWalkIn,
+        shiftId: shift1,
+        courtCashAmount: 120000,
+      });
+    });
+  });
+
+  it("cho phép center_manager tạo sản phẩm, nhập kho và điều chỉnh tồn kho trên /inventory", async () => {
+    wrapWithAdminProviders(
+      <Routes>
+        <Route element={<AdminLayout />}>
+          <Route path="/inventory" element={<InventoryAndCatalogPage />} />
+        </Route>
+      </Routes>,
+      ROLES.CENTER_MANAGER,
+      "/inventory",
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Quản lý Kho & Danh mục Hàng hóa/i)).toBeInTheDocument();
+    });
+
+    // Tạo sản phẩm mới
+    fireEvent.click(screen.getByRole("button", { name: /Thêm sản phẩm/i }));
+    fireEvent.change(screen.getByLabelText(/Tên sản phẩm mới/i), {
+      target: { value: "Aquafina 500ml" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Tạo sản phẩm/i }));
+
+    await waitFor(() => {
+      const prodCall = requests.find(
+        (r) => r.method === "POST" && r.url === "/api/commerce/products",
+      );
+      expect(prodCall?.data.name).toBe("Aquafina 500ml");
+    });
+
+    // Lưu phiếu nhập kho
+    fireEvent.click(screen.getByRole("button", { name: /Lưu phiếu nhập kho/i }));
+    await waitFor(() => {
+      expect(
+        requests.some(
+          (r) => r.method === "POST" && r.url === "/api/commerce/stock-receipts",
+        ),
+      ).toBe(true);
+    });
+  });
+
+  it("gộp nhiều chi nhánh trên /cashbook khi chọn ALL_BRANCHES và lập phiếu vận hành", async () => {
     wrapWithAdminProviders(
       <Routes>
         <Route element={<AdminLayout />}>
@@ -299,6 +535,31 @@ describe("Flow 9 & Flow 10 Admin Commerce UI", () => {
     await waitFor(() => {
       expect(screen.getByText(/Lợi nhuận ròng thực tế/i)).toBeInTheDocument();
       expect(screen.getAllByText(/380\.000 đ/i).length).toBeGreaterThan(0);
+    });
+
+    await waitFor(() => {
+      const profitCall = requests.find(
+        (r) =>
+          r.url === "/api/commerce/reports/profit" &&
+          r.params?.centerIds === `${center1},${center2}`,
+      );
+      expect(profitCall).toBeDefined();
+    });
+
+    fireEvent.change(screen.getByLabelText(/Số tiền phiếu vận hành/i), {
+      target: { value: "2500000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Ghi sổ vận hành/i }));
+
+    await waitFor(() => {
+      const voucherCall = requests.find(
+        (r) => r.method === "POST" && r.url === "/api/commerce/cash-vouchers",
+      );
+      expect(voucherCall?.data).toMatchObject({
+        scope: "OPERATING",
+        type: "OUT",
+        amount: 2500000,
+      });
     });
   });
 });
