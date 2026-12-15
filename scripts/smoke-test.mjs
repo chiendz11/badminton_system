@@ -5,6 +5,8 @@
  * and (optionally) authenticated inbox/storage upload+delete roundtrip.
  */
 
+import { execFileSync } from "node:child_process";
+
 const WEB_ORIGIN = (process.env.WEB_ORIGIN || "https://web.badminton.local").replace(/\/+$/, "");
 const ADMIN_ORIGIN = (process.env.ADMIN_ORIGIN || "https://admin.badminton.local").replace(/\/+$/, "");
 const API_ORIGIN = (process.env.API_ORIGIN || "https://api.badminton.local").replace(/\/+$/, "");
@@ -96,11 +98,12 @@ await check("Protected endpoints fail closed without JWT", async () => {
     "/api/notifications",
     "/api/social/conversations",
     "/api/storage/files/00000000-0000-0000-0000-000000000000",
+    "/api/commerce/products",
   ]) {
     const res = await request(`${API_ORIGIN}${path}`);
     assert(res.status === 401, `${path} returned ${res.status}, expected 401`);
   }
-  return "401 enforced on notifications/social/storage";
+  return "401 enforced on notifications/social/storage/commerce";
 });
 
 await check("Socket.IO /socket.io routing (social-service)", async () => {
@@ -189,3 +192,62 @@ if (failed.length > 0) {
   process.exit(1);
 }
 console.log(`\nSmoke test passed (${results.length}/${results.length} checks).`);
+
+const shouldProposeRelease =
+  process.argv.includes("--propose-release") || process.env.PROPOSE_RELEASE === "true";
+
+if (shouldProposeRelease) {
+  const repo = process.env.GITHUB_REPOSITORY || "chiendz11/badminton_system";
+  const bump = process.env.RELEASE_BUMP || "patch";
+  const version = process.env.RELEASE_VERSION || "auto";
+  const services = process.env.RELEASE_SERVICES || "all";
+  const verifiedOn = process.env.SMOKE_ENV_NAME || "k3d-local";
+
+  let sourceSha = (process.env.RELEASE_SOURCE_SHA || "").trim();
+  if (!sourceSha) {
+    try {
+      sourceSha = execFileSync("git", ["rev-parse", "origin/main"], { encoding: "utf8" }).trim();
+    } catch {
+      sourceSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    }
+  }
+  if (!/^[0-9a-f]{40}$/.test(sourceSha)) {
+    throw new Error(`Invalid RELEASE_SOURCE_SHA '${sourceSha}' (expected 40-char commit SHA)`);
+  }
+
+  let token = (process.env.GITHUB_TOKEN || "").trim();
+  if (!token) {
+    token = execFileSync("gh", ["auth", "token"], { encoding: "utf8" }).trim();
+  }
+  if (!token) {
+    throw new Error("Missing GITHUB_TOKEN or authenticated gh CLI session for --propose-release");
+  }
+
+  const dispatchRes = await request(`https://api.github.com/repos/${repo}/dispatches`, {
+    method: "POST",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    body: JSON.stringify({
+      event_type: "propose-production-release",
+      client_payload: {
+        source_sha: sourceSha,
+        version,
+        bump,
+        services,
+        verified_on: verifiedOn,
+      },
+    }),
+  });
+
+  if (dispatchRes.status !== 204) {
+    const errText = await dispatchRes.text().catch(() => "");
+    throw new Error(`Failed to propose production release (HTTP ${dispatchRes.status}): ${errText}`);
+  }
+
+  console.log(`\nProposed production release for ${sourceSha} (bump=${bump}, version=${version}).`);
+  console.log(`Leader approval queue: https://github.com/${repo}/actions/workflows/release-production.yml`);
+}

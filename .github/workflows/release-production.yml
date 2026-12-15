@@ -3,45 +3,186 @@ name: Release Production Images to AWS ECR
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'SemVer release tag to publish on AWS ECR (e.g. v1.0.0)'
-        required: true
       source_sha:
         description: '40-character main commit SHA already built and verified on GHCR'
         required: true
+      version:
+        description: 'SemVer tag (e.g. v1.0.0) or "auto" to bump from latest git tag'
+        required: false
+        default: 'auto'
+      bump:
+        description: 'SemVer bump level when version is "auto"'
+        type: choice
+        required: false
+        default: 'patch'
+        options:
+          - patch
+          - minor
+          - major
       services:
         description: 'Services to promote (comma-separated or "all")'
         required: true
         default: 'all'
+      verified_on:
+        description: 'Environment where smoke/E2E passed (e.g. k3d-local or staging)'
+        required: false
+        default: 'manual-dispatch'
+  repository_dispatch:
+    types: [propose-production-release]
 
 permissions:
-  id-token: write
   contents: read
   packages: read
 
 jobs:
-  promote-to-ecr:
-    name: Promote GHCR -> AWS ECR (${{ github.event.inputs.version }})
+  prepare-release:
+    name: Prepare & Verify Candidate (${{ github.event.inputs.source_sha || github.event.client_payload.source_sha }})
     runs-on: ubuntu-latest
-    environment: production
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      source_sha: ${{ steps.resolve.outputs.source_sha }}
+      services: ${{ steps.resolve.outputs.services }}
+      verified_on: ${{ steps.resolve.outputs.verified_on }}
     steps:
-      - name: Validate release inputs and environment configuration
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Install crane (checksum-verified)
         run: |
-          VERSION="${{ github.event.inputs.version }}"
-          SOURCE_SHA="${{ github.event.inputs.source_sha }}"
-          ROLE_ARN="${{ vars.AWS_APP_PUBLISHER_ROLE_ARN }}"
+          mkdir -p "${RUNNER_TEMP}/bin"
+          curl -fsSL "https://github.com/google/go-containerregistry/releases/download/v0.20.3/go-containerregistry_Linux_x86_64.tar.gz" -o "${RUNNER_TEMP}/crane.tar.gz"
+          echo "36c67a932f489b3f2724b64af90b599a8ef2aa7b004872597373c0ad694dc059  ${RUNNER_TEMP}/crane.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/crane.tar.gz" -C "${RUNNER_TEMP}/bin" crane
+          chmod +x "${RUNNER_TEMP}/bin/crane"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+
+      - name: Resolve next SemVer tag and verify source commit
+        id: resolve
+        env:
+          INPUT_SHA: ${{ github.event.inputs.source_sha || github.event.client_payload.source_sha }}
+          INPUT_VERSION: ${{ github.event.inputs.version || github.event.client_payload.version || 'auto' }}
+          INPUT_BUMP: ${{ github.event.inputs.bump || github.event.client_payload.bump || 'patch' }}
+          INPUT_SERVICES: ${{ github.event.inputs.services || github.event.client_payload.services || 'all' }}
+          INPUT_VERIFIED_ON: ${{ github.event.inputs.verified_on || github.event.client_payload.verified_on || 'k3d-local' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$INPUT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid source_sha '$INPUT_SHA' (expected 40-char lowercase hex commit SHA)"
+            exit 1
+          fi
+          git fetch origin main --depth=1 || true
+          if ! git merge-base --is-ancestor "$INPUT_SHA" origin/main; then
+            echo "::error::Commit $INPUT_SHA is not on main branch"
+            exit 1
+          fi
+
+          VERSION="${INPUT_VERSION}"
+          if [[ -z "$VERSION" || "$VERSION" == "auto" ]]; then
+            LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
+            if [[ -z "$LATEST_TAG" ]]; then
+              MAJOR=0; MINOR=0; PATCH=0
+            else
+              IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_TAG#v}"
+            fi
+            case "$INPUT_BUMP" in
+              major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+              minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+              patch) PATCH=$((PATCH + 1)) ;;
+              *) echo "::error::Invalid bump '$INPUT_BUMP'"; exit 1 ;;
+            esac
+            VERSION="v${MAJOR}.${MINOR}.${PATCH}"
+          fi
+
           if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Invalid version '$VERSION' (expected SemVer tag like v1.0.0)"
             exit 1
           fi
-          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid source_sha '$SOURCE_SHA' (expected 40-char lowercase hex commit SHA)"
-            exit 1
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "source_sha=${INPUT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "services=${INPUT_SERVICES}" >> "$GITHUB_OUTPUT"
+          echo "verified_on=${INPUT_VERIFIED_ON}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify candidate images exist on GHCR
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          SOURCE_SHA: ${{ steps.resolve.outputs.source_sha }}
+          SELECTED: ${{ steps.resolve.outputs.services }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          VERIFIED_ON: ${{ steps.resolve.outputs.verified_on }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${{ secrets.GITHUB_TOKEN }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+          DEFAULT_SERVICES=(
+            api-gateway
+            identity-service
+            identity-service-migrations
+            booking-core
+            booking-core-migrations
+            commerce-service
+            commerce-service-migrations
+            content-service
+            ai-service
+            social-service
+            notification-service
+            storage-service
+            web
+            admin
+          )
+          if [ "$SELECTED" = "all" ]; then
+            TARGETS=("${DEFAULT_SERVICES[@]}")
+          else
+            IFS=',' read -ra TARGETS <<< "$SELECTED"
           fi
+
+          {
+            echo "## Production Release Candidate Ready for Approval"
+            echo ""
+            echo "- **Proposed SemVer Tag:** \`${VERSION}\`"
+            echo "- **Source Commit SHA:** \`${SOURCE_SHA}\`"
+            echo "- **Smoke Verification:** \`${VERIFIED_ON}\`"
+            echo "- **Next Step:** Approve the \`production\` deployment gate to tag & promote digests to AWS ECR."
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for svc in "${TARGETS[@]}"; do
+            svc="${svc// /}"
+            [ -n "$svc" ] || continue
+            src="ghcr.io/${GHCR_OWNER}/badminton-${svc}:sha-${SOURCE_SHA}"
+            crane digest "$src" >/dev/null
+            echo "Verified GHCR image: $src"
+          done
+
+  promote-and-tag:
+    name: Approve -> Tag (${{ needs.prepare-release.outputs.version }}) & Promote to AWS ECR
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: write
+      packages: read
+    steps:
+      - name: Validate AWS OIDC role configuration
+        run: |
+          ROLE_ARN="${{ vars.AWS_APP_PUBLISHER_ROLE_ARN }}"
           if [[ -z "$ROLE_ARN" ]]; then
             echo "::error::Missing repository/environment variable AWS_APP_PUBLISHER_ROLE_ARN"
             exit 1
           fi
+
+      - name: Checkout repository with tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Install crane (checksum-verified)
         run: |
@@ -71,9 +212,9 @@ jobs:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX || 'badminton-prod' }}
           GHCR_OWNER: ${{ github.repository_owner }}
-          SOURCE_SHA: ${{ github.event.inputs.source_sha }}
-          VERSION: ${{ github.event.inputs.version }}
-          SELECTED: ${{ github.event.inputs.services }}
+          SOURCE_SHA: ${{ needs.prepare-release.outputs.source_sha }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+          SELECTED: ${{ needs.prepare-release.outputs.services }}
         run: |
           set -euo pipefail
           DEFAULT_SERVICES=(
@@ -82,13 +223,13 @@ jobs:
             identity-service-migrations
             booking-core
             booking-core-migrations
+            commerce-service
+            commerce-service-migrations
             content-service
             ai-service
             social-service
             notification-service
             storage-service
-            commerce-service
-            commerce-service-migrations
             web
             admin
           )
@@ -115,3 +256,32 @@ jobs:
             digest="$(crane digest "$dst")"
             echo "| \`${svc}\` | \`${src}\` | \`${dst}\` | \`${digest}\` |" >> "$GITHUB_STEP_SUMMARY"
           done
+
+      - name: Create Git tag and GitHub Release at verified commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ needs.prepare-release.outputs.source_sha }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+          VERIFIED_ON: ${{ needs.prepare-release.outputs.verified_on }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
+            EXISTING_SHA="$(git rev-list -n 1 "${VERSION}")"
+            if [[ "$EXISTING_SHA" != "$SOURCE_SHA" ]]; then
+              echo "::error::Tag ${VERSION} already exists on ${EXISTING_SHA} (!= ${SOURCE_SHA})"
+              exit 1
+            fi
+          else
+            git tag -a "${VERSION}" "${SOURCE_SHA}" -m "Release ${VERSION} (verified on ${VERIFIED_ON})"
+            git push origin "refs/tags/${VERSION}"
+          fi
+
+          if ! gh release view "${VERSION}" >/dev/null 2>&1; then
+            gh release create "${VERSION}" \
+              --target "${SOURCE_SHA}" \
+              --title "${VERSION}" \
+              --generate-notes
+          fi
