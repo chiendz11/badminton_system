@@ -13,6 +13,18 @@ import "../../../shared/styles/content.css";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function isBookingEligibleForReview(item, now = Date.now()) {
+  const status = (item?.status || "").toLowerCase();
+  if (status === "checked_in" || status === "completed") return true;
+  if (status === "confirmed") {
+    const paid = item?.paymentStatus === "PAID";
+    const endRaw = item?.endsAt || item?.startsAt;
+    const endMs = endRaw ? Date.parse(endRaw) : NaN;
+    return paid && Number.isFinite(endMs) && now >= endMs;
+  }
+  return false;
+}
+
 const Stars = ({ value }) => (
   <span className="cr-stars" role="img" aria-label={`${value} trên 5 sao`}>
     {"★".repeat(Math.round(value))}
@@ -85,12 +97,14 @@ export default function CenterReviews({ centerId }) {
 
   const userId = user?.userId || user?._id;
   const canReview = Boolean(userId) && (!user.role || user.role === "user");
-  // Mỗi booking chỉ đánh giá một lần: ẩn các booking đã có đánh giá của chính người dùng.
+  // Chỉ gợi ý các booking đủ điều kiện đánh giá (check-in / hoàn thành / đã trả tiền & kết thúc ca).
   const reviewedBookingIds = new Set(
     data.items.filter((review) => review.userId === userId).map((review) => review.bookingId),
   );
   const reviewable = (bookings || []).filter(
-    (item) => !reviewedBookingIds.has(item.bookingId || item._id),
+    (item) =>
+      isBookingEligibleForReview(item) &&
+      !reviewedBookingIds.has(item.bookingId || item._id),
   );
   // Giữ lựa chọn nếu còn hợp lệ, nếu không chọn booking đầu tiên chưa được đánh giá.
   const selectedBookingId = reviewable.some((item) => (item.bookingId || item._id) === bookingId)
@@ -115,11 +129,11 @@ export default function CenterReviews({ centerId }) {
     load();
   }, [load]);
 
-  // Chỉ gợi ý các booking đã xác nhận tại đúng trung tâm này.
+  // Chỉ gợi ý các booking đủ điều kiện tại đúng trung tâm này.
   useEffect(() => {
     if (!canReview || !centerId) return undefined;
     let active = true;
-    getBookingHistory(userId, { page: 1, limit: 50, status: "confirmed", centerId })
+    getBookingHistory(userId, { page: 1, limit: 50, centerId })
       .then((result) => {
         if (!active) return;
         const list = (result?.bookingHistory || []).filter(
@@ -232,6 +246,11 @@ export default function CenterReviews({ centerId }) {
             {" "}· {new Date(review.createdAt).toLocaleDateString("vi-VN")}
           </span>
           {review.comment && <p>{review.comment}</p>}
+          {review.managerReply && (
+            <div className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900">
+              <strong>Phản hồi từ chủ sân:</strong> {review.managerReply}
+            </div>
+          )}
           {userId && review.userId !== userId && reporting !== review.id && (
             <button type="button" className="cr-link" onClick={() => setReporting(review.id)}>
               Báo cáo

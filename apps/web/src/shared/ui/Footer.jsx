@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import "../styles/footer.css";
 import { MessageSquare } from "lucide-react";
 import { useChat } from "../chat/ChatContext.jsx";
+import AppIcon from "./AppIcon.tsx";
 
 const Footer = () => {
   const { openChat } = useChat() || { openChat: () => {} };
@@ -104,6 +105,9 @@ const Footer = () => {
                 <li>
                   <Link to="/booking-assistant">Trợ lý đặt sân</Link>
                 </li>
+                <li>
+                  <Link to="/partner">Hợp tác chủ sân</Link>
+                </li>
               </ul>
             </div>
             <div className="footer-categories">
@@ -140,7 +144,7 @@ const Footer = () => {
       </button>
 
       <button onClick={scrollToTop} className="scroll-to-top">
-        <i className="fas fa-arrow-up"></i>
+        <AppIcon className="arrow-up" />
       </button>
     </>
   );

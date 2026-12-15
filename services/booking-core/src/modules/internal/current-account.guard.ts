@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -39,7 +40,16 @@ export class CurrentAccountGuard implements CanActivate {
         throw new UnauthorizedException(error.message);
       throw error;
     }
-    req.actor = actor;
+    if (user.mustChangePassword) {
+      throw new ForbiddenException(
+        "Vui lòng đổi mật khẩu lần đầu trước khi tiếp tục",
+      );
+    }
+    req.actor = {
+      ...actor,
+      centerId: user.staffCenterId ?? null,
+      mustChangePassword: Boolean(user.mustChangePassword),
+    };
     return true;
   }
 }

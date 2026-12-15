@@ -1,4 +1,4 @@
-export const ROLES = ["user", "center_manager", "super_admin"] as const;
+export const ROLES = ["user", "staff", "center_manager", "super_admin"] as const;
 export type Role = (typeof ROLES)[number];
 export interface Actor {
   userId: string;
@@ -6,6 +6,8 @@ export interface Actor {
   name: string;
   loyaltyPoints?: number;
   authVersion?: number;
+  centerId?: string | null;
+  mustChangePassword?: boolean;
 }
 export {
   readIdentityAccount,
@@ -13,6 +15,13 @@ export {
   IdentityLookupError,
   type IdentityAccount,
 } from "./identity";
+export {
+  createCachedIdentityLookup,
+  createRedisIdentityCache,
+  identityCacheKey,
+  type CachedIdentityLookupOptions,
+  type IdentityCache,
+} from "./identity-cache";
 export {
   createUserJwtVerifier,
   environmentJwtVerifier,

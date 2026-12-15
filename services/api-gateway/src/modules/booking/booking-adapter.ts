@@ -32,7 +32,7 @@ export class BookingAdapter {
               slots[index] =
                 slot.state === "AVAILABLE"
                   ? "trống"
-                  : ["CLOSED", "PAST"].includes(slot.state)
+                  : ["CLOSED", "PAST", "BLOCKED"].includes(slot.state)
                     ? "locked"
                     : {
                         status: slot.state === "BOOKED" ? "đã đặt" : "pending",

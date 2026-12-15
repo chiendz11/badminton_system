@@ -3,6 +3,7 @@ import {
   M2M_AUDIENCES,
   M2M_SCOPES,
   type M2mCredentials,
+  type Role,
 } from "@badminton/auth-contracts";
 import {
   DependencyUnavailableError,
@@ -13,7 +14,7 @@ import {
   type TargetAudience,
 } from "./directories";
 
-export type IdentityRole = "user" | "center_manager" | "super_admin";
+export type IdentityRole = Role;
 export interface IdentityContact {
   userId: string;
   email: string;

@@ -699,3 +699,188 @@ describe("strict email verification", () => {
       .expect(401);
   });
 });
+
+describe("portal separation and mandatory first-login password change", () => {
+  it("blocks admin/staff accounts on portal=web and player accounts on portal=admin", async () => {
+    for (const role of ["staff", "center_manager", "super_admin"] as const) {
+      await request(app({ ...user, role }))
+        .post("/api/auth/login")
+        .send({ email: user.email, password: "example-password", portal: "web" })
+        .expect(403);
+    }
+    await request(app({ ...user, role: "user" }))
+      .post("/api/auth/login")
+      .send({ email: user.email, password: "example-password", portal: "admin" })
+      .expect(403);
+    const staffLogin = await request(
+      app({
+        ...user,
+        role: "staff",
+        mustChangePassword: true,
+        staffAssignment: { centerId: "ba0d0000-0000-4000-8000-000000000010", active: true },
+      }),
+    )
+      .post("/api/auth/login")
+      .send({ email: user.email, password: "example-password", portal: "admin" })
+      .expect(200);
+    expect(staffLogin.body.profile).toMatchObject({
+      role: "staff",
+      mustChangePassword: true,
+      staffCenterId: "ba0d0000-0000-4000-8000-000000000010",
+    });
+  });
+
+  it("clears mustChangePassword, increments authVersion, invalidates cache, and issues fresh tokens on /change-password", async () => {
+    let current = {
+      ...user,
+      role: "staff" as const,
+      mustChangePassword: true,
+      staffAssignment: { centerId: "ba0d0000-0000-4000-8000-000000000010", active: true },
+    };
+    const invalidated = vi.fn(async () => {});
+    const server = createApp(
+      async () => {},
+      authRouter(
+        {
+          byEmail: async () => current,
+          byId: async () => current,
+          createSession: async () => current,
+          rotateSession: async () => null,
+          revokeSession: async () => {},
+          changePassword: async (_id, passwordHash) => {
+            current = {
+              ...current,
+              passwordHash,
+              mustChangePassword: false,
+              authVersion: current.authVersion + 1,
+            };
+            return current;
+          },
+        },
+        config,
+        invalidated,
+      ),
+    );
+
+    const initial = await request(server)
+      .post("/api/auth/login")
+      .send({ email: user.email, password: "example-password", portal: "admin" })
+      .expect(200);
+
+    await request(server)
+      .post("/api/auth/change-password")
+      .auth(initial.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "wrong-password", newPassword: "StaffSecret1!" })
+      .expect(401);
+
+    const changed = await request(server)
+      .post("/api/auth/change-password")
+      .auth(initial.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "example-password", newPassword: "StaffSecret1!" })
+      .expect(200);
+
+    expect(changed.body.profile.mustChangePassword).toBe(false);
+    expect(invalidated).toHaveBeenCalledWith(user.id);
+    const claims = jwt.verify(changed.body.accessToken, keys.publicKey) as jwt.JwtPayload;
+    expect(claims.authVersion).toBe(1);
+    expect(await compare("StaffSecret1!", current.passwordHash!)).toBe(true);
+  });
+
+  it("supports forgot-password, one-time reset-password, and verify-password re-auth", async () => {
+    let current = { ...user };
+    const tokens = new Map<
+      string,
+      { userId: string; expiresAt: Date; consumedAt: Date | null }
+    >();
+    const sent: Array<{ email: string; token: string }> = [];
+    const invalidated = vi.fn(async () => {});
+
+    const server = createApp(
+      async () => {},
+      authRouter(
+        {
+          byEmail: async (email) =>
+            email === current.email ? current : null,
+          byId: async (id) => (id === current.id ? current : null),
+          createSession: async () => current,
+          rotateSession: async () => null,
+          revokeSession: async () => {},
+          createPasswordResetToken: async (userId, tokenHash, expiresAt) => {
+            tokens.set(tokenHash, { userId, expiresAt, consumedAt: null });
+          },
+          consumePasswordResetToken: async (tokenHash, passwordHash) => {
+            const entry = tokens.get(tokenHash);
+            if (!entry || entry.consumedAt || entry.expiresAt <= new Date()) {
+              return null;
+            }
+            entry.consumedAt = new Date();
+            current = {
+              ...current,
+              passwordHash,
+              authVersion: current.authVersion + 1,
+            };
+            return { userId: entry.userId };
+          },
+        },
+        config,
+        invalidated,
+        async (email, resetToken) => {
+          sent.push({ email, token: resetToken });
+          return true;
+        },
+      ),
+    );
+
+    // Unknown email still answers generic 202 without sending mail
+    await request(server)
+      .post("/api/auth/forgot-password")
+      .send({ email: "nobody@example.test" })
+      .expect(202);
+    expect(sent).toHaveLength(0);
+
+    // Known user issues token and sends mail
+    await request(server)
+      .post("/api/auth/forgot-password")
+      .send({ email: current.email })
+      .expect(202);
+    expect(sent).toHaveLength(1);
+    const issuedToken = sent[0].token;
+
+    // Wrong verify-password fails, right one passes before reset
+    const loginBefore = await request(server)
+      .post("/api/auth/login")
+      .send({ email: current.email, password: "example-password" })
+      .expect(200);
+
+    await request(server)
+      .post("/api/auth/verify-password")
+      .auth(loginBefore.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "wrong-password" })
+      .expect(401);
+
+    await request(server)
+      .post("/api/auth/verify-password")
+      .auth(loginBefore.body.accessToken, { type: "bearer" })
+      .send({ currentPassword: "example-password" })
+      .expect(200);
+
+    // Reset password consumes one-time token & invalidates cache
+    await request(server)
+      .post("/api/auth/reset-password")
+      .send({ token: issuedToken, newPassword: "NewResetPass1!" })
+      .expect(200);
+    expect(invalidated).toHaveBeenCalledWith(current.id);
+
+    // Reusing consumed token is rejected
+    await request(server)
+      .post("/api/auth/reset-password")
+      .send({ token: issuedToken, newPassword: "AnotherPass1!" })
+      .expect(400);
+
+    // Can login with new password
+    await request(server)
+      .post("/api/auth/login")
+      .send({ email: current.email, password: "NewResetPass1!" })
+      .expect(200);
+  });
+});

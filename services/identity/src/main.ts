@@ -1,3 +1,4 @@
+import { createRedisIdentityCache } from "@badminton/auth-contracts";
 import { oauthRouter } from "./oauth";
 import "dotenv/config";
 import { Prisma, PrismaClient } from "../generated/client";
@@ -7,7 +8,11 @@ import { registrationRouter } from "./registration";
 import { emailVerificationRouter } from "./email-verification";
 import { createEmailVerificationStore } from "./email-verification-store";
 import { createApp } from "./app";
-import { mailpitSender, mailpitRoleNotice } from "./mailpit";
+import {
+  mailpitSender,
+  mailpitPasswordResetSender,
+  mailpitRoleNotice,
+} from "./mailpit";
 import {
   createSessionStore,
   emailVerificationEligibility,
@@ -18,12 +23,20 @@ import { createManagementStore } from "./management-store";
 import { rabbitPublisher, startOutbox } from "./outbox";
 
 const config = configuration();
+const identityCache = config.redisUrl
+  ? createRedisIdentityCache(config.redisUrl)
+  : undefined;
+const invalidateAccount = identityCache
+  ? (userId: string) => identityCache.invalidate(userId)
+  : undefined;
 const prisma = new PrismaClient({
   datasources: { db: { url: config.databaseUrl } },
 });
 const verification = createEmailVerificationStore(prisma);
 const sessions = createSessionStore(prisma);
 const sendVerificationEmail = config.mailpit && mailpitSender(config.mailpit);
+const sendPasswordResetEmail =
+  config.mailpit && mailpitPasswordResetSender(config.mailpit);
 const app = createApp(
   async () => {
     await prisma.$queryRaw`SELECT 1`;
@@ -36,13 +49,24 @@ const app = createApp(
             email,
             ...emailVerificationEligibility,
           },
-          include: { profile: true },
+          include: {
+            profile: true,
+            staffAssignment: { select: { centerId: true, active: true } },
+          },
         }),
       byId: (id) =>
-        prisma.user.findUnique({ where: { id }, include: { profile: true } }),
+        prisma.user.findUnique({
+          where: { id },
+          include: {
+            profile: true,
+            staffAssignment: { select: { centerId: true, active: true } },
+          },
+        }),
       ...sessions,
     },
     config,
+    invalidateAccount,
+    sendPasswordResetEmail,
   )
     .use(
       registrationRouter(
@@ -89,6 +113,7 @@ const app = createApp(
     createManagementStore(prisma),
     config,
     config.mailpit && mailpitRoleNotice(config.mailpit),
+    invalidateAccount,
   ),
   config.signing.jwks,
   oauthRouter(config),
@@ -110,6 +135,7 @@ function shutdown() {
   timer.unref();
   server.close(() => {
     void stopOutbox()
+      .then(() => identityCache?.close?.())
       .then(() => prisma.$disconnect())
       .then(
         () => process.exit(0),

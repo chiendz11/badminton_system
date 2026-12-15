@@ -7,6 +7,7 @@ import {
   requestFriendship,
   searchUsers,
 } from "../api/social.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 export const SEARCH_DEBOUNCE_MS = 300;
 export const MIN_QUERY_LENGTH = 2;
@@ -208,10 +209,10 @@ export default function FriendSearch({ onResults, onRequested, onAccepted, onRem
         Tìm bạn bè
       </label>
       <div className="relative">
-        <i
-          className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"
+        <AppIcon
+          className="search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"
           aria-hidden="true"
-        ></i>
+         />
         <input
           id="friend-search"
           type="search"

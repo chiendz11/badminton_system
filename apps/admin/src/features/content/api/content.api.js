@@ -30,6 +30,9 @@ const clean = (params) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== "" && v !== null));
 
 // ---------- Tin tức / Sự kiện (UC-07) ----------
+/**
+ * @param {{ status?: string; mine?: boolean; centerId?: string; cursor?: string; limit?: number }} [params]
+ */
 export async function listNews({ status, mine, centerId, cursor, limit = 20 } = {}) {
   const { data } = await http.get("/api/content/news", {
     params: clean({ status, mine: mine ? "true" : undefined, centerId, cursor, limit }),
@@ -97,6 +100,16 @@ export async function listAllReviews({ status, centerId, cursor, limit = 20 } = 
   const { data } = await http.get("/api/content/reviews", {
     params: clean({ status, centerId, cursor, limit }),
   });
+  return data;
+}
+
+/** center_manager / super_admin: phản hồi công khai đánh giá. */
+export async function replyReview(reviewId, reply, key = newIdempotencyKey()) {
+  const { data } = await http.put(
+    `/api/content/reviews/${encodeURIComponent(reviewId)}/reply`,
+    { reply: reply.trim() },
+    { headers: { "Idempotency-Key": key } },
+  );
   return data;
 }
 

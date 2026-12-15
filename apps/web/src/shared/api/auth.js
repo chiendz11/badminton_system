@@ -14,10 +14,14 @@ function validateSessionResponse(data, message) {
 }
 
 export async function login(credentials) {
-  const { data } = await http.post("/api/auth/login", credentials, {
-    skipAuth: true,
-    skipRefresh: true,
-  });
+  const { data } = await http.post(
+    "/api/auth/login",
+    { ...credentials, portal: "web" },
+    {
+      skipAuth: true,
+      skipRefresh: true,
+    },
+  );
 
   return validateSessionResponse(data, "Kết quả đăng nhập không hợp lệ");
 }

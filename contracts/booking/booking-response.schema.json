@@ -79,10 +79,37 @@
       "type": "string"
     },
     "status": {
-      "enum": ["CONFIRMED", "CANCELLED"]
+      "enum": [
+        "CONFIRMED",
+        "WAITING_APPROVAL",
+        "CHECKED_IN",
+        "COMPLETED",
+        "NO_SHOW",
+        "CANCELLED"
+      ]
     },
     "type": {
       "enum": ["DAILY", "FIXED"]
+    },
+    "channel": {
+      "enum": ["ONLINE", "PHONE_BOOKING", "WALK_IN", "FIXED"]
+    },
+    "guestPhone": {
+      "type": ["string", "null"]
+    },
+    "checkInNote": {
+      "type": ["string", "null"]
+    },
+    "checkedInAt": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "noShowAt": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "billImageFileId": {
+      "type": ["string", "null"]
     },
     "paymentStatus": {
       "enum": ["UNPAID", "PAID"],

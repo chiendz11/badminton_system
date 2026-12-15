@@ -26,6 +26,9 @@ export interface UserBooking {
     centerId: string;
     userId: string;
     status: string;
+    paymentStatus?: string;
+    startsAt?: string;
+    endsAt?: string;
 }
 
 /** Cổng giao tiếp với Booking Core; test thay bằng bản giả. */
@@ -125,6 +128,14 @@ export class HttpBookingCoreClient implements BookingCoreClient {
         ) {
             throw new ServiceUnavailableException('Booking Core trả dữ liệu không hợp lệ');
         }
-        return { id: body.id, centerId: body.centerId, userId: body.userId, status: body.status };
+        return {
+            id: body.id,
+            centerId: body.centerId,
+            userId: body.userId,
+            status: body.status,
+            ...(typeof body.paymentStatus === 'string' ? { paymentStatus: body.paymentStatus } : {}),
+            ...(typeof body.startsAt === 'string' ? { startsAt: body.startsAt } : {}),
+            ...(typeof body.endsAt === 'string' ? { endsAt: body.endsAt } : {}),
+        };
     }
 }

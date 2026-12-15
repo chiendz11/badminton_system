@@ -4,6 +4,7 @@ import {
     Get,
     Headers,
     HttpCode,
+    Inject,
     Param,
     Post,
     Put,
@@ -24,13 +25,14 @@ import {
     ListReportsQuery,
     ModerateReviewDto,
     PageQuery,
+    ReplyReviewDto,
     ReportReviewDto,
 } from './dto/review.dto';
 import { RatingsService } from './ratings.service';
 
 @Controller('content')
 export class RatingsController {
-    constructor(private readonly ratings: RatingsService) { }
+    constructor(@Inject(RatingsService) private readonly ratings: RatingsService) { }
 
     // Công khai: chỉ đánh giá PUBLISHED + điểm trung bình.
     @Get('centers/:centerId/reviews')
@@ -98,5 +100,19 @@ export class RatingsController {
         @RequestId() requestId: string,
     ) {
         return this.ratings.moderate(actor, reviewId, dto, requestId);
+    }
+
+    @Put('reviews/:reviewId/reply')
+    @HttpCode(200)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles('center_manager', 'super_admin')
+    reply(
+        @Param('reviewId', ResourceIdPipe) reviewId: string,
+        @Body() dto: ReplyReviewDto,
+        @CurrentActor() actor: Actor,
+        @IdempotencyKey() _key: string,
+    ) {
+        void _key;
+        return this.ratings.reply(actor, reviewId, dto);
     }
 }

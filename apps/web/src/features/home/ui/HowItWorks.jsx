@@ -1,20 +1,21 @@
 import React from "react";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const HowItWorks = () => {
   const steps = [
     {
-      icon: "fas fa-search",
+      icon: "search",
       title: "Tìm Sân",
       description:
         "Tìm kiếm sân cầu ưng ý theo địa điểm, thời gian và loại sân",
     },
     {
-      icon: "fas fa-calendar-check",
+      icon: "calendar-check",
       title: "Đặt Sân",
       description: "Chọn thời gian và đặt sân chỉ với vài bước đơn giản",
     },
     {
-      icon: "fas fa-shuttle-van",
+      icon: "shuttle-van",
       title: "Trải Nghiệm",
       description: "Đến sân và tận hưởng trận đấu của bạn",
     },
@@ -28,7 +29,7 @@ const HowItWorks = () => {
           {steps.map((step, index) => (
             <div className="step" key={index}>
               <div className="step-icon">
-                <i className={step.icon}></i>
+                <AppIcon className={step.icon} />
               </div>
               <h3>{step.title}</h3>
               <p>{step.description}</p>

@@ -7,6 +7,7 @@ import {
   describeContentError,
   listCenterReviews,
   newIdempotencyKey,
+  replyReview,
   reportReview,
 } from "../api/content.api.js";
 import { BTN_GHOST, BTN_PRIMARY, CARD_CLASS, formatDateTime, INPUT_CLASS, Notice, PAGE_CLASS, Stars } from "../ui/ContentCommon.jsx";
@@ -56,6 +57,56 @@ function ReportForm({ review, onDone }) {
   );
 }
 
+function ReplyForm({ review, onSaved, onCancel }) {
+  const [reply, setReply] = useState(review.managerReply || "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [key] = useState(newIdempotencyKey);
+
+  const submit = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await replyReview(review.id, reply, key);
+      onSaved(updated);
+    } catch (err) {
+      setError(describeContentError(err, "Không gửi được phản hồi."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-2 grid gap-2 rounded-lg bg-emerald-50/70 p-3">
+      <label>
+        Nội dung phản hồi công khai
+        <textarea
+          className={INPUT_CLASS}
+          rows={2}
+          maxLength={1000}
+          value={reply}
+          onChange={(e) => setReply(e.target.value)}
+          placeholder="Cảm ơn bạn đã đặt sân và góp ý..."
+        />
+      </label>
+      <Notice kind="error">{error}</Notice>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={BTN_PRIMARY}
+          disabled={busy || reply.trim().length < 2}
+          onClick={submit}
+        >
+          {busy ? "Đang lưu…" : "Lưu phản hồi"}
+        </button>
+        <button type="button" className={BTN_GHOST} onClick={onCancel}>
+          Hủy
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Content() {
   const [centers, setCenters] = useState([]);
   const [centerId, setCenterId] = useState("");
@@ -64,6 +115,7 @@ function Content() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [reporting, setReporting] = useState(null);
+  const [replying, setReplying] = useState(null);
 
   useEffect(() => {
     getAllCentersGQL()
@@ -133,6 +185,25 @@ function Content() {
             <span className="text-xs text-gray-500">{formatDateTime(review.createdAt)}</span>
           </div>
           {review.comment && <p className="mt-1 whitespace-pre-wrap break-words">{review.comment}</p>}
+          {review.managerReply && (
+            <div className="mt-2 rounded-lg bg-emerald-50 p-2.5 text-sm text-emerald-900">
+              <strong>Phản hồi của bạn:</strong> {review.managerReply}
+            </div>
+          )}
+          {replying === review.id && (
+            <ReplyForm
+              review={review}
+              onSaved={(updated) => {
+                setReplying(null);
+                setData((prev) => ({
+                  ...prev,
+                  items: prev.items.map((item) => (item.id === review.id ? updated : item)),
+                }));
+                setNotice("Đã lưu phản hồi đánh giá.");
+              }}
+              onCancel={() => setReplying(null)}
+            />
+          )}
           {reporting === review.id ? (
             <ReportForm
               review={review}
@@ -142,9 +213,28 @@ function Content() {
               }}
             />
           ) : (
-            <button type="button" className="mt-2 text-sm text-red-700 underline" onClick={() => setReporting(review.id)}>
-              Báo cáo vi phạm
-            </button>
+            <div className="mt-2 flex flex-wrap gap-4">
+              <button
+                type="button"
+                className="text-sm text-emerald-700 underline"
+                onClick={() => {
+                  setReporting(null);
+                  setReplying(review.id);
+                }}
+              >
+                {review.managerReply ? "Sửa phản hồi" : "Phản hồi đánh giá"}
+              </button>
+              <button
+                type="button"
+                className="text-sm text-red-700 underline"
+                onClick={() => {
+                  setReplying(null);
+                  setReporting(review.id);
+                }}
+              >
+                Báo cáo vi phạm
+              </button>
+            </div>
           )}
         </article>
       ))}

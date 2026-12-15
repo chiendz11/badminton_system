@@ -60,6 +60,14 @@ export class ModerateReviewDto {
     reason!: string;
 }
 
+export class ReplyReviewDto {
+    @Transform(trim)
+    @IsString()
+    @MinLength(2)
+    @MaxLength(1000)
+    reply!: string;
+}
+
 export class PageQuery {
     @IsOptional() @IsString() @MaxLength(512) cursor?: string;
     @IsOptional() @IsString() @MaxLength(6) limit?: string;

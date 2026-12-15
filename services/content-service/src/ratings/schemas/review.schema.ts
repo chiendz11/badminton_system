@@ -28,6 +28,15 @@ export class Review {
     @Prop({ type: String, enum: REVIEW_STATUSES, default: 'PUBLISHED' })
     status!: string;
 
+    @Prop({ type: String })
+    managerReply?: string;
+
+    @Prop({ type: String })
+    repliedBy?: string;
+
+    @Prop({ type: Date })
+    repliedAt?: Date;
+
     @Prop({ type: String, required: true })
     idempotencyKey!: string;
 

@@ -11,6 +11,7 @@ import type { Actor } from '@badminton/auth-contracts';
 import {
     BOOKING_CORE_CLIENT,
     type BookingCoreClient,
+    type UserBooking,
 } from '../clients/booking-core.client';
 import { newId } from '../common/ids';
 import { decodeCursor, parseLimit, toPage, type Page } from '../common/pagination';
@@ -22,6 +23,7 @@ import type {
     ListReportsQuery,
     ModerateReviewDto,
     PageQuery,
+    ReplyReviewDto,
     ReportReviewDto,
 } from './dto/review.dto';
 import { buildReportFilter, buildReviewFilter } from './review.filters';
@@ -42,6 +44,9 @@ export interface ReviewResponse {
     stars: number;
     comment: string;
     status: ReviewRecord['status'];
+    managerReply?: string;
+    repliedBy?: string;
+    repliedAt?: string;
     createdAt: string;
 }
 
@@ -63,8 +68,26 @@ export const toReviewResponse = (r: ReviewRecord): ReviewResponse => ({
     stars: r.stars,
     comment: r.comment,
     status: r.status,
+    ...(r.managerReply ? { managerReply: r.managerReply } : {}),
+    ...(r.repliedBy ? { repliedBy: r.repliedBy } : {}),
+    ...(r.repliedAt ? { repliedAt: r.repliedAt.toISOString() } : {}),
     createdAt: r.createdAt.toISOString(),
 });
+
+/**
+ * Quy tắc Alobo tối ưu: mở quyền đánh giá khi khách đã check-in / hoàn thành buổi chơi,
+ * hoặc đơn đã thanh toán (PAID) và đã qua giờ kết thúc ca chơi (endsAt <= now).
+ */
+export function isBookingEligibleForReview(booking: UserBooking, now = new Date()): boolean {
+    if (booking.status === 'CHECKED_IN' || booking.status === 'COMPLETED') {
+        return true;
+    }
+    if (booking.status === 'CONFIRMED' && booking.paymentStatus === 'PAID' && booking.endsAt) {
+        const endMs = Date.parse(booking.endsAt);
+        return Number.isFinite(endMs) && now.getTime() >= endMs;
+    }
+    return false;
+}
 
 export const toReportResponse = (r: ReportRecord): ReportResponse => ({
     reportId: r.id,
@@ -122,18 +145,18 @@ export class RatingsService {
         // 404 nếu trung tâm không tồn tại; 503 nếu Booking Core không trả lời.
         const ownership = await this.booking.ownership(centerId);
 
-        // Xác minh đúng booking client gửi: của người dùng này, đúng trung tâm, đã CONFIRMED.
-        // Gộp mọi lý do thất bại vào một thông báo để không lộ booking của người khác.
+        // Xác minh đúng booking client gửi: của người dùng này, đúng trung tâm,
+        // đã CHECKED_IN / COMPLETED, hoặc đã PAID & qua giờ kết thúc ca chơi.
         const bookingId = dto.bookingId.toLowerCase();
         const booking = await this.booking.userBooking(bookingId, bearerToken);
         if (
             !booking ||
             booking.userId !== actor.userId ||
             booking.centerId !== centerId ||
-            booking.status !== 'CONFIRMED'
+            !isBookingEligibleForReview(booking)
         ) {
             throw new ForbiddenException(
-                'Booking không hợp lệ để đánh giá trung tâm này (cần booking của bạn, đã xác nhận, tại đúng trung tâm)',
+                'Booking chưa đủ điều kiện đánh giá (cần đơn của bạn tại đúng trung tâm đã check-in/hoàn thành, hoặc đã thanh toán và kết thúc ca chơi)',
             );
         }
 
@@ -303,6 +326,29 @@ export class RatingsService {
             );
         }
         return toReviewResponse(current);
+    }
+
+    /** Chủ sân (hoặc super_admin) trả lời công khai một đánh giá của trung tâm mình. */
+    async reply(
+        actor: Actor,
+        reviewId: string,
+        dto: ReplyReviewDto,
+    ): Promise<ReviewResponse> {
+        const review = await this.repository.findReview(reviewId);
+        if (!review) throw new NotFoundException('Đánh giá không tồn tại');
+        if (actor.role !== 'super_admin') {
+            const ownership = await this.booking.ownership(review.centerId, actor.userId);
+            if (ownership.isManager !== true) {
+                throw new ForbiddenException('Bạn không quản lý trung tâm của đánh giá này');
+            }
+        }
+        const updated = await this.repository.setReply(reviewId, {
+            managerReply: dto.reply.trim(),
+            repliedBy: actor.userId,
+            repliedAt: new Date(),
+        });
+        if (!updated) throw new NotFoundException('Đánh giá không tồn tại');
+        return toReviewResponse(updated);
     }
 
     async listAll(query: AdminListReviewsQuery): Promise<Page<ReviewResponse>> {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { apiErrorMessage, newIdempotencyKey } from "../../../shared/api/errors.js";
 import { createPassPost, getPassEligibility, updatePassPost } from "../api/passPosts.js";
 import { ELIGIBILITY_REASONS, formatDate, formatVnd, slotRanges } from "./passFormat.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const MAX_DESCRIPTION = 2000;
 
@@ -85,11 +86,11 @@ export default function CreatePassModal({ booking, post, onClose, onCreated, onU
       <form onSubmit={submit} className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="bg-gradient-to-r from-yellow-500 to-orange-500 p-4 flex justify-between items-center text-white shrink-0">
           <h3 id="create-pass-title" className="font-bold text-lg">
-            <i className={`fas ${editing ? "fa-edit" : "fa-bullhorn"} mr-2`} aria-hidden="true"></i>{" "}
+            <AppIcon className={`${editing ? "edit" : "bullhorn"} mr-2`} aria-hidden="true" />{" "}
             {editing ? "Sửa tin Pass Sân" : "Đăng tin Pass Sân"}
           </h3>
           <button type="button" onClick={onClose} aria-label="Đóng" className="hover:bg-white/20 rounded-full w-8 h-8">
-            <i className="fas fa-times" aria-hidden="true"></i>
+            <AppIcon className="times" aria-hidden="true" />
           </button>
         </div>
 

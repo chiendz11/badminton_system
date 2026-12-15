@@ -731,10 +731,10 @@ describe("realtime push (/notifications on /notification-socket)", () => {
     return { socket, received };
   }
   const created = (received: Received[]) => received.filter((r) => r.event === "notification.created");
-  const unread = (userId: string, priority?: string) =>
+  const unread = (userId: string, priority?: NotificationDoc["priority"]) =>
     notifications.countDocuments({
       recipientUserId: userId,
-      channel: "IN_APP",
+      channel: "IN_APP" as const,
       isRead: false,
       ...(priority ? { priority } : {}),
     });

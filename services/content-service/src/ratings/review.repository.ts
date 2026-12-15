@@ -34,6 +34,10 @@ export interface ReviewRepository {
         to: ReviewStatus,
         entry: ModerationEntry,
     ): Promise<ReviewRecord | null>;
+    setReply(
+        id: string,
+        reply: { managerReply: string; repliedBy: string; repliedAt: Date },
+    ): Promise<ReviewRecord | null>;
 
     insertReport(record: ReportRecord): Promise<ReportRecord>;
     findReport(reviewId: string, reporterUserId: string): Promise<ReportRecord | null>;
@@ -109,6 +113,26 @@ export class MongooseReviewRepository implements ReviewRepository {
             .findOneAndUpdate(
                 { _id: id, status: from },
                 { $set: { status: to }, $push: { moderationHistory: entry } },
+                { new: true },
+            )
+            .lean();
+        return doc ? toRecord<ReviewRecord>(doc) : null;
+    }
+
+    async setReply(
+        id: string,
+        reply: { managerReply: string; repliedBy: string; repliedAt: Date },
+    ) {
+        const doc = await this.reviews
+            .findByIdAndUpdate(
+                id,
+                {
+                    $set: {
+                        managerReply: reply.managerReply,
+                        repliedBy: reply.repliedBy,
+                        repliedAt: reply.repliedAt,
+                    },
+                },
                 { new: true },
             )
             .lean();

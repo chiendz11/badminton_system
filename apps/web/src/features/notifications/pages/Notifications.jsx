@@ -16,6 +16,7 @@ import { deleteNotification, deleteReadNotifications } from "../api/deleteNotifi
 import { useNotificationStream } from "../../../shared/notifications/useNotificationStream.js";
 import { notificationPath as targetPath } from "../../../shared/notifications/notificationLinks.js";
 import { notificationStyle, timeAgo } from "../ui/notificationTypes.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 // Server order: newest first, ties by id. Used to put rows back after a failed delete.
 function byNewest(a, b) {
@@ -264,7 +265,7 @@ export default function Notifications() {
           onClick={goBack}
           className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-800 hover:underline"
         >
-          <i className="fas fa-arrow-left" aria-hidden="true"></i>
+          <AppIcon className="arrow-left" aria-hidden="true" />
           Quay lại
         </button>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -381,7 +382,7 @@ export default function Notifications() {
           </div>
         ) : items.length === 0 ? (
           <div className="text-center py-16 text-gray-500">
-            <i className="fas fa-check-circle text-4xl text-gray-300 mb-3" aria-hidden="true"></i>
+            <AppIcon className="check-circle text-4xl text-gray-300 mb-3" aria-hidden="true" />
             <p>{filter === "unread" ? "Bạn đã đọc hết thông báo." : "Chưa có thông báo nào."}</p>
           </div>
         ) : (
@@ -402,7 +403,7 @@ export default function Notifications() {
                     className="flex-1 min-w-0 text-left flex items-stretch"
                   >
                     <span className={`w-14 flex-shrink-0 flex items-center justify-center text-white ${urgent ? "bg-red-600" : style.bg}`}>
-                      <i className={`fas ${style.icon} text-xl`} aria-hidden="true"></i>
+                      <AppIcon className={`${style.icon} text-xl`} aria-hidden="true" />
                     </span>
                     <span className="flex-1 p-4 min-w-0">
                       <span className="flex justify-between items-start gap-2 mb-1">
@@ -426,7 +427,7 @@ export default function Notifications() {
                     onClick={() => removeOne(notification)}
                     className="w-11 flex-shrink-0 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-400 disabled:cursor-not-allowed"
                   >
-                    <i className="fas fa-trash-can" aria-hidden="true"></i>
+                    <AppIcon className="trash-can" aria-hidden="true" />
                   </button>
                 </li>
               );

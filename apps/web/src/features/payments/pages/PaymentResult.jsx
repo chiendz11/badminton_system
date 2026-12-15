@@ -19,6 +19,7 @@ import {
   useNow,
 } from "../ui/countdown.js";
 import { startCheckout } from "../ui/startCheckout.js";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 export const POLL_INTERVAL_MS = 3_000;
 export const MAX_POLLS = 40; // ~2 minutes
@@ -27,22 +28,22 @@ const NOT_FOUND = "Không tìm thấy phiên thanh toán.";
 
 const RESULT_TEXT = {
   SUCCEEDED: {
-    icon: "fa-check-circle text-green-600",
+    icon: "check-circle text-green-600",
     title: "Thanh toán thành công",
     body: "Booking của bạn đã được ghi nhận là đã thanh toán.",
   },
   FAILED: {
-    icon: "fa-times-circle text-red-600",
+    icon: "times-circle text-red-600",
     title: "Thanh toán không thành công",
     body: "Giao dịch bị từ chối hoặc đã bị hủy. Booking vẫn ở trạng thái chưa thanh toán, bạn có thể thanh toán lại.",
   },
   EXPIRED: {
-    icon: "fa-hourglass-end text-gray-500",
+    icon: "hourglass-end text-gray-500",
     title: "Phiên thanh toán đã hết hạn",
     body: "Booking vẫn ở trạng thái chưa thanh toán. Bạn có thể tạo phiên thanh toán mới từ Lịch đặt sân.",
   },
   REQUIRES_RECONCILIATION: {
-    icon: "fa-exclamation-triangle text-yellow-500",
+    icon: "exclamation-triangle text-yellow-500",
     title: "Giao dịch cần đối soát",
     body: "Hệ thống nhận được thanh toán nhưng cần kiểm tra thêm (ví dụ trễ hạn hoặc lệch số tiền). Bộ phận hỗ trợ sẽ xử lý; vui lòng không thanh toán lại.",
   },
@@ -217,7 +218,7 @@ export default function PaymentResult({ variant = "return", redirect }) {
 
             {phase === "done" && result && (
               <div role="status" className="py-2">
-                <i className={`fas ${result.icon} text-5xl mb-3`} aria-hidden="true"></i>
+                <AppIcon className={`${result.icon} text-5xl mb-3`} aria-hidden="true" />
                 <h2 className="text-xl font-bold text-gray-800 mb-2">{result.title}</h2>
                 <p className="text-gray-600">{result.body}</p>
                 <p className="text-sm text-gray-500 mt-3">Số tiền: {formatVnd(payment.amount)}</p>
@@ -230,7 +231,7 @@ export default function PaymentResult({ variant = "return", redirect }) {
 
             {phase === "cancelled" && (
               <div role="status" className="py-2">
-                <i className="fas fa-ban text-gray-400 text-5xl mb-3" aria-hidden="true"></i>
+                <AppIcon className="ban text-gray-400 text-5xl mb-3" aria-hidden="true" />
                 <p className="text-gray-700">
                   Booking vẫn chưa được thanh toán.
                   {left > 0

@@ -1,5 +1,6 @@
 import {
   type ExecutionContext,
+  ForbiddenException,
   UnauthorizedException,
   ServiceUnavailableException,
   BadRequestException,
@@ -105,5 +106,14 @@ test.each([
     .mockResolvedValue({ ...active, ...patch } as typeof active);
   await expect(service.assertManageableUser(userId)).rejects.toThrow(
     BadRequestException,
+  );
+});
+
+test("Core rejects accounts with mustChangePassword=true", async () => {
+  const guard = new CurrentAccountGuard({
+    account: async () => ({ ...active, mustChangePassword: true }),
+  } as unknown as IdentityClientService);
+  await expect(guard.canActivate(context())).rejects.toThrow(
+    ForbiddenException,
   );
 });

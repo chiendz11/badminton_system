@@ -153,7 +153,27 @@ describe("Content gateway boundary", () => {
     expect(isContentRoute("GET", "/news")).toBe(true);
     expect(isContentRoute("GET", "/news/")).toBe(true);
     expect(isContentRoute("PUT", `/reviews/${uuid}/moderation`)).toBe(true);
+    expect(isContentRoute("PUT", `/reviews/${uuid}/reply`)).toBe(true);
     expect(isContentRoute("PUT", "/news")).toBe(false);
     expect(isContentRoute("GET", `/news/${uuid}x`)).toBe(false);
+  });
+
+  it("chuyển tiếp PUT /api/content/reviews/:reviewId/reply và POST /api/booking/bookings/:bookingId/complete", async () => {
+    const { transport, server } = setup();
+    const manager = bearer("manager-1", "center_manager");
+
+    await request(server)
+      .put(`/api/content/reviews/${uuid}/reply`)
+      .set("Authorization", manager)
+      .set("Idempotency-Key", "gateway-key-0001")
+      .send({ reply: "Cảm ơn bạn!" })
+      .expect(200);
+    expect(call(transport).url).toBe(`http://content:3001/content/reviews/${uuid}/reply`);
+
+    await request(server)
+      .post(`/api/booking/bookings/${uuid}/complete`)
+      .set("Authorization", manager)
+      .expect(200);
+    expect(call(transport, 1).url).toBe(`${config.coreUrl}/api/v1/bookings/${uuid}/complete`);
   });
 });

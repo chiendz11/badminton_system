@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsString,
   IsOptional,
   Matches,
@@ -22,8 +23,10 @@ export class FixedOccurrenceDto {
   selections!: SelectionDto[];
 }
 export class FixedBookingDto extends FixedRangeDto {
-  @IsString() @MinLength(1) @MaxLength(128) userId!: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(128) userId?: string;
   @IsString() @MinLength(1) @MaxLength(150) userName!: string;
+  @IsOptional() @IsString() @MinLength(8) @MaxLength(20) guestPhone?: string;
+  @IsOptional() @IsBoolean() markPaid?: boolean;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(8)

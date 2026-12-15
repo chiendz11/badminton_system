@@ -10,16 +10,16 @@ import LoadingSpinner from "../../../shared/ui/LoadingSpinner.jsx";
 
 // IMPORT ICONS
 import {
-  MdOutlineSportsSoccer,
-  MdOutlineSpaceDashboard,
-  MdReceipt,
-  MdCalendarToday,
-  MdBusiness,
-  MdEvent,
-  MdReportProblem,
-  MdFactCheck,
-  MdGavel,
-} from "react-icons/md";
+  Activity as MdOutlineSportsSoccer,
+  LayoutDashboard as MdOutlineSpaceDashboard,
+  Receipt as MdReceipt,
+  Calendar as MdCalendarToday,
+  Building2 as MdBusiness,
+  CalendarPlus as MdEvent,
+  Flag as MdReportProblem,
+  ClipboardCheck as MdFactCheck,
+  Gavel as MdGavel,
+} from "lucide-react";
 
 // --- Hàm getFeatureIcon và các hằng số màu sắc (GIỮ NGUYÊN) ---
 const getFeatureIcon = (title) => {

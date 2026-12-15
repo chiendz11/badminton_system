@@ -760,3 +760,252 @@ describe("internal recipient directory for notification-service", () => {
     });
   });
 });
+
+describe("multi-branch manager and center-scoped staff CRUD", () => {
+  const managerId = "ba0d0000-0000-4000-8000-000000000050";
+  const branchA = "ba0d0000-0000-4000-8000-000000000051";
+  const branchB = "ba0d0000-0000-4000-8000-000000000052";
+  const otherBranch = "ba0d0000-0000-4000-8000-000000000053";
+  const staffId = "ba0d0000-0000-4000-8000-000000000054";
+
+  it("returns managedCenterIds for multi-branch center_manager and enforces center ownership on staff CRUD", async () => {
+    const invalidated = vi.fn(async () => {});
+    const staffUser: DirectoryUser = {
+      userId: staffId,
+      email: "staff1@example.test",
+      name: "Nhân viên Quầy 1",
+      phone: "0901234567",
+      role: "staff",
+      isActive: true,
+      isVerified: true,
+      mustChangePassword: true,
+      version: 1,
+      authVersion: 0,
+      staffCenterId: branchA,
+      managedCenterIds: [],
+    };
+    const managerProfile: DirectoryUser = {
+      userId: managerId,
+      email: "owner@example.test",
+      name: "Chủ 2 chi nhánh",
+      phone: null,
+      role: "center_manager",
+      isActive: true,
+      isVerified: true,
+      mustChangePassword: false,
+      version: 1,
+      authVersion: 0,
+      staffCenterId: null,
+      managedCenterIds: [branchA, branchB],
+    };
+
+    const customStore: ManagementStore = {
+      ...store,
+      byId: vi.fn<ManagementStore["byId"]>(async (id) => ({
+        id,
+        email: id === managerId ? managerProfile.email : staffUser.email,
+        passwordHash: null,
+        role:
+          id === managerId
+            ? ("center_manager" as const)
+            : id === adminId
+              ? ("super_admin" as const)
+              : ("staff" as const),
+        isActive: true,
+        isVerified: true,
+        authVersion: 0,
+        profile: { name: id === managerId ? managerProfile.name : staffUser.name },
+        staffAssignment: id === staffId ? { centerId: branchA, active: true } : null,
+      })),
+      profile: vi.fn(async (id) => {
+        if (id === managerId) return managerProfile;
+        if (id === staffId) return staffUser;
+        return null;
+      }),
+      listStaff: vi.fn(async () => ({ items: [staffUser], total: 1 })),
+      createStaff: vi.fn(async (_actorId, input) => ({
+        ...staffUser,
+        email: input.email,
+        name: input.name,
+        staffCenterId: input.centerId,
+      })),
+      updateStaff: vi.fn(async (_actorId, _id, patch) => ({
+        ...staffUser,
+        ...patch,
+        authVersion: patch.isActive !== undefined ? staffUser.authVersion + 1 : staffUser.authVersion,
+      })),
+    };
+
+    const server = createApp(
+      async () => {},
+      undefined,
+      1,
+      config.metricsToken,
+      managementRouter(customStore, config, undefined, invalidated),
+    );
+
+    const mine = await request(server)
+      .get("/api/v1/centers/mine")
+      .auth(token(managerId, "center_manager"), { type: "bearer" })
+      .expect(200);
+    expect(mine.body).toEqual({
+      role: "center_manager",
+      managedCenterIds: [branchA, branchB],
+      staffCenterId: null,
+    });
+
+    await request(server)
+      .post("/api/v1/staff")
+      .auth(token(managerId, "center_manager"), { type: "bearer" })
+      .send({
+        email: "blocked@example.test",
+        name: "Nhân viên lạ",
+        password: "StaffPassword1!",
+        centerId: otherBranch,
+      })
+      .expect(403);
+
+    const created = await request(server)
+      .post("/api/v1/staff")
+      .auth(token(managerId, "center_manager"), { type: "bearer" })
+      .send({
+        email: "newstaff@example.test",
+        name: "Nhân viên Chi nhánh B",
+        password: "StaffPassword1!",
+        centerId: branchB,
+      })
+      .expect(201);
+    expect(created.body.staff.mustChangePassword).toBe(true);
+    expect(created.body.staff.staffCenterId).toBe(branchB);
+    expect(invalidated).toHaveBeenCalledWith(staffId);
+
+    const locked = await request(server)
+      .patch(`/api/v1/staff/${staffId}`)
+      .auth(token(managerId, "center_manager"), { type: "bearer" })
+      .send({ isActive: false, reason: "Nhân viên nghỉ việc" })
+      .expect(200);
+    expect(locked.body.staff.isActive).toBe(false);
+    expect(locked.body.staff.authVersion).toBe(1);
+    expect(invalidated).toHaveBeenCalledWith(staffId);
+
+    const internal = await request(server)
+      .get(`/internal/identity/users/${managerId}`)
+      .auth(signM2m("badminton-identity-api", "identity:users:read"), { type: "bearer" })
+      .expect(200);
+    expect(internal.body.managedCenterIds).toEqual([branchA, branchB]);
+    expect(internal.body.mustChangePassword).toBe(false);
+  });
+
+  it("provisions new center_manager with temp password, links existing partner, and blocks non-partner or non-admin", async () => {
+    const partnerUserId = "e1000000-0000-4000-8000-000000000001";
+    const partnerCenterA = "e2000000-0000-4000-8000-000000000001";
+    const partnerCenterB = "e2000000-0000-4000-8000-000000000002";
+    const invalidated = vi.fn(async () => {});
+
+    const customStore: ManagementStore = {
+      ...store,
+      provisionPartnerManager: vi.fn<NonNullable<ManagementStore["provisionPartnerManager"]>>(
+        async (_actorId, input) => {
+          if (input.email === "customer@example.test") {
+            return "CONFLICT";
+          }
+          if (input.email === "existing-partner@example.test") {
+            return {
+              created: false,
+              user: {
+                userId: partnerUserId,
+                email: input.email,
+                name: input.name,
+                phone: input.phone ?? null,
+                role: "center_manager" as const,
+                isActive: true,
+                isVerified: true,
+                mustChangePassword: false,
+                version: 2,
+                authVersion: 0,
+                staffCenterId: null,
+                managedCenterIds: [partnerCenterA, input.centerId],
+              },
+            };
+          }
+          return {
+            created: true,
+            user: {
+              userId: partnerUserId,
+              email: input.email,
+              name: input.name,
+              phone: input.phone ?? null,
+              role: "center_manager" as const,
+              isActive: true,
+              isVerified: true,
+              mustChangePassword: true,
+              version: 1,
+              authVersion: 0,
+              staffCenterId: null,
+              managedCenterIds: [input.centerId],
+            },
+          };
+        },
+      ),
+    };
+
+    const server = createApp(
+      async () => {},
+      undefined,
+      1,
+      config.metricsToken,
+      managementRouter(customStore, config, undefined, invalidated),
+    );
+
+    await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(userId, "user"), { type: "bearer" })
+      .send({
+        email: "newpartner@example.test",
+        name: "Chủ sân Mới",
+        phone: "0901234567",
+        centerId: partnerCenterA,
+      })
+      .expect(403);
+
+    await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(adminId, "super_admin"), { type: "bearer" })
+      .send({
+        email: "customer@example.test",
+        name: "Khách trùng email",
+        centerId: partnerCenterA,
+      })
+      .expect(409);
+
+    const createdRes = await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(adminId, "super_admin"), { type: "bearer" })
+      .send({
+        email: "newpartner@example.test",
+        name: "Chủ sân Mới",
+        phone: "0901234567",
+        centerId: partnerCenterA,
+      })
+      .expect(201);
+    expect(createdRes.body.created).toBe(true);
+    expect(typeof createdRes.body.temporaryPassword).toBe("string");
+    expect(createdRes.body.temporaryPassword.length).toBeGreaterThanOrEqual(10);
+    expect(createdRes.body.user.role).toBe("center_manager");
+    expect(createdRes.body.user.mustChangePassword).toBe(true);
+    expect(invalidated).toHaveBeenCalledWith(partnerUserId);
+
+    const linkedRes = await request(server)
+      .post("/api/v1/partners/provision")
+      .auth(token(adminId, "super_admin"), { type: "bearer" })
+      .send({
+        email: "existing-partner@example.test",
+        name: "Chủ sân Cũ",
+        centerId: partnerCenterB,
+      })
+      .expect(200);
+    expect(linkedRes.body.created).toBe(false);
+    expect(linkedRes.body.temporaryPassword).toBeNull();
+    expect(linkedRes.body.user.managedCenterIds).toContain(partnerCenterB);
+  });
+});

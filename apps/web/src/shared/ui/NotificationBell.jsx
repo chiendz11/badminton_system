@@ -7,6 +7,7 @@ import {
 } from "../api/notifications.js";
 import { useNotificationStream } from "../notifications/useNotificationStream.js";
 import { isOpenConversation } from "../notifications/notificationLinks.js";
+import AppIcon from "./AppIcon.tsx";
 
 // Fallback only: polled while the realtime socket is not connected.
 export const UNREAD_POLL_MS = 120_000;
@@ -102,7 +103,7 @@ export default function NotificationBell({ enabled, onNavigate }) {
         title={label}
         className="relative text-white hover:text-yellow-300 transition-colors px-2 py-2 flex items-center"
       >
-        <i className="fas fa-bell text-xl" aria-hidden="true"></i>
+        <AppIcon className="bell text-xl" aria-hidden="true" />
         {unreadCount > 0 && (
           <span
             data-testid="notification-badge"
@@ -125,10 +126,10 @@ export default function NotificationBell({ enabled, onNavigate }) {
               urgentToast ? "bg-red-600 text-white border-2 border-red-800" : "bg-white text-gray-800 border border-gray-200"
             }`}
           >
-            <i
-              className={`fas ${urgentToast ? "fa-triangle-exclamation" : "fa-bell"} mt-1 ${urgentToast ? "" : "text-teal-700"}`}
+            <AppIcon
+              className={`${urgentToast ? "triangle-exclamation" : "bell"} mt-1 ${urgentToast ? "" : "text-teal-700"}`}
               aria-hidden="true"
-            ></i>
+             />
             <Link
               to="/notifications"
               onClick={() => {
@@ -149,7 +150,7 @@ export default function NotificationBell({ enabled, onNavigate }) {
               aria-label="Đóng thông báo"
               className={`px-1 ${urgentToast ? "text-white hover:text-red-100" : "text-gray-400 hover:text-gray-600"}`}
             >
-              <i className="fas fa-xmark" aria-hidden="true"></i>
+              <AppIcon className="xmark" aria-hidden="true" />
             </button>
           </div>,
           document.body,

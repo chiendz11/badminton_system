@@ -28,6 +28,8 @@ export const Errors = {
   passPostNotFound: () => new AppError(404, "PASS_POST_NOT_FOUND", "Không tìm thấy bài pass"),
   passPostNotActive: () =>
     new AppError(409, "PASS_POST_NOT_ACTIVE", "Bài pass không còn mở để trao đổi"),
+  socialSessionNotFound: () =>
+    new AppError(404, "SOCIAL_SESSION_NOT_FOUND", "Không tìm thấy kèo giao lưu"),
   selfConversation: () =>
     new AppError(400, "SELF_CONVERSATION", "Không thể tự nhắn tin với chính mình"),
   invalidCursor: () => new AppError(400, "INVALID_CURSOR", "cursor không hợp lệ"),

@@ -122,6 +122,22 @@ export class FakeReviewRepository implements ReviewRepository {
         this.reviews.set(id, next);
         return { ...next };
     }
+    async setReply(
+        id: string,
+        reply: { managerReply: string; repliedBy: string; repliedAt: Date },
+    ) {
+        const row = this.reviews.get(id);
+        if (!row) return null;
+        const next = {
+            ...row,
+            managerReply: reply.managerReply,
+            repliedBy: reply.repliedBy,
+            repliedAt: reply.repliedAt,
+            updatedAt: reply.repliedAt,
+        };
+        this.reviews.set(id, next);
+        return { ...next };
+    }
     async insertReport(record: ReportRecord) {
         for (const r of this.reports.values()) {
             if (r.reviewId === record.reviewId && r.reporterUserId === record.reporterUserId) {

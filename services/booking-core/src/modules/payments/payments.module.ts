@@ -24,6 +24,6 @@ import { PayosWebhookController } from "./payos-webhook.controller";
     PayosWebhookController,
     InternalPaymentsController,
   ],
-  exports: [PaymentsService, PaymentExpiryWorker],
+  exports: [PaymentsService, PaymentExpiryWorker, PAYMENT_PROVIDER],
 })
 export class PaymentsModule {}

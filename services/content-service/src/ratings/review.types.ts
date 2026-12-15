@@ -23,6 +23,9 @@ export interface ReviewRecord {
     stars: number;
     comment: string;
     status: ReviewStatus;
+    managerReply?: string;
+    repliedBy?: string;
+    repliedAt?: Date;
     idempotencyKey: string;
     moderationHistory: ModerationEntry[];
     createdAt: Date;

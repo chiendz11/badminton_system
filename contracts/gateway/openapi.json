@@ -897,6 +897,7 @@
                           "type": "string",
                           "enum": [
                             "user",
+                            "staff",
                             "center_manager",
                             "super_admin"
                           ]
@@ -1058,6 +1059,9 @@
     },
     "/api/content/reviews/{reviewId}/moderation": {
       "$ref": "../content/openapi.json#/paths/~1reviews~1{reviewId}~1moderation"
+    },
+    "/api/content/reviews/{reviewId}/reply": {
+      "$ref": "../content/openapi.json#/paths/~1reviews~1{reviewId}~1reply"
     },
     "/api/content/news": {
       "$ref": "../content/openapi.json#/paths/~1news"
@@ -1311,6 +1315,11 @@
     "/api/content/reviews/{reviewId}/moderation": {
       "service": "content-service",
       "path": "/reviews/{reviewId}/moderation",
+      "status": "implemented"
+    },
+    "/api/content/reviews/{reviewId}/reply": {
+      "service": "content-service",
+      "path": "/reviews/{reviewId}/reply",
       "status": "implemented"
     },
     "/api/content/news": {

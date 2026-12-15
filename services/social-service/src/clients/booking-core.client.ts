@@ -20,6 +20,14 @@ export interface PassPostView {
   expiresAt: string;
 }
 
+export interface SocialSessionChatView {
+  id: string;
+  title: string;
+  hostUserId: string;
+  status: string;
+  memberUserIds: string[];
+}
+
 /** Thrown whenever Core's answer cannot be trusted; callers must fail closed. */
 export class BookingCoreUnavailable extends Error {
   constructor(reason: string) {
@@ -31,6 +39,7 @@ export const PASS_POSTS_CLIENT = Symbol("PASS_POSTS_CLIENT");
 export interface PassPostsClient {
   /** Returns null only when Core positively answers 404. */
   getPassPost(postId: string): Promise<PassPostView | null>;
+  getSocialSession?(sessionId: string): Promise<SocialSessionChatView | null>;
 }
 
 function parsePassPost(value: unknown, postId: string): PassPostView {
@@ -53,6 +62,29 @@ function parsePassPost(value: unknown, postId: string): PassPostView {
     sellerUserId: post.sellerUserId,
     status: post.status as PassPostStatus,
     expiresAt: post.expiresAt,
+  };
+}
+
+function parseSocialSession(value: unknown, sessionId: string): SocialSessionChatView {
+  const row = value as Record<string, unknown> | null;
+  if (
+    !row ||
+    typeof row !== "object" ||
+    row.id !== sessionId ||
+    typeof row.title !== "string" ||
+    typeof row.hostUserId !== "string" ||
+    typeof row.status !== "string" ||
+    !Array.isArray(row.memberUserIds) ||
+    !row.memberUserIds.every((id) => typeof id === "string" && id.length >= 1 && id.length <= 128)
+  ) {
+    throw new BookingCoreUnavailable("unexpected social session shape");
+  }
+  return {
+    id: row.id,
+    title: row.title,
+    hostUserId: row.hostUserId,
+    status: row.status,
+    memberUserIds: row.memberUserIds as string[],
   };
 }
 
@@ -101,6 +133,37 @@ export class HttpPassPostsClient implements PassPostsClient {
       if (!response.ok) throw new BookingCoreUnavailable("status " + response.status);
       try {
         return parsePassPost(await response.json(), postId);
+      } catch (error) {
+        if (error instanceof BookingCoreUnavailable) throw error;
+        throw new BookingCoreUnavailable("invalid JSON");
+      }
+    }
+    throw new BookingCoreUnavailable("unauthorized");
+  }
+
+  async getSocialSession(sessionId: string): Promise<SocialSessionChatView | null> {
+    if (!isUuid(sessionId)) return null;
+    if (!this.baseUrl || !this.token) throw new BookingCoreUnavailable("not configured");
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let response: Response;
+      try {
+        const token = await this.token();
+        response = await this.transport(`${this.baseUrl}/internal/booking/social-sessions/${sessionId}`, {
+          headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+          redirect: "error",
+          signal: AbortSignal.timeout(3000),
+        });
+      } catch (error) {
+        throw new BookingCoreUnavailable((error as Error).message);
+      }
+      if (response.status === 401 && attempt === 0) {
+        this.token = this.newTokenSource(this.credentials!);
+        continue;
+      }
+      if (response.status === 404) return null;
+      if (!response.ok) throw new BookingCoreUnavailable("status " + response.status);
+      try {
+        return parseSocialSession(await response.json(), sessionId);
       } catch (error) {
         if (error instanceof BookingCoreUnavailable) throw error;
         throw new BookingCoreUnavailable("invalid JSON");

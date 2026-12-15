@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "../../../shared/styles/hero-banner.css";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const HeroBanner = () => {
   const [activeSlide, setActiveSlide] = useState(0);
@@ -69,7 +70,7 @@ const HeroBanner = () => {
               <h1 className="banner-title">{slogan.title}</h1>
               <p className="banner-subtitle">{slogan.subtitle}</p>
               <Link to="/centers" className="banner-cta-button">
-                {slogan.cta} <i className="fas fa-arrow-right"></i>
+                {slogan.cta} <AppIcon className="arrow-right" />
               </Link>
             </div>
           ))}

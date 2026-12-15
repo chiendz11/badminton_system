@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
-import type { FilterQuery, Model } from "mongoose";
+import type { Model, QueryFilter } from "mongoose";
 import { NotificationRealtime } from "../realtime/notification-realtime";
 import { unreadCounts, toView, visibleInApp } from "./notification-view";
 import { NOTIFICATION_MODEL, type NotificationDoc } from "./schemas";
@@ -36,7 +36,7 @@ export class NotificationsService {
 
   async list(userId: string, options: { unread?: boolean; cursor?: string; limit?: number }) {
     const limit = options.limit ?? 20;
-    const filter: FilterQuery<NotificationDoc> = { ...visibleInApp(userId) };
+    const filter: QueryFilter<NotificationDoc> = { ...visibleInApp(userId) };
     if (options.unread !== undefined) filter.isRead = !options.unread;
     if (options.cursor) {
       const { createdAt, id } = decodeCursor(options.cursor);

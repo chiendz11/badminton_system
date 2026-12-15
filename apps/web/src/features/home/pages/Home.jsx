@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import HowItWorks from "../ui/HowItWorks.jsx";
 import HeroBanner from "../ui/HeroBanner.jsx";
 import NewsSection from "../../content/ui/NewsSection.jsx";
+import AdCampaignBanner from "../../trust/components/AdCampaignBanner";
 
 const Home = () => {
   return (
@@ -30,6 +31,8 @@ const Home = () => {
 
       <HeroBanner />
 
+      <AdCampaignBanner />
+
       <div className="container mt-5">
         <div className="section-header text-center mb-4">
           <h2 className="section-title text-center">Khám Phá Sân Cầu Lông</h2>
@@ -40,9 +43,9 @@ const Home = () => {
       </div>
 
       <div className="container">
-        <div className="row py-5 justify-content-center">
-          <div className="col-4 img-hover-zoom img-hover-zoom--blur">
-            <img src="/images/san1.png" className="img-fluid" alt="Sân cầu" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 py-12">
+          <div className="img-hover-zoom img-hover-zoom--blur">
+            <img src="/images/san1.png" className="w-full h-auto block" alt="Sân cầu" />
             <div className="caption_banner">
               <span>Sân đấu chuẩn thi đấu</span>
               <h3>Hiện đại</h3>
@@ -53,8 +56,8 @@ const Home = () => {
             <div className="overlay"></div>
           </div>
 
-          <div className="col-4 img-hover-zoom img-hover-zoom--blur">
-            <img src="/images/san2.png" className="img-fluid" alt="Sân cầu" />
+          <div className="img-hover-zoom img-hover-zoom--blur">
+            <img src="/images/san2.png" className="w-full h-auto block" alt="Sân cầu" />
             <div className="caption_banner">
               <span>Sân đấu phổ thông</span>
               <h3>Tiêu chuẩn</h3>
@@ -65,8 +68,8 @@ const Home = () => {
             <div className="overlay"></div>
           </div>
 
-          <div className="col-4 img-hover-zoom img-hover-zoom--blur">
-            <img src="/images/san3.jpg" className="img-fluid" alt="Sân cầu" />
+          <div className="img-hover-zoom img-hover-zoom--blur">
+            <img src="/images/san3.jpg" className="w-full h-auto block" alt="Sân cầu" />
             <div className="caption_banner">
               <span>Sân dành cho nhóm</span>
               <h3>Linh hoạt</h3>

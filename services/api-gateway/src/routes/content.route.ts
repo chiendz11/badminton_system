@@ -28,6 +28,7 @@ export const CONTENT_ROUTES: readonly ContentRoute[] = [
     route(["GET"], "/reviews"),
     route(["GET"], "/reviews/reports"),
     route(["POST"], `/reviews/${ID}/report`),
+    route(["PUT"], `/reviews/${ID}/reply`),
     route(["PUT"], `/reviews/${ID}/moderation`),
 ];
 

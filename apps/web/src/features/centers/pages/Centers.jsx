@@ -11,6 +11,7 @@ import {
 } from "../api/center_service/grahql/center.api.js";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 import CenterDetailModal from "./CenterDetailModal.jsx";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const Centers = () => {
   const { user } = useContext(SessionContext);
@@ -153,21 +154,21 @@ const Centers = () => {
             <p>Tìm và đặt sân cầu lông tốt nhất tại Hà Nội</p>
             <div className="hero-stats">
               <div className="stat-item">
-                <i className="fas fa-medal"></i>
+                <AppIcon className="medal" />
                 <div className="stat-info">
                   <span className="stat-number">4</span>
                   <span className="stat-label">Cơ sở hàng đầu</span>
                 </div>
               </div>
               <div className="stat-item">
-                <i className="fas fa-table-tennis"></i>
+                <AppIcon className="table-tennis" />
                 <div className="stat-info">
                   <span className="stat-number">20</span>
                   <span className="stat-label">Sân cầu lông</span>
                 </div>
               </div>
               <div className="stat-item">
-                <i className="fas fa-users"></i>
+                <AppIcon className="users" />
                 <div className="stat-info">
                   <span className="stat-number">1000+</span>
                   <span className="stat-label">Đặt sân/tháng</span>
@@ -211,7 +212,7 @@ const Centers = () => {
                     className="center-badge"
                     data-testid={`center-total-courts-badge-${center._id}`}
                   >
-                    <i className="fas fa-table-tennis"></i> {center.totalCourts}{" "}
+                    <AppIcon className="table-tennis" /> {center.totalCourts}{" "}
                     sân
                   </div>
                   {center.popularity && (
@@ -219,7 +220,7 @@ const Centers = () => {
                       className="center-popular-tag"
                       data-testid={`center-popularity-${center._id}`}
                     >
-                      <i className="fas fa-fire"></i> {center.popularity}
+                      <AppIcon className="fire" /> {center.popularity}
                     </div>
                   )}
                   {center.promotion && (
@@ -227,7 +228,7 @@ const Centers = () => {
                       className="center-promo-badge"
                       data-testid={`center-promotion-${center._id}`}
                     >
-                      <i className="fas fa-tags"></i> {center.promotion}
+                      <AppIcon className="tags" /> {center.promotion}
                     </div>
                   )}
                 </div>
@@ -241,14 +242,14 @@ const Centers = () => {
                     className="center-booking-stats"
                     data-testid={`center-booking-stats-${center._id}`}
                   >
-                    <i className="fas fa-calendar-check"></i>
+                    <AppIcon className="calendar-check" />
                     <span>{center.bookingCount || 0}+ lượt đặt tháng này</span>
                   </div>
                   <p
                     className="center-address"
                     data-testid={`center-address-${center._id}`}
                   >
-                    <i className="fas fa-map-marker-alt"></i> {center.address}
+                    <AppIcon className="map-marker-alt" /> {center.address}
                   </p>
                   <div className="center-divider"></div>
                   {center.description && (
@@ -264,10 +265,10 @@ const Centers = () => {
                   <div className="center-footer">
                     <div className="center-details">
                       <span data-testid={`center-open-hours-${center._id}`}>
-                        <i className="fas fa-clock"></i> {openHours}
+                        <AppIcon className="clock" /> {openHours}
                       </span>
                       <span data-testid={`center-phone-${center._id}`}>
-                        <i className="fas fa-phone"></i>{" "}
+                        <AppIcon className="phone" />{" "}
                         {center.phone || "Liên hệ"}
                       </span>
                     </div>
@@ -278,7 +279,7 @@ const Centers = () => {
                         title="Xem chi tiết"
                         data-testid={`center-details-button-${center._id}`}
                       >
-                        <i className="fas fa-eye"></i>
+                        <AppIcon className="eye" />
                       </button>
                       <button
                         onClick={() => goToBooking(center._id)}
@@ -286,7 +287,7 @@ const Centers = () => {
                         data-testid={`book-now-button-${center._id}`}
                       >
                         <span>Đặt Sân Ngay</span>
-                        <i className="fas fa-arrow-right"></i>
+                        <AppIcon className="arrow-right" />
                       </button>
                     </div>
                   </div>
@@ -321,21 +322,21 @@ const Centers = () => {
         <div className="centers-info-section">
           <div className="info-card" data-testid="info-card-safe-booking">
             <div className="info-icon">
-              <i className="fas fa-shield-alt"></i>
+              <AppIcon className="shield-alt" />
             </div>
             <h3>Đặt Sân An Toàn</h3>
             <p>Thanh toán bảo mật và đảm bảo hoàn tiền nếu có vấn đề</p>
           </div>
           <div className="info-card" data-testid="info-card-fast-booking">
             <div className="info-icon">
-              <i className="fas fa-bolt"></i>
+              <AppIcon className="bolt" />
             </div>
             <h3>Đặt Sân Nhanh Chóng</h3>
             <p>Chỉ mất vài phút để hoàn tất đặt sân và nhận xác nhận</p>
           </div>
           <div className="info-card" data-testid="info-card-quality-experience">
             <div className="info-icon">
-              <i className="fas fa-chart-line"></i>
+              <AppIcon className="chart-line" />
             </div>
             <h3>Trải Nghiệm Chất Lượng</h3>
             <p>Tất cả các cơ sở đều được đánh giá và kiểm duyệt chất lượng</p>

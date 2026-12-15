@@ -1,8 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { createM2mJwtVerifier, M2mAuthorizationError, M2M_AUDIENCES, M2M_SCOPES, requireM2m } from "@badminton/auth-contracts";
+import { hash } from "bcryptjs";
 import { Router, type RequestHandler } from "express";
 import type { IdentityConfig } from "./config/environment";
 import { requireUser, uuidPattern } from "./access";
 import type { AuthUser } from "./auth";
+import { normalizeEmailAddress } from "./email-verification";
 
 export type UserRole = AuthUser["role"];
 export interface DirectoryUser {
@@ -15,6 +18,39 @@ export interface DirectoryUser {
   isVerified: boolean;
   version: number;
   authVersion: number;
+  mustChangePassword?: boolean;
+  staffCenterId?: string | null;
+  managedCenterIds?: string[];
+}
+export interface StaffFilter {
+  centerIds?: string[];
+  isActive?: boolean;
+  search?: string;
+  offset: number;
+  limit: number;
+}
+export interface CreateStaffInput {
+  email: string;
+  name: string;
+  phone?: string | null;
+  passwordHash: string;
+  centerId: string;
+}
+export interface UpdateStaffPatch {
+  name?: string;
+  phone?: string | null;
+  isActive?: boolean;
+}
+export interface ProvisionPartnerInput {
+  email: string;
+  name: string;
+  phone?: string | null;
+  centerId: string;
+  passwordHash: string;
+}
+export interface ProvisionPartnerResult {
+  user: DirectoryUser;
+  created: boolean;
 }
 export interface UserFilter {
   role?: UserRole;
@@ -57,11 +93,36 @@ export interface ManagementStore {
     actorId: string,
     assignment: { userId: string; centerId: string; active: boolean },
   ): Promise<boolean>;
+  listStaff?(
+    filter: StaffFilter,
+  ): Promise<{ items: DirectoryUser[]; total: number }>;
+  createStaff?(
+    actorId: string,
+    input: CreateStaffInput,
+    correlationId?: string,
+  ): Promise<DirectoryUser | null>;
+  updateStaff?(
+    actorId: string,
+    userId: string,
+    patch: UpdateStaffPatch,
+    reason: string,
+    correlationId?: string,
+  ): Promise<DirectoryUser | null>;
+  provisionPartnerManager?(
+    actorId: string,
+    input: ProvisionPartnerInput,
+    correlationId?: string,
+  ): Promise<ProvisionPartnerResult | "CONFLICT">;
 }
 
-const roles = ["user", "center_manager", "super_admin"];
+const roles = ["user", "staff", "center_manager", "super_admin"];
 const DIRECTORY_DEFAULT_LIMIT = 100;
 const DIRECTORY_MAX_LIMIT = 500;
+const validPhone = (phone: unknown): phone is string | null =>
+  phone === null ||
+  (typeof phone === "string" &&
+    phone.length <= 32 &&
+    /^\+?[0-9 ()-]{3,32}$/.test(phone));
 
 /** Opaque cursor for the internal directory: base64url of the last user id. */
 export function encodeDirectoryCursor(userId: string) {
@@ -89,6 +150,29 @@ function validReason(reason: unknown): reason is string {
   );
 }
 
+function generateTemporaryPassword(length = 12): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%^&*";
+  const all = upper + lower + digits + symbols;
+  const bytes = randomBytes(length + 4);
+  const chars = [
+    upper[bytes[0] % upper.length],
+    lower[bytes[1] % lower.length],
+    digits[bytes[2] % digits.length],
+    symbols[bytes[3] % symbols.length],
+  ];
+  for (let i = chars.length; i < length; i += 1) {
+    chars.push(all[bytes[i] % all.length]);
+  }
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = bytes[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
 export function managementRouter(
   store: ManagementStore,
   config: IdentityConfig,
@@ -97,10 +181,22 @@ export function managementRouter(
     role: UserRole,
     reason: string,
   ) => Promise<boolean>,
+  onAccountChanged?: (userId: string) => Promise<void>,
 ) {
   const router = Router();
   const userAccess = requireUser(config, store.byId);
   const adminAccess = requireUser(config, store.byId, true);
+  const managerOrAdminAccess: RequestHandler = (req, res, next) =>
+    userAccess(req, res, () => {
+      const actor = res.locals.actor as AuthUser;
+      if (actor.role !== "center_manager" && actor.role !== "super_admin") {
+        res.status(403).json({
+          message: "Chỉ quản lý trung tâm hoặc quản trị viên được phép thao tác",
+        });
+        return;
+      }
+      next();
+    });
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
@@ -191,6 +287,7 @@ export function managementRouter(
         res.status(404).json({ message: "Không tìm thấy tài khoản" });
         return;
       }
+      await onAccountChanged?.(req.params.userId).catch(() => undefined);
       res.json(user);
     },
   );
@@ -235,6 +332,7 @@ export function managementRouter(
       res.status(404).json({ message: "Không tìm thấy tài khoản" });
       return;
     }
+    await onAccountChanged?.(req.params.userId).catch(() => undefined);
     res.json({ ...user, ...(noticeRequired ? { notificationEmailSent } : {}) });
   });
   router.put("/api/v1/center-assignments", adminAccess, async (req, res) => {
@@ -256,7 +354,279 @@ export function managementRouter(
       });
       return;
     }
+    await onAccountChanged?.(body.userId).catch(() => undefined);
     res.json(body);
+  });
+
+  router.get("/api/v1/centers/mine", userAccess, async (_req, res) => {
+    const actor = res.locals.actor as AuthUser;
+    if (actor.role === "user") {
+      res.status(403).json({
+        message: "Tài khoản người chơi không thuộc phân hệ quản lý sân",
+      });
+      return;
+    }
+    const profile = await store.profile(actor.id);
+    res.json({
+      role: actor.role,
+      managedCenterIds: profile?.managedCenterIds ?? [],
+      staffCenterId:
+        profile?.staffCenterId ??
+        (actor.staffAssignment?.active ? actor.staffAssignment.centerId : null),
+    });
+  });
+
+  router.get("/api/v1/staff", managerOrAdminAccess, async (req, res) => {
+    const actor = res.locals.actor as AuthUser;
+    const { centerId, isActive, search, offset = "0", limit = "20" } = req.query;
+    if (
+      Object.keys(req.query).some(
+        (key) =>
+          !["centerId", "isActive", "search", "offset", "limit"].includes(key),
+      ) ||
+      (centerId !== undefined &&
+        (typeof centerId !== "string" || !uuidPattern.test(centerId))) ||
+      (isActive !== undefined && isActive !== "true" && isActive !== "false") ||
+      (search !== undefined &&
+        (typeof search !== "string" || search.length > 150)) ||
+      typeof offset !== "string" ||
+      !/^\d{1,7}$/.test(offset) ||
+      typeof limit !== "string" ||
+      !/^\d{1,3}$/.test(limit) ||
+      Number(limit) < 1 ||
+      Number(limit) > 100
+    ) {
+      res.status(400).json({ message: "Bộ lọc nhân viên không hợp lệ" });
+      return;
+    }
+    let centerIds: string[] | undefined = centerId ? [centerId] : undefined;
+    if (actor.role === "center_manager") {
+      const profile = await store.profile(actor.id);
+      const managed = profile?.managedCenterIds ?? [];
+      if (centerId && !managed.includes(centerId)) {
+        res.status(403).json({
+          message: "Bạn không có quyền quản lý nhân viên của cụm sân này",
+        });
+        return;
+      }
+      centerIds = centerId ? [centerId] : managed;
+    }
+    if (!store.listStaff) {
+      res.status(501).json({ message: "Chức năng nhân viên chưa khả dụng" });
+      return;
+    }
+    res.json(
+      await store.listStaff({
+        centerIds,
+        isActive: isActive === undefined ? undefined : isActive === "true",
+        search: search as string | undefined,
+        offset: Number(offset),
+        limit: Number(limit),
+      }),
+    );
+  });
+
+  router.post("/api/v1/staff", managerOrAdminAccess, async (req, res) => {
+    const actor = res.locals.actor as AuthUser;
+    const body = req.body;
+    if (
+      !validBody(body, ["email", "name", "phone", "password", "centerId"])
+    ) {
+      res.status(400).json({ message: "Thông tin nhân viên không hợp lệ" });
+      return;
+    }
+    const email = normalizeEmailAddress(body.email);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const password = body.password;
+    const centerId = body.centerId;
+    if (
+      !email ||
+      !name ||
+      name.length > 150 ||
+      (body.phone !== undefined && !validPhone(body.phone)) ||
+      typeof password !== "string" ||
+      [...password].length < 8 ||
+      Buffer.byteLength(password, "utf8") > 72 ||
+      /\s/.test(password) ||
+      typeof centerId !== "string" ||
+      !uuidPattern.test(centerId)
+    ) {
+      res.status(400).json({
+        message:
+          "Vui lòng nhập đầy đủ email, họ tên, centerId hợp lệ và mật khẩu từ 8–72 ký tự",
+      });
+      return;
+    }
+    if (actor.role === "center_manager") {
+      const profile = await store.profile(actor.id);
+      const managed = profile?.managedCenterIds ?? [];
+      if (!managed.includes(centerId)) {
+        res.status(403).json({
+          message: "Bạn không quản lý cụm sân này",
+        });
+        return;
+      }
+    }
+    if (!store.createStaff) {
+      res.status(501).json({ message: "Chức năng tạo nhân viên chưa khả dụng" });
+      return;
+    }
+    const created = await store.createStaff(
+      actor.id,
+      {
+        email,
+        name,
+        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        passwordHash: await hash(password, 12),
+        centerId,
+      },
+      req.get("x-request-id"),
+    );
+    if (!created) {
+      res.status(409).json({ message: "Email đã được đăng ký" });
+      return;
+    }
+    await onAccountChanged?.(created.userId).catch(() => undefined);
+    res.status(201).json({ staff: created });
+  });
+
+  router.patch(
+    "/api/v1/staff/:userId",
+    managerOrAdminAccess,
+    async (req, res) => {
+      const actor = res.locals.actor as AuthUser;
+      const targetId = req.params.userId;
+      const body = req.body;
+      if (
+        typeof targetId !== "string" ||
+        !uuidPattern.test(targetId) ||
+        !validBody(body, ["name", "phone", "isActive", "reason"]) ||
+        (body.name !== undefined &&
+          (typeof body.name !== "string" ||
+            !body.name.trim() ||
+            body.name.trim().length > 150)) ||
+        (body.phone !== undefined && !validPhone(body.phone)) ||
+        (body.isActive !== undefined && typeof body.isActive !== "boolean") ||
+        (body.isActive !== undefined && !validReason(body.reason)) ||
+        (body.reason !== undefined && !validReason(body.reason))
+      ) {
+        res.status(400).json({ message: "Thông tin cập nhật nhân viên không hợp lệ" });
+        return;
+      }
+      if (
+        body.name === undefined &&
+        body.phone === undefined &&
+        body.isActive === undefined
+      ) {
+        res.status(400).json({ message: "Cần ít nhất một trường cần cập nhật" });
+        return;
+      }
+      const target = await store.profile(targetId);
+      if (!target) {
+        res.status(404).json({ message: "Không tìm thấy nhân viên" });
+        return;
+      }
+      if (target.role !== "staff") {
+        res.status(409).json({ message: "Tài khoản này không phải nhân viên trực sân" });
+        return;
+      }
+      if (actor.role === "center_manager") {
+        const actorProfile = await store.profile(actor.id);
+        const managed = actorProfile?.managedCenterIds ?? [];
+        if (!target.staffCenterId || !managed.includes(target.staffCenterId)) {
+          res.status(403).json({
+            message: "Bạn không có quyền quản lý nhân viên của cụm sân này",
+          });
+          return;
+        }
+      }
+      if (!store.updateStaff) {
+        res.status(501).json({ message: "Chức năng cập nhật nhân viên chưa khả dụng" });
+        return;
+      }
+      const reason =
+        typeof body.reason === "string" && body.reason.trim()
+          ? body.reason.trim()
+          : "Cập nhật thông tin nhân viên";
+      const updated = await store.updateStaff(
+        actor.id,
+        targetId,
+        {
+          ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+          ...(body.phone !== undefined ? { phone: body.phone } : {}),
+          ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+        },
+        reason,
+        req.get("x-request-id"),
+      );
+      if (!updated) {
+        res.status(404).json({ message: "Không tìm thấy nhân viên" });
+        return;
+      }
+      await onAccountChanged?.(targetId).catch(() => undefined);
+      res.json({ staff: updated });
+    },
+  );
+  router.post("/api/v1/partners/provision", adminAccess, async (req, res) => {
+    const actor = res.locals.actor as AuthUser;
+    const body = req.body;
+    if (!validBody(body, ["email", "name", "phone", "centerId"])) {
+      res.status(400).json({ message: "Thông tin cấp tài khoản đối tác không hợp lệ" });
+      return;
+    }
+    const email = normalizeEmailAddress(body.email);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const centerId = body.centerId;
+    if (
+      !email ||
+      !name ||
+      name.length > 150 ||
+      (body.phone !== undefined && !validPhone(body.phone)) ||
+      typeof centerId !== "string" ||
+      !uuidPattern.test(centerId)
+    ) {
+      res.status(400).json({
+        message: "Vui lòng cung cấp email, họ tên và centerId hợp lệ",
+      });
+      return;
+    }
+    if (!store.provisionPartnerManager) {
+      res.status(501).json({ message: "Chức năng cấp tài khoản đối tác chưa khả dụng" });
+      return;
+    }
+    const temporaryPassword = generateTemporaryPassword(12);
+    const result = await store.provisionPartnerManager(
+      actor.id,
+      {
+        email,
+        name,
+        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        centerId,
+        passwordHash: await hash(temporaryPassword, 10),
+      },
+      req.get("x-request-id"),
+    );
+    if (result === "CONFLICT") {
+      res.status(409).json({
+        message:
+          "Email này đã thuộc một tài khoản khác (không phải center_manager đang hoạt động)",
+      });
+      return;
+    }
+    await onAccountChanged?.(result.user.userId).catch(() => undefined);
+    if (result.created) {
+      res.status(201).json({
+        user: result.user,
+        temporaryPassword,
+        created: true,
+      });
+      return;
+    }
+    res.status(200).json({
+      user: result.user,
+      temporaryPassword: null,
+      created: false,
+    });
   });
   const verifyM2m = createM2mJwtVerifier({
     jwks: config.signing.jwks,
@@ -374,6 +744,15 @@ export function managementRouter(
       version: user.version,
       isVerified: user.isVerified,
       authVersion: user.authVersion,
+      ...(user.mustChangePassword !== undefined
+        ? { mustChangePassword: user.mustChangePassword }
+        : {}),
+      ...(user.staffCenterId !== undefined
+        ? { staffCenterId: user.staffCenterId }
+        : {}),
+      ...(user.managedCenterIds !== undefined
+        ? { managedCenterIds: user.managedCenterIds }
+        : {}),
     });
   });
   return router;

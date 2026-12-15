@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/24/solid";
+import { CheckCircle2 as CheckCircleIcon, XCircle as XCircleIcon } from "lucide-react";
 
 const FullscreenNotification = ({
   type = "success",

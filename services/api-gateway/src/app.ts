@@ -1,5 +1,7 @@
 import express from "express";
 import {
+  createCachedIdentityLookup,
+  createRedisIdentityCache,
   readIdentityAccount,
   createM2mTokenClient,
   M2M_AUDIENCES,
@@ -102,19 +104,18 @@ export function createApp(
   const getIdentityToken = config.m2m && createM2mTokenClient(
     config.m2m, M2M_AUDIENCES.identity, M2M_SCOPES.identityUsersRead, transport,
   );
-  app.use(
-    authenticate(
-      verify,
-      lookup ??
-        ((id) =>
-          readIdentityAccount(
-            id,
-            config.identityUrl,
-            getIdentityToken,
-            transport,
-          )),
-    ),
-  );
+  const httpLookup = (id: string) =>
+    readIdentityAccount(id, config.identityUrl, getIdentityToken, transport);
+  const resolvedLookup =
+    lookup ??
+    (config.redisUrl
+      ? createCachedIdentityLookup(
+          createRedisIdentityCache(config.redisUrl),
+          httpLookup,
+          { ttlSeconds: config.identityCacheTtlSeconds ?? 120 },
+        )
+      : httpLookup);
+  app.use(authenticate(verify, resolvedLookup));
   app.use("/api/identity", identityManagementRoutes(config, transport));
 
   app.post("/graphql", graphqlMiddleware(new CenterAdapter(core)));

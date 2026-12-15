@@ -25,10 +25,22 @@ afterEach(async () => {
 const asUser = (id = 'u1') => bearer('user', id);
 const asAdmin = () => bearer('super_admin', ADMIN);
 
-/** Tạo một booking CONFIRMED thuộc `user` tại `center` trong "Booking Core" giả. */
-function seedBooking(user: string, center = CENTER_A, status = 'CONFIRMED') {
+/** Tạo một booking hợp lệ thuộc `user` tại `center` trong "Booking Core" giả. */
+function seedBooking(
+    user: string,
+    center = CENTER_A,
+    status = 'COMPLETED',
+    extra: Partial<{ paymentStatus: string; endsAt: string }> = {},
+) {
     const id = randomUUID();
-    ctx.booking.addBooking({ id, centerId: center, userId: user, status });
+    ctx.booking.addBooking({
+        id,
+        centerId: center,
+        userId: user,
+        status,
+        paymentStatus: extra.paymentStatus ?? 'PAID',
+        endsAt: extra.endsAt ?? new Date(Date.now() - 60_000).toISOString(),
+    });
     return id;
 }
 function postRaw(user: string, body: object, key = idem(), center = CENTER_A) {
@@ -99,9 +111,28 @@ describe('POST /content/centers/:centerId/reviews', () => {
             expect(ctx.reviews.reviews.size).toBe(0);
         });
 
-        it('booking đã HỦY hoặc chưa xác nhận => 403', async () => {
+        it('booking đã HỦY, NO_SHOW, chưa thanh toán, hoặc chưa hết giờ chơi => 403', async () => {
             const cancelled = seedBooking('u1', CENTER_A, 'CANCELLED');
+            const noShow = seedBooking('u1', CENTER_A, 'NO_SHOW');
+            const unpaid = seedBooking('u1', CENTER_A, 'CONFIRMED', { paymentStatus: 'UNPAID' });
+            const future = seedBooking('u1', CENTER_A, 'CONFIRMED', {
+                paymentStatus: 'PAID',
+                endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            });
             expect((await postReview('u1', { bookingId: cancelled })).status).toBe(403);
+            expect((await postReview('u1', { bookingId: noShow })).status).toBe(403);
+            expect((await postReview('u1', { bookingId: unpaid })).status).toBe(403);
+            expect((await postReview('u1', { bookingId: future })).status).toBe(403);
+        });
+
+        it('cho phép CHECKED_IN, COMPLETED, và CONFIRMED + PAID sau giờ kết thúc ca chơi', async () => {
+            const checkedIn = seedBooking('u1', CENTER_A, 'CHECKED_IN');
+            const confirmedPast = seedBooking('u1', CENTER_A, 'CONFIRMED', {
+                paymentStatus: 'PAID',
+                endsAt: new Date(Date.now() - 10_000).toISOString(),
+            });
+            expect((await postReview('u1', { bookingId: checkedIn })).status).toBe(201);
+            expect((await postReview('u1', { bookingId: confirmedPast })).status).toBe(201);
         });
 
         it('booking không tồn tại => 403 (cùng thông báo với booking của người khác)', async () => {
@@ -371,5 +402,39 @@ describe('Hàng đợi kiểm duyệt cho super_admin', () => {
         expect(hidden.body.items.map((r: { id: string }) => r.id)).toEqual([id]);
         await request(ctx.server).get('/content/reviews').set('Authorization', asUser()).expect(403);
         await request(ctx.server).get('/content/reviews?status=NOPE').set('Authorization', asAdmin()).expect(400);
+    });
+});
+
+describe('PUT /content/reviews/:reviewId/reply', () => {
+    it('chủ sân phản hồi công khai đánh giá của sân mình; chặn manager sân khác và user', async () => {
+        const id = (await postReview('u1')).body.id as string;
+
+        await request(ctx.server)
+            .put(`/content/reviews/${id}/reply`)
+            .set('Authorization', asUser('u2'))
+            .set('Idempotency-Key', idem())
+            .send({ reply: 'Cảm ơn bạn' })
+            .expect(403);
+
+        await request(ctx.server)
+            .put(`/content/reviews/${id}/reply`)
+            .set('Authorization', bearer('center_manager', MANAGER_B))
+            .set('Idempotency-Key', idem())
+            .send({ reply: 'Cảm ơn bạn' })
+            .expect(403);
+
+        const res = await request(ctx.server)
+            .put(`/content/reviews/${id}/reply`)
+            .set('Authorization', bearer('center_manager', MANAGER_A))
+            .set('Idempotency-Key', idem())
+            .send({ reply: 'Cảm ơn bạn đã ủng hộ cụm sân!' })
+            .expect(200);
+
+        expect(res.body).toMatchObject({
+            id,
+            managerReply: 'Cảm ơn bạn đã ủng hộ cụm sân!',
+            repliedBy: MANAGER_A,
+        });
+        expect(res.body.repliedAt).toBeTruthy();
     });
 });

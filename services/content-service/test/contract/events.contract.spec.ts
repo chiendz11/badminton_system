@@ -29,7 +29,14 @@ beforeEach(async () => {
 });
 const booking = (user = 'u1') => {
     const id = randomUUID();
-    ctx.booking.addBooking({ id, centerId: CENTER_A, userId: user, status: 'CONFIRMED' });
+    ctx.booking.addBooking({
+        id,
+        centerId: CENTER_A,
+        userId: user,
+        status: 'COMPLETED',
+        paymentStatus: 'PAID',
+        endsAt: new Date(Date.now() - 60_000).toISOString(),
+    });
     return id;
 };
 afterEach(async () => ctx.app.close());

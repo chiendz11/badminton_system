@@ -6,7 +6,7 @@ import {
   updateCenterGQL,
 } from "../api/center_service/graphql/center.api.js";
 import LoadingSpinner from "../../../shared/ui/LoadingSpinner.jsx";
-import { MdClose, MdAutoFixHigh } from "react-icons/md";
+import { X as MdClose, Sparkles as MdAutoFixHigh } from "lucide-react";
 
 // --- Helper: TimeSlot Row (Giữ nguyên) ---
 const TimeSlotRow = ({ slot, onChange, onRemove }) => (

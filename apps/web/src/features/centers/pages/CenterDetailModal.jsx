@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import "../../../shared/styles/centerDetailModal.css";
 import { getCenterInfoByIdGQL } from "../api/center_service/grahql/center.api.js"; // API V2 GraphQL
 import CenterReviews from "../../content/ui/CenterReviews.jsx";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 const CenterDetailModal = ({ center, isOpen, onClose }) => {
   const modalRef = useRef(null);
@@ -135,18 +136,18 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
           </div>
           <div className="modal-section">
             <h3>
-              <i className="fas fa-info-circle"></i> Thông tin chi tiết
+              <AppIcon className="info-circle" /> Thông tin chi tiết
             </h3>
             <div className="detail-grid">
               <div className="detail-item">
                 <span className="detail-label">
-                  <i className="fas fa-map-marker-alt"></i> Địa chỉ:
+                  <AppIcon className="map-marker-alt" /> Địa chỉ:
                 </span>
                 <span className="detail-value">{centerDetails.address}</span>
               </div>
               <div className="detail-item">
                 <span className="detail-label">
-                  <i className="fas fa-clock"></i> Giờ mở cửa:
+                  <AppIcon className="clock" /> Giờ mở cửa:
                 </span>
                 <span className="detail-value">
                   {centerDetails.openHours || "05:00 - 24:00"}
@@ -154,7 +155,7 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
               </div>
               <div className="detail-item">
                 <span className="detail-label">
-                  <i className="fas fa-phone"></i> Liên hệ:
+                  <AppIcon className="phone" /> Liên hệ:
                 </span>
                 <span className="detail-value">
                   {centerDetails.phone || "Đang cập nhật"}
@@ -162,7 +163,7 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
               </div>
               <div className="detail-item">
                 <span className="detail-label">
-                  <i className="fas fa-table-tennis"></i> Số sân:
+                  <AppIcon className="table-tennis" /> Số sân:
                 </span>
                 <span className="detail-value">
                   {centerDetails.totalCourts} sân
@@ -173,7 +174,7 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
 
           <div className="modal-section">
             <h3>
-              <i className="fas fa-map"></i> Bản đồ
+              <AppIcon className="map" /> Bản đồ
             </h3>
             <div className="map-placeholder">
               <div className="map-frame">
@@ -194,7 +195,7 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
 
           <div className="modal-section">
             <h3>
-              <i className="fas fa-images"></i> Hình ảnh
+              <AppIcon className="images" /> Hình ảnh
             </h3>
             <div className="image-gallery">
               {additionalImages.length > 0 ? (
@@ -214,14 +215,14 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
 
           <div className="modal-section">
             <h3>
-              <i className="fas fa-concierge-bell"></i> Dịch vụ
+              <AppIcon className="concierge-bell" /> Dịch vụ
             </h3>
             <div className="services-grid">
               {centerDetails.facilities &&
               centerDetails.facilities.length > 0 ? (
                 centerDetails.facilities.map((facility, index) => (
                   <div key={index} className="service-item">
-                    <i className="fas fa-check-circle"></i>
+                    <AppIcon className="check-circle" />
                     <span>{facility}</span>
                   </div>
                 ))
@@ -230,9 +231,11 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
               )}
             </div>
           </div>
-        </div>
 
-        {center?._id && <CenterReviews centerId={center._id} />}
+          {Boolean(centerDetails._id || center?._id) && (
+            <CenterReviews centerId={centerDetails._id || center._id} />
+          )}
+        </div>
 
         <div className="modal-footer">
           <button className="close-btn" onClick={onClose}>
@@ -244,7 +247,7 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
               className="book-modal-btn"
             >
               <span>Đặt Sân Ngay</span>
-              <i className="fas fa-arrow-right"></i>
+              <AppIcon className="arrow-right" />
             </a>
           }
         </div>

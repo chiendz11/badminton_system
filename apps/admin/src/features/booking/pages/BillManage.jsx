@@ -5,17 +5,17 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import toast from "react-hot-toast";
 import {
-  ArrowLeftIcon,
-  CalendarIcon,
-  BuildingOfficeIcon,
-  FunnelIcon,
-  XMarkIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ArrowPathIcon,
-  ClockIcon,
-  CalendarDaysIcon, // 🟢 Icon dành riêng cho đơn tháng
-} from "@heroicons/react/24/outline";
+  ArrowLeft as ArrowLeftIcon,
+  Calendar as CalendarIcon,
+  Building2 as BuildingOfficeIcon,
+  Filter as FunnelIcon,
+  X as XMarkIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
+  RefreshCw as ArrowPathIcon,
+  Clock as ClockIcon,
+  CalendarDays as CalendarDaysIcon, // 🟢 Icon dành riêng cho đơn tháng
+} from "lucide-react";
 
 // 👇 IMPORT API
 import { getAllBookingsForAdmin } from "../api/booking_service/rest/booking.api.js";
@@ -24,6 +24,8 @@ import { getAllCentersGQL } from "../../centers/api/center_service/graphql/cente
 // 👇 IMPORT CONTEXT & ROLES
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
+import { BookingActionControls } from "../ui/CounterOpsModals";
+import ReconciliationModal from "../ui/ReconciliationModal";
 
 const AdminBillList = () => {
   const navigate = useNavigate();
@@ -48,8 +50,11 @@ const AdminBillList = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedBill, setSelectedBill] = useState(null);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
 
   const isSuperAdmin = admin?.role === ROLES.SUPER_ADMIN;
+  const isManagerOrSuper =
+    admin?.role === ROLES.CENTER_MANAGER || isSuperAdmin;
 
   // 1. Fetch danh sách Center
   useEffect(() => {
@@ -58,7 +63,9 @@ const AdminBillList = () => {
         const centerList = await getAllCentersGQL();
         setCenters(centerList || []);
 
-        if (admin?.role === ROLES.CENTER_MANAGER) {
+        if (admin?.role === ROLES.STAFF && admin.staffCenterId) {
+          setSelectedCenterId(admin.staffCenterId);
+        } else if (admin?.role === ROLES.CENTER_MANAGER) {
           if (admin.centerId) {
             setSelectedCenterId(admin.centerId);
           } else {
@@ -77,7 +84,11 @@ const AdminBillList = () => {
 
   // 2. Fetch Bookings (Logic Lọc)
   const fetchBillsData = useCallback(async () => {
-    if (admin?.role === ROLES.CENTER_MANAGER && !selectedCenterId) return;
+    if (
+      (admin?.role === ROLES.CENTER_MANAGER || admin?.role === ROLES.STAFF) &&
+      !selectedCenterId
+    )
+      return;
 
     setLoading(true);
     try {
@@ -155,6 +166,10 @@ const AdminBillList = () => {
   const getStatusText = (status) => {
     const map = {
       confirmed: "Đã xác nhận",
+      waiting_approval: "Chờ duyệt bill",
+      checked_in: "Đã check-in",
+      completed: "Hoàn thành",
+      no_show: "Vắng mặt (NO_SHOW)",
       cancelled: "Đã hủy",
     };
     return map[status] || status || "N/A";
@@ -164,6 +179,14 @@ const AdminBillList = () => {
     switch (status) {
       case "confirmed":
         return "bg-green-100 text-green-800";
+      case "waiting_approval":
+        return "bg-amber-100 text-amber-800";
+      case "checked_in":
+        return "bg-blue-100 text-blue-800";
+      case "completed":
+        return "bg-emerald-100 text-emerald-800";
+      case "no_show":
+        return "bg-orange-100 text-orange-800";
       case "cancelled":
         return "bg-red-100 text-red-800";
       default:
@@ -176,23 +199,34 @@ const AdminBillList = () => {
       <div className="bg-white w-full shadow-md overflow-hidden pb-4">
         {/* HEADER: Gọn gàng, không nút thừa */}
         <div className="bg-emerald-700 text-white p-4 shadow-md sticky top-0 z-10">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleBack}
-              className="hover:bg-emerald-600 rounded-full p-2 transition-colors"
-            >
-              <ArrowLeftIcon className="h-6 w-6" />
-            </button>
-            <div>
-              <h1 className="text-xl font-bold leading-none">
-                Quản lý Đơn đặt sân
-              </h1>
-              <p className="text-emerald-100 text-sm mt-1 opacity-90">
-                {isSuperAdmin
-                  ? "Toàn bộ hệ thống"
-                  : getCenterName(selectedCenterId)}
-              </p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleBack}
+                className="hover:bg-emerald-600 rounded-full p-2 transition-colors"
+              >
+                <ArrowLeftIcon className="h-6 w-6" />
+              </button>
+              <div>
+                <h1 className="text-xl font-bold leading-none">
+                  Quản lý Đơn đặt sân
+                </h1>
+                <p className="text-emerald-100 text-sm mt-1 opacity-90">
+                  {isSuperAdmin
+                    ? "Toàn bộ hệ thống"
+                    : getCenterName(selectedCenterId)}
+                </p>
+              </div>
             </div>
+            {isManagerOrSuper && (
+              <button
+                type="button"
+                onClick={() => setReconcileOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-900 text-xs font-bold hover:bg-amber-300 shadow-xs cursor-pointer"
+              >
+                Đối soát CK muộn
+              </button>
+            )}
           </div>
         </div>
 
@@ -286,7 +320,11 @@ const AdminBillList = () => {
                   className="w-full border border-gray-300 rounded-lg p-2.5 pl-10 text-sm outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-sm bg-white"
                 >
                   <option value="">Tất cả trạng thái</option>
+                  <option value="waiting_approval">Chờ duyệt bill</option>
                   <option value="confirmed">Đã xác nhận</option>
+                  <option value="checked_in">Đã check-in</option>
+                  <option value="completed">Hoàn thành</option>
+                  <option value="no_show">Vắng mặt (NO_SHOW)</option>
                   <option value="cancelled">Đã hủy</option>
                 </select>
                 <FunnelIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-emerald-500" />
@@ -613,6 +651,15 @@ const AdminBillList = () => {
                 )}
               </div>
 
+              <BookingActionControls
+                bill={selectedBill}
+                userRole={admin?.role}
+                onUpdated={() => {
+                  setIsModalOpen(false);
+                  void fetchBillsData();
+                }}
+              />
+
               <div className="mt-6 flex justify-end">
                 <button
                   onClick={() => setIsModalOpen(false)}
@@ -625,6 +672,13 @@ const AdminBillList = () => {
           </div>
         </Dialog>
       )}
+
+      <ReconciliationModal
+        open={reconcileOpen}
+        onClose={() => setReconcileOpen(false)}
+        centerId={selectedCenterId || undefined}
+        onReconciled={() => void fetchBillsData()}
+      />
     </div>
   );
 };

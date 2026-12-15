@@ -24,6 +24,7 @@ export interface GatewayConfig {
   storageUrl?: string;
   storageTimeout?: number;
   redisUrl?: string;
+  identityCacheTtlSeconds?: number;
   rateLimit?: RateLimitConfig;
   identityJwksUrl: string;
   issuer: string;
@@ -145,6 +146,18 @@ export function configuration(): GatewayConfig {
     return value;
   };
 
+  const identityCacheTtlRaw = process.env.IDENTITY_CACHE_TTL_SECONDS?.trim();
+  const identityCacheTtlSeconds = identityCacheTtlRaw
+    ? Number(identityCacheTtlRaw)
+    : 120;
+  if (
+    !Number.isInteger(identityCacheTtlSeconds) ||
+    identityCacheTtlSeconds < 5 ||
+    identityCacheTtlSeconds > 900
+  ) {
+    throw Error("Invalid IDENTITY_CACHE_TTL_SECONDS");
+  }
+
   return {
     coreUrl,
     identityUrl,
@@ -160,6 +173,7 @@ export function configuration(): GatewayConfig {
     storageUrl,
     storageTimeout: upstreamTimeout("STORAGE_UPSTREAM_TIMEOUT_MS", 15000),
     redisUrl: process.env.REDIS_URL?.trim() || undefined,
+    identityCacheTtlSeconds,
     rateLimit: {
       enabled: rateLimitEnabled,
       windowMs: rateLimitPositiveInt("RATE_LIMIT_WINDOW_MS", 60_000),

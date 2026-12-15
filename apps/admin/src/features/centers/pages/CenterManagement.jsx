@@ -10,13 +10,13 @@ import { centerManagers as hostCenterManagers } from "../../../shared/session/bo
 import LoadingSpinner from "../../../shared/ui/LoadingSpinner.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
 import {
-  MdLocationOn,
-  MdEdit,
-  MdDelete,
-  MdAdd,
-  MdPerson,
-  MdArrowBack,
-} from "react-icons/md";
+  MapPin as MdLocationOn,
+  Pencil as MdEdit,
+  Trash2 as MdDelete,
+  Plus as MdAdd,
+  User as MdPerson,
+  ArrowLeft as MdArrowBack,
+} from "lucide-react";
 import CenterModal from "../ui/CenterModal.jsx"; // Đảm bảo import đúng đường dẫn
 
 const CenterManagement = () => {

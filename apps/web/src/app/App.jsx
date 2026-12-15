@@ -11,6 +11,7 @@ import Header from "../shared/ui/Header.jsx";
 import Footer from "../shared/ui/Footer.jsx";
 import Scroll from "../shared/ui/Scroll.jsx";
 import { ChatProvider } from "../shared/chat/ChatContext.jsx";
+import { EnsureWebQueryClient } from "../shared/query/queryClient";
 import AssistantDrawer from "../features/assistant/components/AssistantDrawer.tsx";
 import LoginPromptModal from "../features/assistant/components/LoginPromptModal.jsx";
 import LoginModal from "../features/assistant/components/LoginModal.jsx";
@@ -40,10 +41,23 @@ const PaymentResult = lazy(
 const BookingAssistant = lazy(
   () => import("../features/assistant/pages/BookingAssistant.tsx"),
 );
+const PartnerRegister = lazy(
+  () => import("../features/partner/pages/PartnerRegisterPage"),
+);
+const ForgotPassword = lazy(
+  () => import("../features/identity/pages/ForgotPasswordPage"),
+);
+const ResetPassword = lazy(
+  () => import("../features/identity/pages/ResetPasswordPage"),
+);
+const SocialSessions = lazy(
+  () => import("../features/social-sessions/pages/SocialSessionsPage"),
+);
 
 export default function App() {
   return (
-    <ChatProvider>
+    <EnsureWebQueryClient>
+      <ChatProvider>
       <Router>
         <Scroll />
         <DirectorySync />
@@ -70,6 +84,16 @@ export default function App() {
               element={<Profile />}
             />
             <Route path="/pass-market" element={<PassMarket />} />
+            <Route
+              path="/social-sessions"
+              element={
+                <>
+                  <Header />
+                  <SocialSessions />
+                  <Footer />
+                </>
+              }
+            />
             <Route path="/messages" element={<Messages />} />
             <Route path="/messages/:conversationId" element={<Messages />} />
             <Route path="/notifications" element={<Notifications />} />
@@ -82,12 +106,43 @@ export default function App() {
               element={<PaymentResult variant="cancel" />}
             />
             <Route path="/booking-assistant" element={<BookingAssistant />} />
+            <Route
+              path="/partner"
+              element={
+                <>
+                  <Header />
+                  <PartnerRegister />
+                  <Footer />
+                </>
+              }
+            />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
+            <Route
+              path="/forgot-password"
+              element={
+                <>
+                  <Header />
+                  <ForgotPassword />
+                  <Footer />
+                </>
+              }
+            />
+            <Route
+              path="/reset-password"
+              element={
+                <>
+                  <Header />
+                  <ResetPassword />
+                  <Footer />
+                </>
+              }
+            />
             <Route path="*" element={<Navigate to="/centers" replace />} />
           </Routes>
         </Suspense>
       </Router>
     </ChatProvider>
+    </EnsureWebQueryClient>
   );
 }

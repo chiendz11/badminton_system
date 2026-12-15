@@ -9,6 +9,7 @@ import ModalConfirmation from "../ui/ModalConfirmation.jsx";
 import StatsTab from "../ui/StatusTab.jsx"; // Đảm bảo file này tồn tại (tên là StatusTab.jsx hoặc StatsTab.jsx)
 import HistoryTab from "../ui/HistoryTab.jsx";
 import CreatePassModal from "../../pass/ui/CreatePassModal.jsx";
+import VietQrManualModal from "../../payments/ui/VietQrManualModal";
 import { resumeCheckout, startCheckout } from "../../payments/ui/startCheckout.js";
 import { cancelPassPost } from "../../pass/api/passPosts.js";
 
@@ -21,17 +22,21 @@ import { getUserStatistics } from "../api/booking_service/rest/user.api.js";
 
 // Styles
 import "../../../shared/styles/UserProfile.css";
+import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 // --- Helpers ---
 const getStatusClass = (status) => {
   switch (status) {
     case "paid":
-      return "status-completed";
     case "confirmed":
+    case "checked_in":
+    case "completed":
       return "status-completed";
     case "pending":
+    case "waiting_approval":
       return "status-pending";
     case "cancelled":
+    case "no_show":
       return "status-cancelled";
     case "processing":
       return "status-processing";
@@ -43,9 +48,16 @@ const getStatusClass = (status) => {
 const getStatusText = (status) => {
   switch (status) {
     case "paid":
+    case "completed":
       return "Hoàn thành";
     case "confirmed":
       return "Đã xác nhận";
+    case "waiting_approval":
+      return "Chờ duyệt bill";
+    case "checked_in":
+      return "Đã check-in";
+    case "no_show":
+      return "Vắng mặt";
     case "pending":
       return "Đang giữ chỗ";
     case "cancelled":
@@ -81,6 +93,7 @@ const MyBookings = () => {
   const [showActionModal, setShowActionModal] = useState(false);
   const [actionConfig, setActionConfig] = useState(null);
   const [passBooking, setPassBooking] = useState(null);
+  const [vietQrBooking, setVietQrBooking] = useState(null);
   const [payingBookingId, setPayingBookingId] = useState(null);
   const [payError, setPayError] = useState("");
   const [notice, setNotice] = useState("");
@@ -268,14 +281,14 @@ const MyBookings = () => {
             className={`tab-btn ${activeTab === "stats" ? "active" : ""}`}
             onClick={() => handleSwitchTab("stats")}
           >
-            <i className="fas fa-chart-pie"></i>
+            <AppIcon className="chart-pie" />
             <span>Thống kê</span>
           </button>
           <button
             className={`tab-btn ${activeTab === "history" ? "active" : ""}`}
             onClick={() => handleSwitchTab("history")}
           >
-            <i className="fas fa-history"></i>
+            <AppIcon className="history" />
             <span>Lịch sử</span>
           </button>
         </div>
@@ -293,7 +306,7 @@ const MyBookings = () => {
                 aria-label="Đóng thông báo"
                 onClick={() => setNotice("")}
               >
-                <i className="fas fa-times"></i>
+                <AppIcon className="times" />
               </button>
             </div>
           )}
@@ -308,7 +321,7 @@ const MyBookings = () => {
                 aria-label="Đóng thông báo"
                 onClick={() => setPayError("")}
               >
-                <i className="fas fa-times"></i>
+                <AppIcon className="times" />
               </button>
             </div>
           )}
@@ -334,6 +347,7 @@ const MyBookings = () => {
               promptAction={promptAction}
               onPay={handlePay}
               onResumePay={handleResumePay}
+              onManualVietQr={(booking) => setVietQrBooking(booking)}
               payingBookingId={payingBookingId}
               getStatusClass={getStatusClass}
               getStatusText={getStatusText}
@@ -343,6 +357,20 @@ const MyBookings = () => {
       </div>
 
       <Footer />
+
+      {vietQrBooking && (
+        <VietQrManualModal
+          bookingId={vietQrBooking.bookingId}
+          onClose={() => setVietQrBooking(null)}
+          onSubmitted={() => {
+            setVietQrBooking(null);
+            setNotice(
+              "Đã gửi ảnh bill chuyển khoản! Đơn hàng đang chờ chủ sân xác nhận.",
+            );
+            setRefreshHistoryTrigger((prev) => prev + 1);
+          }}
+        />
+      )}
 
       {passBooking && (
         <CreatePassModal

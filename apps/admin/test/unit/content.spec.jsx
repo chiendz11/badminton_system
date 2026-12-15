@@ -9,6 +9,7 @@ vi.mock("../../src/features/content/api/content.api.js", async (importOriginal) 
   updateNews: vi.fn(),
   publishNews: vi.fn(),
   listCenterReviews: vi.fn(),
+  replyReview: vi.fn(),
   reportReview: vi.fn(),
   listReviewReports: vi.fn(),
   listAllReviews: vi.fn(),
@@ -197,6 +198,21 @@ describe("ReviewReports (center_manager)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Báo cáo vi phạm" }));
     fireEvent.click(screen.getByRole("button", { name: "Gửi báo cáo" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("đã báo cáo đánh giá này rồi");
+  });
+
+  it("chủ sân phản hồi công khai đánh giá và hiển thị ngay", async () => {
+    api.listCenterReviews.mockResolvedValue({ items: [review()], nextCursor: null, averageRating: 1, reviewCount: 1 });
+    api.replyReview.mockResolvedValue(review({ managerReply: "Cảm ơn bạn đã góp ý!" }));
+    renderAs("center_manager", <ReviewReports />);
+    fireEvent.click(await screen.findByRole("button", { name: "Phản hồi đánh giá" }));
+    fireEvent.change(screen.getByLabelText("Nội dung phản hồi công khai"), {
+      target: { value: "Cảm ơn bạn đã góp ý!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu phản hồi" }));
+    await waitFor(() => expect(api.replyReview).toHaveBeenCalledTimes(1));
+    expect(api.replyReview.mock.calls[0][0]).toBe("r1");
+    expect(api.replyReview.mock.calls[0][1]).toBe("Cảm ơn bạn đã góp ý!");
+    expect(await screen.findByText(/Cảm ơn bạn đã góp ý!/)).toBeInTheDocument();
   });
 });
 

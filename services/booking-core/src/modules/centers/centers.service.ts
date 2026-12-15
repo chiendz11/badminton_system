@@ -1,6 +1,7 @@
 import type { Actor } from "@badminton/auth-contracts";
 import type { PricingBand } from "@badminton/booking-contracts";
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -9,6 +10,8 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "../../../generated/client";
 import { assertCenterManager } from "../../common/auth/center-access";
+import { encryptCenterSecret } from "../../common/domain/center-payment";
+import { canPublishCenter } from "../../common/domain/subscription";
 import { validateBands } from "../../common/domain/pricing";
 import { ListDto } from "../../common/http/list.dto";
 import { Clock, Telemetry } from "../../common/observability/telemetry";
@@ -18,6 +21,7 @@ import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { OutboxService } from "../../infrastructure/outbox/outbox.service";
 import { IdentityClientService } from "../internal/identity-client.service";
 import { CENTER_INCLUDE } from "./center.select";
+import { UpsertCenterPaymentConfigDto } from "./dto/center-payment-config.dto";
 import { CenterDto, UpdateCenterDto } from "./dto/center.dto";
 @Injectable()
 export class CentersService {
@@ -46,10 +50,12 @@ export class CentersService {
       ...(query.managed === "true"
         ? actor?.role === "super_admin"
           ? {}
-          : {
-              managerId: actor?.userId,
-              managerAuthVersion: actor?.authVersion ?? 0,
-            }
+          : actor?.role === "staff"
+            ? { id: actor.centerId ?? "00000000-0000-0000-0000-000000000000" }
+            : {
+                managerId: actor?.userId,
+                managerAuthVersion: actor?.authVersion ?? 0,
+              }
         : { isActive: true }),
       ...(query.search
         ? {
@@ -221,5 +227,227 @@ export class CentersService {
       actorId: actor.userId,
     });
     return result;
+  }
+
+  private sanitizePaymentConfig(
+    centerId: string,
+    config: {
+      mode: string;
+      bankBin: string;
+      bankAccountNo: string;
+      bankAccountName: string;
+      payosClientId: string | null;
+      payosApiKeyEnc: string | null;
+      payosChecksumKeyEnc: string | null;
+      updatedAt: Date;
+    } | null,
+    includePayosClientId: boolean,
+  ) {
+    if (!config) {
+      return {
+        configured: false,
+        centerId,
+        mode: "VIETQR_MANUAL" as const,
+        bankBin: null,
+        bankAccountNo: null,
+        bankAccountName: null,
+        hasPayosConfig: false,
+        updatedAt: null,
+      };
+    }
+    const hasPayosConfig = Boolean(
+      config.payosClientId &&
+        config.payosApiKeyEnc &&
+        config.payosChecksumKeyEnc,
+    );
+    return {
+      configured: true,
+      centerId,
+      mode: config.mode,
+      bankBin: config.bankBin,
+      bankAccountNo: config.bankAccountNo,
+      bankAccountName: config.bankAccountName,
+      hasPayosConfig,
+      ...(includePayosClientId && config.payosClientId
+        ? { payosClientId: config.payosClientId }
+        : {}),
+      updatedAt: config.updatedAt.toISOString(),
+    };
+  }
+
+  async getPaymentConfig(actor: Actor, centerId: string) {
+    const center = await this.prisma.center.findUnique({
+      where: { id: centerId },
+      select: {
+        id: true,
+        managerId: true,
+        paymentConfig: true,
+      },
+    });
+    if (!center) throw new NotFoundException("Không tìm thấy trung tâm");
+    const canSeeClientId =
+      actor.role === "super_admin" ||
+      (actor.role === "center_manager" && center.managerId === actor.userId);
+    return this.sanitizePaymentConfig(
+      centerId,
+      center.paymentConfig,
+      canSeeClientId,
+    );
+  }
+
+  async upsertPaymentConfig(
+    actor: Actor,
+    centerId: string,
+    data: UpsertCenterPaymentConfigDto,
+    authorization?: string,
+    requestId?: string,
+  ) {
+    if (authorization !== undefined || data.currentPassword !== undefined) {
+      const existingPrecheck = await this.prisma.centerPaymentConfig.findUnique(
+        {
+          where: { centerId },
+          select: { id: true },
+        },
+      );
+      if (existingPrecheck || data.currentPassword !== undefined) {
+        if (!data.currentPassword) {
+          throw new BadRequestException(
+            "Vui lòng nhập mật khẩu hiện tại để xác nhận thay đổi tài khoản nhận tiền / PayOS",
+          );
+        }
+        await this.identityClient.verifyPassword(
+          authorization,
+          data.currentPassword,
+          requestId,
+        );
+      }
+    }
+
+    const saved = await this.transactions.run("payment_config_upsert", async (tx) => {
+      await this.transactions.lock(tx, centerId);
+      const center = await this.getInTransaction(tx, centerId);
+      assertCenterManager(actor, center);
+      const existing = await tx.centerPaymentConfig.findUnique({
+        where: { centerId },
+      });
+
+      const nextClientId =
+        data.payosClientId?.trim() ?? existing?.payosClientId ?? null;
+      const nextApiKeyEnc = data.payosApiKey
+        ? encryptCenterSecret(data.payosApiKey.trim())
+        : existing?.payosApiKeyEnc ?? null;
+      const nextChecksumKeyEnc = data.payosChecksumKey
+        ? encryptCenterSecret(data.payosChecksumKey.trim())
+        : existing?.payosChecksumKeyEnc ?? null;
+
+      if (
+        data.mode === "PAYOS_AUTO" &&
+        (!nextClientId || !nextApiKeyEnc || !nextChecksumKeyEnc)
+      ) {
+        throw new BadRequestException(
+          "Chế độ PAYOS_AUTO yêu cầu đầy đủ Client ID, API Key và Checksum Key của cụm sân",
+        );
+      }
+
+      const config = await tx.centerPaymentConfig.upsert({
+        where: { centerId },
+        create: {
+          centerId,
+          mode: data.mode,
+          bankBin: data.bankBin.trim(),
+          bankAccountNo: data.bankAccountNo.trim(),
+          bankAccountName: data.bankAccountName.trim(),
+          payosClientId: nextClientId,
+          payosApiKeyEnc: nextApiKeyEnc,
+          payosChecksumKeyEnc: nextChecksumKeyEnc,
+          updatedBy: actor.userId,
+        },
+        update: {
+          mode: data.mode,
+          bankBin: data.bankBin.trim(),
+          bankAccountNo: data.bankAccountNo.trim(),
+          bankAccountName: data.bankAccountName.trim(),
+          payosClientId: nextClientId,
+          payosApiKeyEnc: nextApiKeyEnc,
+          payosChecksumKeyEnc: nextChecksumKeyEnc,
+          updatedBy: actor.userId,
+        },
+      });
+
+      await tx.bookingAuditLog.create({
+        data: {
+          centerId,
+          action: "PAYMENT_CONFIG_UPDATED",
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          metadata: {
+            mode: data.mode,
+            bankBin: data.bankBin.trim(),
+            bankAccountNo: data.bankAccountNo.trim(),
+            reauthenticated: Boolean(data.currentPassword),
+          },
+        },
+      });
+
+      return config;
+    });
+
+    return this.sanitizePaymentConfig(centerId, saved, true);
+  }
+
+  async publishCenter(actor: Actor, centerId: string) {
+    const result = await this.transactions.run("center_publish", async (tx) => {
+      await this.transactions.lock(tx, centerId);
+      const center = await tx.center.findUnique({
+        where: { id: centerId },
+        include: {
+          ...CENTER_INCLUDE,
+          paymentConfig: true,
+          subscription: true,
+        },
+      });
+      if (!center) throw new NotFoundException("Không tìm thấy trung tâm");
+      assertCenterManager(actor, center);
+
+      const readiness = canPublishCenter({
+        paymentConfig: center.paymentConfig,
+        subscription: center.subscription,
+        now: this.clock.now(),
+      });
+      if (!readiness.ok) {
+        throw new BadRequestException(readiness.reasons.join(". "));
+      }
+
+      const updated = await tx.center.update({
+        where: { id: centerId },
+        data: { isActive: true },
+        include: CENTER_INCLUDE,
+      });
+
+      await tx.bookingAuditLog.create({
+        data: {
+          centerId,
+          action: "CENTER_PUBLISHED",
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          metadata: { wasActive: center.isActive },
+        },
+      });
+
+      await this.outbox.recordCenterAssigned(tx, {
+        centerId: updated.id,
+        centerName: updated.name,
+        managerId: updated.managerId,
+        isActive: updated.isActive,
+      });
+
+      return updated;
+    });
+
+    this.telemetry.event("center_published", {
+      centerId,
+      actorId: actor.userId,
+    });
+    return { ...result, published: true };
   }
 }

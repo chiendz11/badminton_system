@@ -34,6 +34,7 @@ export interface ConversationView {
   id: string;
   type: ConversationDoc["type"];
   contextId?: string;
+  title?: string;
   memberUserIds: string[];
   members: { userId: string; displayName: string | null }[];
   writeAllowed: boolean;
@@ -61,6 +62,7 @@ export function toConversationView(
     id: doc.id,
     type: doc.type,
     ...(doc.contextId ? { contextId: doc.contextId } : {}),
+    ...(doc.title ? { title: doc.title } : {}),
     memberUserIds: [...doc.participants],
     members: doc.participants.map((userId) => ({ userId, displayName: nameOf(extra.names, userId) })),
     writeAllowed: doc.writeAllowed,
@@ -218,6 +220,85 @@ export class ConversationService {
     });
   }
 
+  /**
+   * Opens or syncs the group chat room for a Flow 12 SocialSession.
+   * Only the session host and active participants are permitted to enter.
+   */
+  async openSocialSession(actorUserId: string, sessionId: string): Promise<ConversationDoc> {
+    if (!this.passPosts.getSocialSession) {
+      throw Errors.coreUnavailable();
+    }
+    let session;
+    try {
+      session = await this.passPosts.getSocialSession(sessionId);
+    } catch (error) {
+      this.telemetry.logger.warn({ err: error, sessionId }, "booking_core.social_session.unavailable");
+      throw Errors.coreUnavailable();
+    }
+    if (!session) throw Errors.socialSessionNotFound();
+    const participants = Array.from(new Set(session.memberUserIds)).sort();
+    if (!participants.includes(actorUserId)) throw Errors.conversationForbidden();
+
+    const writeAllowed = !["CANCELLED", "COMPLETED"].includes(session.status);
+    const key = `session:${sessionId}`;
+    const now = new Date();
+    const existing = await this.conversations
+      .findOne({ type: "SOCIAL_SESSION", contextId: sessionId, pairKey: key })
+      .lean<ConversationDoc>();
+    if (existing) {
+      await this.conversations.updateOne(
+        { id: existing.id },
+        {
+          $set: {
+            participants,
+            title: session.title,
+            writeAllowed,
+            postStatusCheckedAt: now,
+            updatedAt: now,
+          },
+        },
+      );
+      if (existing.writeAllowed && !writeAllowed) {
+        this.realtime.conversationUpdated({ id: existing.id, participants, writeAllowed: false });
+      }
+      return {
+        ...existing,
+        participants,
+        title: session.title,
+        writeAllowed,
+        postStatusCheckedAt: now,
+        updatedAt: now,
+      };
+    }
+
+    try {
+      return (
+        await this.conversations.create({
+          id: randomUUID(),
+          type: "SOCIAL_SESSION",
+          contextId: sessionId,
+          title: session.title,
+          participants,
+          pairKey: key,
+          sellerUserId: session.hostUserId,
+          buyerUserId: null,
+          writeAllowed,
+          postStatus: null,
+          postStatusCheckedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        })
+      ).toObject();
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+      const raced = await this.conversations
+        .findOne({ type: "SOCIAL_SESSION", contextId: sessionId, pairKey: key })
+        .lean<ConversationDoc>();
+      if (!raced) throw error;
+      return raced;
+    }
+  }
+
   private async insertOrGet(
     fields: Omit<ConversationDoc, "id" | "pairKey" | "createdAt" | "updatedAt">,
   ): Promise<ConversationDoc> {
@@ -247,13 +328,50 @@ export class ConversationService {
     return conversation;
   }
 
-  /** Write gate: PRIVATE needs a current friendship; PASS_BOOKING needs an ACTIVE post (fail-closed). */
+  /** Write gate: PRIVATE needs friendship; PASS_BOOKING needs ACTIVE post; SOCIAL_SESSION needs open session. */
   async ensureWritable(conversation: ConversationDoc): Promise<void> {
     if (conversation.type === "PRIVATE") {
       const [a, b] = conversation.participants;
       if (await this.friendships.areFriends(a, b)) return;
       if (conversation.writeAllowed) await this.friendships.setPrivateWritable(a, b, false);
       throw Errors.notFriends();
+    }
+    if (conversation.type === "SOCIAL_SESSION") {
+      if (!conversation.writeAllowed || !conversation.contextId) throw Errors.readOnly();
+      const checkedAt = conversation.postStatusCheckedAt?.getTime() ?? 0;
+      if (Date.now() - checkedAt < this.passStatusTtlMs) return;
+      if (!this.passPosts.getSocialSession) return;
+      let session;
+      try {
+        session = await this.passPosts.getSocialSession(conversation.contextId);
+      } catch (error) {
+        if (!(error instanceof BookingCoreUnavailable)) throw error;
+        this.telemetry.logger.warn({ sessionId: conversation.contextId }, "booking_core.social_session.unavailable");
+        throw Errors.coreUnavailable();
+      }
+      if (!session || ["CANCELLED", "COMPLETED"].includes(session.status)) {
+        await this.conversations.updateOne(
+          { id: conversation.id, writeAllowed: true },
+          { $set: { writeAllowed: false, postStatusCheckedAt: new Date(), updatedAt: new Date() } },
+        );
+        this.realtime.conversationUpdated({
+          id: conversation.id,
+          participants: conversation.participants,
+          writeAllowed: false,
+        });
+        throw Errors.readOnly();
+      }
+      await this.conversations.updateOne(
+        { id: conversation.id, writeAllowed: true },
+        {
+          $set: {
+            participants: Array.from(new Set(session.memberUserIds)).sort(),
+            title: session.title,
+            postStatusCheckedAt: new Date(),
+          },
+        },
+      );
+      return;
     }
     if (!conversation.writeAllowed || !conversation.contextId) throw Errors.readOnly();
     const checkedAt = conversation.postStatusCheckedAt?.getTime() ?? 0;

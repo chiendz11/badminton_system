@@ -38,7 +38,9 @@ export class ConversationController {
       const room =
         body.type === "PRIVATE"
           ? await this.conversations.openPrivate(actor.userId, body.peerUserId!)
-          : await this.conversations.openPassBooking(actor.userId, body.postId!);
+          : body.type === "PASS_BOOKING"
+            ? await this.conversations.openPassBooking(actor.userId, body.postId!)
+            : await this.conversations.openSocialSession(actor.userId, body.sessionId!);
       return (await this.conversations.present(actor.userId, [room]))[0];
     });
   }

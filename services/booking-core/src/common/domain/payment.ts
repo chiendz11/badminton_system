@@ -1,14 +1,23 @@
 import { createHash } from "node:crypto";
 import { slotTime } from "./calendar";
-import { earliestStartMinute } from "./pass";
+import { earliestStartMinute, latestEndMinute } from "./pass";
 
 export const PAYMENT_CURRENCY = "VND";
 export const DEFAULT_PAYMENT_ATTEMPT_TTL_SECONDS = 900;
+/** PayOS link expires 2 minutes before Reservation/Attempt expiresAt to prevent late-webhook collisions. */
+export const DEFAULT_PAYOS_GRACE_BUFFER_SECONDS = 120;
 /** PayOS limits `description` to 25 characters. */
 export const PAYOS_DESCRIPTION_MAX = 25;
 
 export type AttemptStatus =
-  "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "REQUIRES_RECONCILIATION";
+  | "PENDING"
+  | "WAITING_APPROVAL"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "EXPIRED"
+  | "REJECTED"
+  | "REQUIRES_RECONCILIATION"
+  | "RECONCILED";
 export type PaymentResult = "SUCCEEDED" | "FAILED";
 
 /** Normalized provider event (contract VerifiedPaymentEvent). */
@@ -48,6 +57,15 @@ export function bookingStartsAt(
   return minute === null ? null : slotTime(date, minute);
 }
 
+/** End of the latest slot of a booking (Asia/Ho_Chi_Minh), or null. */
+export function bookingEndsAt(
+  date: string,
+  selections: unknown,
+): Date | null {
+  const minute = latestEndMinute(selections);
+  return minute === null ? null : slotTime(date, minute);
+}
+
 /**
  * Checkout expiry: now + TTL, but never past the booking start. PayOS takes
  * `expiredAt` in whole Unix seconds, so the value is truncated to seconds.
@@ -59,6 +77,22 @@ export function attemptExpiresAt(
 ) {
   const ms = Math.min(now.getTime() + ttlSeconds * 1000, startsAt.getTime());
   return new Date(Math.floor(ms / 1000) * 1000);
+}
+
+/**
+ * Grace Buffer for PayOS payment links: stops the PayOS QR slightly earlier than
+ * the DB slot expiry so delayed webhooks still settle cleanly, while clamping to
+ * at least +60s from `now` and never later than `attemptExpiresAt`.
+ */
+export function payosLinkExpiredAtUnix(
+  attemptExpiresAt: Date,
+  now: Date,
+  graceBufferSeconds = DEFAULT_PAYOS_GRACE_BUFFER_SECONDS,
+): number {
+  const attemptSec = Math.floor(attemptExpiresAt.getTime() / 1000);
+  const minSec = Math.floor(now.getTime() / 1000) + 60;
+  const bufferedSec = attemptSec - Math.max(0, Math.floor(graceBufferSeconds));
+  return Math.min(attemptSec, Math.max(minSec, bufferedSec));
 }
 
 /** ASCII, ≤25 characters, carries only the order code (no PII). */

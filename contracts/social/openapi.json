@@ -1273,12 +1273,17 @@
             "type": "string",
             "enum": [
               "PRIVATE",
-              "PASS_BOOKING"
+              "PASS_BOOKING",
+              "SOCIAL_SESSION"
             ]
           },
           "contextId": {
             "type": "string",
             "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
           },
           "memberUserIds": {
             "type": "array",
@@ -1287,8 +1292,8 @@
               "minLength": 1,
               "maxLength": 128
             },
-            "minItems": 2,
-            "maxItems": 2,
+            "minItems": 1,
+            "maxItems": 64,
             "uniqueItems": true
           },
           "members": {
@@ -1296,8 +1301,8 @@
             "items": {
               "$ref": "#/components/schemas/ConversationMember"
             },
-            "minItems": 2,
-            "maxItems": 2
+            "minItems": 1,
+            "maxItems": 64
           },
           "writeAllowed": {
             "type": "boolean"
@@ -1370,6 +1375,24 @@
             "required": [
               "type",
               "postId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "SOCIAL_SESSION"
+              },
+              "sessionId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "sessionId"
             ],
             "additionalProperties": false
           }
