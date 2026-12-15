@@ -23,6 +23,8 @@ export interface GatewayConfig {
   notificationTimeout?: number;
   storageUrl?: string;
   storageTimeout?: number;
+  commerceUrl?: string;
+  commerceTimeout?: number;
   redisUrl?: string;
   identityCacheTtlSeconds?: number;
   rateLimit?: RateLimitConfig;
@@ -107,6 +109,11 @@ export function configuration(): GatewayConfig {
     "STORAGE_SERVICE_URL",
   );
 
+  const commerceUrl = validateHttpOrigin(
+    process.env.COMMERCE_SERVICE_URL || "http://localhost:3003",
+    "COMMERCE_SERVICE_URL",
+  );
+
   const aiTimeout = Number(process.env.AI_UPSTREAM_TIMEOUT_MS || 45000);
   if (!Number.isInteger(aiTimeout) || aiTimeout < 100 || aiTimeout > 60000) {
     throw Error("Invalid AI timeout");
@@ -172,6 +179,8 @@ export function configuration(): GatewayConfig {
     notificationTimeout: upstreamTimeout("NOTIFICATION_UPSTREAM_TIMEOUT_MS", 5000),
     storageUrl,
     storageTimeout: upstreamTimeout("STORAGE_UPSTREAM_TIMEOUT_MS", 15000),
+    commerceUrl,
+    commerceTimeout: upstreamTimeout("COMMERCE_UPSTREAM_TIMEOUT_MS", 5000),
     redisUrl: process.env.REDIS_URL?.trim() || undefined,
     identityCacheTtlSeconds,
     rateLimit: {

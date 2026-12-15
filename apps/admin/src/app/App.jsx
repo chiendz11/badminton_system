@@ -73,6 +73,15 @@ const ForgotPasswordPage = lazy(
 const ResetPasswordPage = lazy(
   () => import("../features/identity/pages/ResetPasswordPage"),
 );
+const PosAndShiftPage = lazy(
+  () => import("../features/commerce/pages/PosAndShiftPage"),
+);
+const InventoryAndCatalogPage = lazy(
+  () => import("../features/commerce/pages/InventoryAndCatalogPage"),
+);
+const CashbookAndProfitPage = lazy(
+  () => import("../features/commerce/pages/CashbookAndProfitPage"),
+);
 
 function ForceChangePasswordRoute() {
   const { admin, loading } = useContext(SessionContext) || {};
@@ -142,6 +151,9 @@ export default function App() {
                   path="/create-fixed-booking"
                   element={<CreateFixedBooking />}
                 />
+                <Route path="/pos" element={<PosAndShiftPage />} />
+                <Route path="/inventory" element={<InventoryAndCatalogPage />} />
+                <Route path="/cashbook" element={<CashbookAndProfitPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

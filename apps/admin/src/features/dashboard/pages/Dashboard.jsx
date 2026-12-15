@@ -19,6 +19,9 @@ import {
   Flag as MdReportProblem,
   ClipboardCheck as MdFactCheck,
   Gavel as MdGavel,
+  ShoppingCart,
+  Package,
+  Wallet,
 } from "lucide-react";
 
 // --- Hàm getFeatureIcon và các hằng số màu sắc (GIỮ NGUYÊN) ---
@@ -40,6 +43,12 @@ const getFeatureIcon = (title) => {
       return <MdFactCheck size={30} />;
     case "Kiểm duyệt đánh giá":
       return <MdGavel size={30} />;
+    case "POS & Giao ca":
+      return <ShoppingCart size={30} />;
+    case "Kho hàng":
+      return <Package size={30} />;
+    case "Sổ quỹ & Lợi nhuận":
+      return <Wallet size={30} />;
     default:
       return <MdOutlineSportsSoccer size={30} />;
   }
@@ -136,6 +145,21 @@ const DashboardAdmin = () => {
         title: "Kiểm duyệt đánh giá",
         path: "/review-moderation",
         roles: ["super_admin"],
+      },
+      {
+        title: "POS & Giao ca",
+        path: "/pos",
+        roles: ["center_manager", "staff"],
+      },
+      {
+        title: "Kho hàng",
+        path: "/inventory",
+        roles: ["center_manager", "super_admin"],
+      },
+      {
+        title: "Sổ quỹ & Lợi nhuận",
+        path: "/cashbook",
+        roles: ["center_manager", "super_admin"],
       },
     ];
 

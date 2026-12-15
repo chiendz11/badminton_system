@@ -2,13 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Badminton Commerce API",
-    "version": "0.1.0-proposed",
-    "description": "PROPOSED provider API, not implemented. Public Gateway routes are recorded as x-gateway-path. Decisions remain subject to ADR review."
+    "version": "1.0.0",
+    "description": "Commerce, POS, Inventory, Shift Handover & Cashbook API for Badminton Manager V2."
   },
   "servers": [
     {
       "url": "http://commerce-service:3003/api/v1",
-      "description": "Proposed provider base URL; no deployed host is claimed."
+      "description": "Commerce service v1"
     }
   ],
   "paths": {
@@ -19,8 +19,8 @@
           "Commerce"
         ],
         "summary": "List products",
-        "description": "PROPOSED — not implemented. Manager assigned center or super_admin.",
-        "x-delivery-status": "proposed",
+        "description": "Manager assigned center or super_admin.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Manager assigned center or super_admin.",
         "responses": {
           "200": {
@@ -85,9 +85,26 @@
               "maximum": 100,
               "default": 20
             }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -102,8 +119,8 @@
           "Commerce"
         ],
         "summary": "Create product",
-        "description": "PROPOSED — not implemented. Authorized manager/admin; authoritative price and unit conversion.",
-        "x-delivery-status": "proposed",
+        "description": "Authorized manager/admin; authoritative price and unit conversion.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Authorized manager/admin; authoritative price and unit conversion.",
         "responses": {
           "201": {
@@ -164,7 +181,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -181,8 +198,8 @@
           "Commerce"
         ],
         "summary": "Read inventory",
-        "description": "PROPOSED — not implemented. Manager assigned center or super_admin.",
-        "x-delivery-status": "proposed",
+        "description": "Manager assigned center or super_admin.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Manager assigned center or super_admin.",
         "responses": {
           "200": {
@@ -258,7 +275,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -275,8 +292,8 @@
           "Commerce"
         ],
         "summary": "Receive stock",
-        "description": "PROPOSED — not implemented. Manager assigned center; validate conversion/cost, balance/movement same transaction.",
-        "x-delivery-status": "proposed",
+        "description": "Manager assigned center; validate conversion/cost, balance/movement same transaction.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Manager assigned center; validate conversion/cost, balance/movement same transaction.",
         "responses": {
           "201": {
@@ -337,7 +354,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -354,8 +371,8 @@
           "Commerce"
         ],
         "summary": "Create POS sale",
-        "description": "PROPOSED — not implemented. Manager assigned center; stock/items/invoice/outbox atomic; server price, insufficient stock 409.",
-        "x-delivery-status": "proposed",
+        "description": "Manager assigned center; stock/items/invoice/outbox atomic; server price, insufficient stock 409.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Manager assigned center; stock/items/invoice/outbox atomic; server price, insufficient stock 409.",
         "responses": {
           "201": {
@@ -416,7 +433,7 @@
             }
           }
         },
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -424,6 +441,133 @@
           }
         ],
         "x-gateway-path": "/api/commerce/sales"
+      },
+      "get": {
+        "operationId": "listSales",
+        "summary": "List POS sales",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff (own shift/center), center_manager of center, or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/sales",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shiftId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
       }
     },
     "/sales/{saleId}": {
@@ -433,8 +577,8 @@
           "Commerce"
         ],
         "summary": "Read sale",
-        "description": "PROPOSED — not implemented. Manager assigned center or super_admin.",
-        "x-delivery-status": "proposed",
+        "description": "Manager assigned center or super_admin.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Manager assigned center or super_admin.",
         "responses": {
           "200": {
@@ -491,7 +635,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -508,8 +652,8 @@
           "Commerce"
         ],
         "summary": "Read invoice",
-        "description": "PROPOSED — not implemented. Manager assigned center or super_admin.",
-        "x-delivery-status": "proposed",
+        "description": "Manager assigned center or super_admin.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Manager assigned center or super_admin.",
         "responses": {
           "200": {
@@ -566,7 +710,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -583,8 +727,8 @@
           "Commerce"
         ],
         "summary": "Read sales report",
-        "description": "PROPOSED — not implemented. Manager assigned center; reporting may lag, not authoritative stock.",
-        "x-delivery-status": "proposed",
+        "description": "Manager assigned center; reporting may lag, not authoritative stock.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Manager assigned center; reporting may lag, not authoritative stock.",
         "responses": {
           "200": {
@@ -659,7 +803,7 @@
             }
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "security": [
           {
@@ -676,8 +820,8 @@
           "Operations"
         ],
         "summary": "Liveness per service",
-        "description": "PROPOSED — not implemented. Private network only; planned for new skeleton services.",
-        "x-delivery-status": "proposed",
+        "description": "Private network only; planned for new skeleton services.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network only; planned for new skeleton services.",
         "responses": {
           "200": {
@@ -726,7 +870,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "servers": [
           {
@@ -743,8 +887,8 @@
           "Operations"
         ],
         "summary": "Readiness per service",
-        "description": "PROPOSED — not implemented. Private network, fail when mandatory store unavailable.",
-        "x-delivery-status": "proposed",
+        "description": "Private network, fail when mandatory store unavailable.",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "Private network, fail when mandatory store unavailable.",
         "responses": {
           "200": {
@@ -793,7 +937,7 @@
             "$ref": "#/components/parameters/XRequestId"
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "servers": [
           {
@@ -811,7 +955,7 @@
         ],
         "summary": "Danh sách hợp đồng thuê bao đối tác B2B SaaS",
         "description": "Super Admin xem toàn bộ hợp đồng trên sàn; Center Manager chỉ xem hợp đồng của cơ sở mình phụ trách.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "super_admin or center_manager.",
         "parameters": [
           {
@@ -905,7 +1049,7 @@
             "BearerAuth": []
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "x-gateway-path": "/api/commerce/partner-contracts"
       },
@@ -916,7 +1060,7 @@
         ],
         "summary": "Tạo hợp đồng thuê bao đối tác B2B SaaS (Super Admin)",
         "description": "Super Admin khởi tạo hợp đồng dịch vụ thuê bao khi onboard trung tâm thể thao mới với kỳ hạn 3/6/12 tháng.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "super_admin only.",
         "parameters": [
           {
@@ -982,7 +1126,7 @@
             "BearerAuth": []
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "x-gateway-path": "/api/commerce/partner-contracts"
       }
@@ -995,7 +1139,7 @@
         ],
         "summary": "Chi tiết hợp đồng thuê bao đối tác",
         "description": "Super Admin hoặc Center Manager liên kết xem thông tin chi tiết hợp đồng.",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "super_admin or center_manager of contract centerId.",
         "parameters": [
           {
@@ -1057,7 +1201,7 @@
             "BearerAuth": []
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "x-gateway-path": "/api/commerce/partner-contracts/{contractId}"
       }
@@ -1070,7 +1214,7 @@
         ],
         "summary": "Cập nhật trạng thái hợp đồng (Gia hạn / Kích hoạt / Tạm ngưng)",
         "description": "Super Admin cập nhật trạng thái hợp đồng thuê bao đối tác (kích hoạt, gia hạn, tạm dừng khi quá hạn thanh toán phí sàn).",
-        "x-delivery-status": "proposed",
+        "x-delivery-status": "implemented",
         "x-owner-policy": "super_admin only.",
         "parameters": [
           {
@@ -1145,9 +1289,965 @@
             "BearerAuth": []
           }
         ],
-        "x-implementation-status": "proposed",
+        "x-implementation-status": "implemented",
         "x-owner": "Người 4",
         "x-gateway-path": "/api/commerce/partner-contracts/{contractId}/status"
+      }
+    },
+    "/products/{productId}": {
+      "patch": {
+        "operationId": "updateProduct",
+        "summary": "Update product",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "center_manager or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/products/{productId}",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/stock-adjustments": {
+      "post": {
+        "operationId": "adjustStock",
+        "summary": "Adjust inventory stock",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "center_manager of center or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/stock-adjustments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockAdjustmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockMovement"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/stock-movements": {
+      "get": {
+        "operationId": "listStockMovements",
+        "summary": "List stock movements for a center",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff, center_manager of center, or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/stock-movements",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockMovementPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/shifts": {
+      "get": {
+        "operationId": "listShifts",
+        "summary": "List shift handovers",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff (1 center), center_manager of centers, or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/shifts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "centerIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "CLOSED"
+              ]
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/shifts/current": {
+      "get": {
+        "operationId": "getCurrentShift",
+        "summary": "Get open shift for center",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff or center_manager of center, or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/shifts/current",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentShiftResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/shifts/open": {
+      "post": {
+        "operationId": "openShift",
+        "summary": "Open cash shift",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff or center_manager of center",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/shifts/open",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftOpenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shift"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/shifts/{shiftId}/close": {
+      "post": {
+        "operationId": "closeShift",
+        "summary": "Close cash shift and calculate discrepancy",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff or center_manager of center",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/shifts/{shiftId}/close",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "shiftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftCloseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shift"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/cash-vouchers": {
+      "get": {
+        "operationId": "listCashVouchers",
+        "summary": "List cashbook vouchers",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff (shift scope only), center_manager of centers, or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/cash-vouchers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "centerIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shiftId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SHIFT",
+                "OPERATING"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IN",
+                "OUT"
+              ]
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashVoucherPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCashVoucher",
+        "summary": "Create cash voucher (shift or operating)",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "staff (SHIFT only) or center_manager (SHIFT & OPERATING)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/cash-vouchers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashVoucherCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashVoucher"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/reports/profit": {
+      "get": {
+        "operationId": "profitReport",
+        "summary": "Multi-branch profit and cashbook summary",
+        "tags": [
+          "Commerce"
+        ],
+        "x-delivery-status": "implemented",
+        "x-implementation-status": "implemented",
+        "x-owner": "Người 4",
+        "x-owner-policy": "center_manager of centers or super_admin",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-gateway-path": "/api/commerce/reports/profit",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          },
+          {
+            "name": "centerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "centerIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfitReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
       }
     }
   },
@@ -1213,6 +2313,13 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "lowStockThreshold": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -1263,6 +2370,13 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "lowStockThreshold": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -1315,6 +2429,27 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unitSell": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lowStockThreshold": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
           }
         },
         "required": [
@@ -1482,6 +2617,44 @@
               "additionalProperties": false
             },
             "minItems": 1
+          },
+          "bookingId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "EXTERNAL_REFERENCE"
+            ]
+          },
+          "courtCashAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1532,6 +2705,23 @@
               "CASH",
               "EXTERNAL_REFERENCE"
             ]
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "courtCashAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -1788,6 +2978,689 @@
           "nextCursor"
         ],
         "additionalProperties": false
+      },
+      "ProductCategory": {
+        "type": "string",
+        "enum": [
+          "DRINK",
+          "SHUTTLECOCK",
+          "RACKET_RENTAL",
+          "STRINGING",
+          "OTHER"
+        ]
+      },
+      "ProductUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 128
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unitSell": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "unitImportQuantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "lowStockThreshold": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "SalePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sale"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "StockAdjustmentRequest": {
+        "type": "object",
+        "properties": {
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deltaQuantity": {
+            "type": "integer",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "centerId",
+          "productId",
+          "deltaQuantity",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "StockMovement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "saleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "movementType": {
+            "type": "string",
+            "enum": [
+              "RECEIPT",
+              "SALE",
+              "ADJUSTMENT"
+            ]
+          },
+          "quantityChange": {
+            "type": "integer"
+          },
+          "balanceAfter": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "centerId",
+          "movementType",
+          "quantityChange",
+          "balanceAfter",
+          "createdBy",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "StockMovementPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockMovement"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "Shift": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "staffId": {
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED"
+            ]
+          },
+          "openingCash": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "cashSales": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "courtCashIn": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "manualCashIn": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "manualCashOut": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "expectedCash": {
+            "type": "integer",
+            "maximum": 9007199254740991
+          },
+          "actualCash": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "discrepancy": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "centerId",
+          "staffId",
+          "staffName",
+          "status",
+          "openingCash",
+          "cashSales",
+          "courtCashIn",
+          "manualCashIn",
+          "manualCashOut",
+          "expectedCash",
+          "actualCash",
+          "discrepancy",
+          "openedAt",
+          "closedAt"
+        ],
+        "additionalProperties": false
+      },
+      "CurrentShiftResponse": {
+        "type": "object",
+        "properties": {
+          "shift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Shift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "shift"
+        ],
+        "additionalProperties": false
+      },
+      "ShiftPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shift"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "ShiftOpenRequest": {
+        "type": "object",
+        "properties": {
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "openingCash": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "centerId",
+          "openingCash"
+        ],
+        "additionalProperties": false
+      },
+      "ShiftCloseRequest": {
+        "type": "object",
+        "properties": {
+          "actualCash": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "actualCash"
+        ],
+        "additionalProperties": false
+      },
+      "CashVoucher": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "IN",
+              "OUT"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SHIFT",
+              "OPERATING"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "centerId",
+          "shiftId",
+          "type",
+          "scope",
+          "amount",
+          "category",
+          "createdBy",
+          "createdByName",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "CashVoucherCreate": {
+        "type": "object",
+        "properties": {
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "IN",
+              "OUT"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SHIFT",
+              "OPERATING"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "centerId",
+          "type",
+          "scope",
+          "amount",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "CashVoucherPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashVoucher"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "BranchProfitSummary": {
+        "type": "object",
+        "properties": {
+          "centerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "posSalesRevenue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "posCashSales": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "posExternalSales": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "saleCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stockReceiptsCost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shiftCashIn": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shiftCashOut": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "operatingCashIn": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "operatingCashOut": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "netOperatingProfit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "centerId",
+          "posSalesRevenue",
+          "posCashSales",
+          "posExternalSales",
+          "saleCount",
+          "stockReceiptsCost",
+          "shiftCashIn",
+          "shiftCashOut",
+          "operatingCashIn",
+          "operatingCashOut",
+          "netOperatingProfit"
+        ],
+        "additionalProperties": false
+      },
+      "ProfitReport": {
+        "type": "object",
+        "properties": {
+          "fromDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "VND"
+            ]
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "posSalesRevenue": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "posCashSales": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "posExternalSales": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "saleCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "stockReceiptsCost": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "shiftCashIn": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "shiftCashOut": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "operatingCashIn": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "operatingCashOut": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "netOperatingProfit": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "posSalesRevenue",
+              "posCashSales",
+              "posExternalSales",
+              "saleCount",
+              "stockReceiptsCost",
+              "shiftCashIn",
+              "shiftCashOut",
+              "operatingCashIn",
+              "operatingCashOut",
+              "netOperatingProfit"
+            ],
+            "additionalProperties": false
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchProfitSummary"
+            }
+          }
+        },
+        "required": [
+          "fromDate",
+          "toDate",
+          "currency",
+          "totals",
+          "branches"
+        ],
+        "additionalProperties": false
       }
     },
     "responses": {
@@ -1896,5 +3769,5 @@
     }
   },
   "x-owner": "Người 4",
-  "x-implementation-status": "proposed"
+  "x-implementation-status": "implemented"
 }

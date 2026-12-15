@@ -27,6 +27,7 @@ import { notificationRoutes } from "./routes/notification.route";
 import { passPaymentRoutes, payosWebhookRoute } from "./routes/pass-payment.route";
 import { socialRoutes } from "./routes/social.route";
 import { storageRoutes } from "./routes/storage.route";
+import { commerceRoutes } from "./routes/commerce.route";
 import type { Upstream } from "./routes/upstream-proxy";
 import { BookingAdapter } from "./modules/booking/booking-adapter";
 import { CenterAdapter } from "./modules/centers/center-adapter";
@@ -147,6 +148,15 @@ export function createApp(
       name: "Storage Service",
       origin: config.storageUrl || "http://localhost:3007",
       timeout: config.storageTimeout || 15000,
+      transport,
+    }),
+  );
+  app.use(
+    "/api/commerce",
+    commerceRoutes({
+      name: "Commerce Service",
+      origin: config.commerceUrl || "http://localhost:3003",
+      timeout: config.commerceTimeout || 5000,
       transport,
     }),
   );

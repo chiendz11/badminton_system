@@ -40,11 +40,22 @@
       "GatewayError": {
         "type": "object",
         "description": "Error body produced by the gateway itself; provider error bodies are relayed unchanged.",
-        "required": ["message", "requestId"],
+        "required": [
+          "message",
+          "requestId"
+        ],
         "additionalProperties": false,
         "properties": {
-          "message": { "type": "string", "minLength": 1 },
-          "requestId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$" }
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
         }
       }
     }
@@ -411,6 +422,9 @@
           "200": {
             "description": "Validated AI response"
           },
+          "201": {
+            "description": "Conversation created"
+          },
           "401": {
             "description": "JWT required"
           },
@@ -425,9 +439,6 @@
           },
           "504": {
             "description": "AI timeout; retry same client_message_id"
-          },
-          "201": {
-            "description": "Conversation created"
           }
         },
         "x-implementation-status": "implemented"
@@ -1116,6 +1127,42 @@
     },
     "/api/booking/bookings/{bookingId}/pass-eligibility": {
       "$ref": "../booking/openapi.json#/paths/~1bookings~1{bookingId}~1pass-eligibility"
+    },
+    "/api/commerce/products/{productId}": {
+      "$ref": "../commerce/openapi.json#/paths/~1products~1{productId}"
+    },
+    "/api/commerce/stock-adjustments": {
+      "$ref": "../commerce/openapi.json#/paths/~1stock-adjustments"
+    },
+    "/api/commerce/stock-movements": {
+      "$ref": "../commerce/openapi.json#/paths/~1stock-movements"
+    },
+    "/api/commerce/shifts": {
+      "$ref": "../commerce/openapi.json#/paths/~1shifts"
+    },
+    "/api/commerce/shifts/current": {
+      "$ref": "../commerce/openapi.json#/paths/~1shifts~1current"
+    },
+    "/api/commerce/shifts/open": {
+      "$ref": "../commerce/openapi.json#/paths/~1shifts~1open"
+    },
+    "/api/commerce/shifts/{shiftId}/close": {
+      "$ref": "../commerce/openapi.json#/paths/~1shifts~1{shiftId}~1close"
+    },
+    "/api/commerce/cash-vouchers": {
+      "$ref": "../commerce/openapi.json#/paths/~1cash-vouchers"
+    },
+    "/api/commerce/reports/profit": {
+      "$ref": "../commerce/openapi.json#/paths/~1reports~1profit"
+    },
+    "/api/commerce/partner-contracts": {
+      "$ref": "../commerce/openapi.json#/paths/~1partner-contracts"
+    },
+    "/api/commerce/partner-contracts/{contractId}": {
+      "$ref": "../commerce/openapi.json#/paths/~1partner-contracts~1{contractId}"
+    },
+    "/api/commerce/partner-contracts/{contractId}/status": {
+      "$ref": "../commerce/openapi.json#/paths/~1partner-contracts~1{contractId}~1status"
     }
   },
   "x-owner": "Người 1 phối hợp domain owners",
@@ -1225,37 +1272,37 @@
     "/api/commerce/products": {
       "service": "commerce-service",
       "path": "/products",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/commerce/inventory": {
       "service": "commerce-service",
       "path": "/inventory",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/commerce/stock-receipts": {
       "service": "commerce-service",
       "path": "/stock-receipts",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/commerce/sales": {
       "service": "commerce-service",
       "path": "/sales",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/commerce/sales/{saleId}": {
       "service": "commerce-service",
       "path": "/sales/{saleId}",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/commerce/invoices/{invoiceId}": {
       "service": "commerce-service",
       "path": "/invoices/{invoiceId}",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/commerce/reports/sales": {
       "service": "commerce-service",
       "path": "/reports/sales",
-      "status": "proposed"
+      "status": "implemented"
     },
     "/api/social/friendships": {
       "service": "social-service",
@@ -1410,6 +1457,66 @@
     "/api/booking/bookings/{bookingId}/pass-eligibility": {
       "service": "booking-core",
       "path": "/bookings/{bookingId}/pass-eligibility",
+      "status": "implemented"
+    },
+    "/api/commerce/products/{productId}": {
+      "service": "commerce-service",
+      "path": "/products/{productId}",
+      "status": "implemented"
+    },
+    "/api/commerce/stock-adjustments": {
+      "service": "commerce-service",
+      "path": "/stock-adjustments",
+      "status": "implemented"
+    },
+    "/api/commerce/stock-movements": {
+      "service": "commerce-service",
+      "path": "/stock-movements",
+      "status": "implemented"
+    },
+    "/api/commerce/shifts": {
+      "service": "commerce-service",
+      "path": "/shifts",
+      "status": "implemented"
+    },
+    "/api/commerce/shifts/current": {
+      "service": "commerce-service",
+      "path": "/shifts/current",
+      "status": "implemented"
+    },
+    "/api/commerce/shifts/open": {
+      "service": "commerce-service",
+      "path": "/shifts/open",
+      "status": "implemented"
+    },
+    "/api/commerce/shifts/{shiftId}/close": {
+      "service": "commerce-service",
+      "path": "/shifts/{shiftId}/close",
+      "status": "implemented"
+    },
+    "/api/commerce/cash-vouchers": {
+      "service": "commerce-service",
+      "path": "/cash-vouchers",
+      "status": "implemented"
+    },
+    "/api/commerce/reports/profit": {
+      "service": "commerce-service",
+      "path": "/reports/profit",
+      "status": "implemented"
+    },
+    "/api/commerce/partner-contracts": {
+      "service": "commerce-service",
+      "path": "/partner-contracts",
+      "status": "implemented"
+    },
+    "/api/commerce/partner-contracts/{contractId}": {
+      "service": "commerce-service",
+      "path": "/partner-contracts/{contractId}",
+      "status": "implemented"
+    },
+    "/api/commerce/partner-contracts/{contractId}/status": {
+      "service": "commerce-service",
+      "path": "/partner-contracts/{contractId}/status",
       "status": "implemented"
     }
   }

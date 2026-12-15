@@ -23,6 +23,25 @@
         "endDate": "2027-05-01",
         "monthlyFee": 1500000
       }
+    },
+    {
+      "schema": "ShiftOpenRequest",
+      "value": {
+        "centerId": "a1104000-0000-4000-8000-000000000006",
+        "openingCash": 500000,
+        "note": "Ca sáng"
+      }
+    },
+    {
+      "schema": "CashVoucherCreate",
+      "value": {
+        "centerId": "a1104000-0000-4000-8000-000000000006",
+        "type": "OUT",
+        "scope": "OPERATING",
+        "amount": 5000000,
+        "category": "Tiền thuê mặt bằng",
+        "note": "Tháng 12"
+      }
     }
   ],
   "invalid": [
@@ -48,6 +67,23 @@
         "startDate": "2026-11-01",
         "endDate": "2027-05-01",
         "monthlyFee": -100
+      }
+    },
+    {
+      "schema": "ShiftOpenRequest",
+      "value": {
+        "centerId": "a1104000-0000-4000-8000-000000000006",
+        "openingCash": -100
+      }
+    },
+    {
+      "schema": "CashVoucherCreate",
+      "value": {
+        "centerId": "a1104000-0000-4000-8000-000000000006",
+        "type": "OUT",
+        "scope": "OPERATING",
+        "amount": 0,
+        "category": ""
       }
     }
   ]

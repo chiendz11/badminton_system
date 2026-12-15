@@ -131,6 +131,7 @@ describe("gateway x-upstreams marked implemented are wired to the provider nativ
     "social-service": "http://social:3004",
     "notification-service": "http://notification:3006",
     "storage-service": "http://storage:3007",
+    "commerce-service": "http://commerce:3003",
   };
   const id = "11111111-1111-4111-8111-111111111111";
   const entries = Object.entries(
@@ -143,8 +144,8 @@ describe("gateway x-upstreams marked implemented are wired to the provider nativ
       upstream.status === "implemented" && origins[upstream.service],
   );
 
-  it("covers every Pass/Payment, Social, Notification and Storage public path", () => {
-    expect(entries.length).toBe(29);
+  it("covers every Pass/Payment, Social, Notification, Storage and Commerce public path", () => {
+    expect(entries.length).toBe(48);
   });
 
   it.each(entries)("%s", async (publicPath, upstream) => {
@@ -171,6 +172,7 @@ describe("gateway x-upstreams marked implemented are wired to the provider nativ
           socialUrl: origins["social-service"],
           notificationUrl: origins["notification-service"],
           storageUrl: origins["storage-service"],
+          commerceUrl: origins["commerce-service"],
           identityJwksUrl: jwksUrl,
           issuer: "badminton-identity",
           audience: "badminton-system",
