@@ -1,39 +1,47 @@
-# content-service — skeleton V2
+# content-service
 
-Trạng thái: **folder-only**, chưa có ứng dụng, package, endpoint, database hoặc container chạy được.
+NestJS + MongoDB. Hai nghiệp vụ: **Tin tức / Sự kiện (UC-07)** và **Đánh giá & Khiếu nại (UC-08)**.
+Đặc tả đầy đủ: [docs/services/content-service.md](../../docs/services/content-service.md) ·
+Contract: [contracts/content/openapi.json](../../contracts/content/openapi.json).
 
-DRI: Người 4. Gộp rating_service + new_service thành nội dung review/rating/news.
+## Chạy
 
-## Cây module dự kiến
-
-```text
-content-service/
-  src/review/
-  src/rating/
-  src/news/
-  src/clients/
-  src/common/
-  tests/unit/
-  tests/integration/
+```bash
+pnpm --filter @badminton/auth-contracts build
+cp services/content-service/.env.example services/content-service/.env
+pnpm --filter @badminton/content-service dev        # cổng 3001
 ```
 
-## Boundary và dữ liệu
+Chạy cùng hệ thống: `docker compose up content` (cần `mongo`, `identity`, `api`, `identity-rabbitmq`).
 
-MongoDB riêng; Rating/Review, News. Tham chiếu userId/centerId qua ID hoặc projection, không join database khác.
+## Kiểm thử
 
-API, event và quyền nằm trong [system contract](../../docs/week-5/SYSTEM_CONTRACTS.md), quyết định ở [ADR](../../docs/week-5/adr/README.md) (ADR-001). Dùng tên kebab-case để khớp repo hiện tại; tương ứng tên underscore trong tài liệu kiến trúc.
+```bash
+pnpm --filter @badminton/content-service typecheck
+pnpm --filter @badminton/content-service lint
+pnpm --filter @badminton/content-service test:unit
+pnpm --filter @badminton/content-service test:contract
+pnpm --filter @badminton/content-service test:integration
+```
 
-## Trước khi biến thành service chạy được
+Test không cần MongoDB hay RabbitMQ: repository in-memory dùng **chính các filter Mongo của production**
+(qua `sift`), Booking Core được giả lập, token ký bằng JWKS test. Test contract kiểm tra
+route Nest ↔ OpenAPI và mọi event phát ra ↔ `contracts/events/domain-event.schema.json`.
 
-- Review contract và mô hình dữ liệu; chỉ thêm dependency/package khi bắt đầu triển khai.
-- Thêm config validation, health/live, health/ready, auth/authorization, logging và metrics phù hợp.
-- Viết unit/integration test thực cho invariant của domain; không coi thư mục tests trống là test coverage.
-- Sau khi có ứng dụng và checks riêng, thêm Compose và component CI. Hiện chưa thay đổi hai cấu hình này.
-- Không commit dữ liệu người dùng, `.env`, khóa nhà cung cấp hoặc model weights.
+## Cấu trúc
 
-## Legacy để tham khảo khi triển khai
+```text
+src/
+  news/        UC-07: controller, service, repository, schema, filter hiển thị
+  ratings/     UC-08: đánh giá, báo cáo, kiểm duyệt
+  events/      outbox (Mongo) + relay -> RabbitMQ (exchange badminton.events)
+  clients/     Booking Core qua M2M (quyền sân, điều kiện đánh giá)
+  health/      /health/live, /health/ready, /metrics
+  common/      auth guard, id, phân trang cursor, Idempotency-Key, request-id, filter lỗi
+scripts/       migrate-legacy-news.mongosh.js (dữ liệu cũ)
+```
 
-- [`BM/services/rating_service/src/models/rating.model.js`](https://github.com/chiendz11/Badminton_manager_microservices/blob/484d381e873f513ed4faa4413407502112f4885d/BM/services/rating_service/src/models/rating.model.js)
-- [`BM/services/new_service/src/models/news.model.js`](https://github.com/chiendz11/Badminton_manager_microservices/blob/484d381e873f513ed4faa4413407502112f4885d/BM/services/new_service/src/models/news.model.js)
+## Biến môi trường
 
-Skeleton không sao chép code legacy. [Mapping đầy đủ](../../docs/week-5/architecture/SKELETON_MAPPING.md).
+Xem [.env.example](.env.example). `METRICS_TOKEN` để trống thì `/metrics` trả 404;
+`RABBITMQ_URL` để trống thì event nằm lại trong outbox (không mất, gửi khi có broker).

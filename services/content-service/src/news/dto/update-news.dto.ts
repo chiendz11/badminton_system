@@ -1,45 +1,53 @@
-
+import { Transform } from 'class-transformer';
 import {
-    IsString,
-    IsNotEmpty,
+    IsIn,
     IsOptional,
+    IsString,
     IsUrl,
-    Matches,
-    IsDateString,
+    IsUUID,
+    MaxLength,
+    MinLength,
 } from 'class-validator';
+
+const trim = ({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value;
 
 export class UpdateNewsDto {
     @IsOptional()
+    @Transform(trim)
     @IsString()
-    @IsNotEmpty()
+    @MinLength(1)
+    @MaxLength(250)
     title?: string;
 
     @IsOptional()
+    @Transform(trim)
     @IsString()
-    @IsNotEmpty()
+    @MaxLength(2000)
     summary?: string;
 
     @IsOptional()
     @IsString()
-    image?: string;
+    @MaxLength(20000)
+    body?: string;
 
     @IsOptional()
-    @IsUrl({ require_tld: false })
-    url?: string;
+    @IsUUID()
+    imageFileId?: string;
 
     @IsOptional()
+    @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
+    @MaxLength(2048)
+    sourceUrl?: string;
+
+    @IsOptional()
+    @Transform(trim)
     @IsString()
+    @MaxLength(100)
     category?: string;
 
+    /** Chỉ center_manager: gửi duyệt (PENDING_REVIEW) hoặc đưa về nháp (DRAFT). */
     @IsOptional()
-    @IsString()
-    source?: string;
-
-    @IsOptional()
-    @Matches(/^\d{2}\/\d{2}\/\d{4}$/)
-    date?: string;
-
-    @IsOptional()
-    @IsDateString()
-    publishedAt?: string;
+    @IsIn(['DRAFT', 'PENDING_REVIEW'])
+    status?: 'DRAFT' | 'PENDING_REVIEW';
 }

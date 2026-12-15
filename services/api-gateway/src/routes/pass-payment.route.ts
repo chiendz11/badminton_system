@@ -149,6 +149,12 @@ const routes: readonly ProxyRoute[] = [
   },
   {
     method: "POST",
+    path: "/bookings/:bookingId/complete",
+    upstream: (p) => `/api/v1/bookings/${p.bookingId}/complete`,
+    auth: "required",
+  },
+  {
+    method: "POST",
     path: "/bookings/:bookingId/no-show",
     upstream: (p) => `/api/v1/bookings/${p.bookingId}/no-show`,
     auth: "required",

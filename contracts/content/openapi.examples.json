@@ -14,6 +14,43 @@
         "reason": "SPAM",
         "details": "Quảng cáo cờ bạc trái phép trong bình luận"
       }
+    },
+    {
+      "schema": "NewsCreate",
+      "value": {
+        "title": "Giải giao lưu CLB Cầu Giấy",
+        "summary": "Giải đôi nam nữ",
+        "body": "Thể lệ chi tiết...",
+        "centerId": "a1104000-0000-4000-8000-000000000002",
+        "status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "schema": "PublishRequest",
+      "value": {
+        "status": "PUBLISHED"
+      }
+    },
+    {
+      "schema": "PublishRequest",
+      "value": {
+        "status": "REJECTED",
+        "reason": "Thiếu thông tin thể lệ"
+      }
+    },
+    {
+      "schema": "ModerationRequest",
+      "value": {
+        "status": "HIDDEN",
+        "reason": "Nội dung spam quảng cáo"
+      }
+    },
+    {
+      "schema": "NewsPatch",
+      "value": {
+        "title": "Giải giao lưu (cập nhật)",
+        "status": "PENDING_REVIEW"
+      }
     }
   ],
   "invalid": [
@@ -31,6 +68,45 @@
         "reason": "INVALID_REASON",
         "details": "Sai enum lý do"
       }
+    },
+    {
+      "schema": "PublishRequest",
+      "value": {
+        "status": "REJECTED"
+      }
+    },
+    {
+      "schema": "PublishRequest",
+      "value": {
+        "status": "DRAFT",
+        "reason": "x"
+      }
+    },
+    {
+      "schema": "NewsCreate",
+      "value": {
+        "title": "Thiếu body",
+        "summary": "s"
+      }
+    },
+    {
+      "schema": "ModerationRequest",
+      "value": {
+        "status": "HIDDEN"
+      }
+    },
+    {
+      "schema": "NewsCreate",
+      "value": {
+        "title": "Đăng thẳng",
+        "summary": "s",
+        "body": "b",
+        "status": "PUBLISHED"
+      }
+    },
+    {
+      "schema": "NewsPatch",
+      "value": {}
     }
   ]
 }

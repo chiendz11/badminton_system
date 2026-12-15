@@ -18,6 +18,7 @@ import {
   updateAdCampaign,
   type AdCampaignPlacement,
 } from "../api/b2bAndDisputes";
+import { listNews } from "../../content/api/content.api.js";
 
 function vnd(amount: number): string {
   return `${amount.toLocaleString("vi-VN")} đ`;
@@ -34,6 +35,7 @@ export default function B2bRevenueAndAdsPage() {
   const [partnerName, setPartnerName] = useState("");
   const [partnerContact, setPartnerContact] = useState("");
   const [title, setTitle] = useState("");
+  const [contentNewsId, setContentNewsId] = useState("");
   const [summary, setSummary] = useState("");
   const [targetUrl, setTargetUrl] = useState("");
   const [placement, setPlacement] =
@@ -58,6 +60,20 @@ export default function B2bRevenueAndAdsPage() {
     queryFn: listAdCampaigns,
   });
 
+  const publishedNewsQuery = useQuery({
+    queryKey: ["admin", "published-news-options"],
+    enabled: isSuperAdmin && createOpen,
+    retry: false,
+    queryFn: async () => {
+      try {
+        const page = await listNews({ status: "PUBLISHED", limit: 50 });
+        return Array.isArray(page?.items) ? page.items : [];
+      } catch {
+        return [];
+      }
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: createAdCampaign,
     onSuccess: () => {
@@ -66,6 +82,7 @@ export default function B2bRevenueAndAdsPage() {
       setCreateOpen(false);
       setPartnerName("");
       setTitle("");
+      setContentNewsId("");
       setSummary("");
       setTargetUrl("");
       toast.success("Đã tạo chiến dịch PR/Quảng cáo mới.");
@@ -112,6 +129,7 @@ export default function B2bRevenueAndAdsPage() {
     createMutation.mutate({
       partnerName: partnerName.trim(),
       ...(partnerContact.trim() ? { partnerContact: partnerContact.trim() } : {}),
+      ...(contentNewsId ? { contentNewsId } : {}),
       title: title.trim(),
       ...(summary.trim() ? { summary: summary.trim() } : {}),
       ...(targetUrl.trim() ? { targetUrl: targetUrl.trim() } : {}),
@@ -334,6 +352,31 @@ export default function B2bRevenueAndAdsPage() {
               onChange={(e) => setPartnerName(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
+            <select
+              aria-label="Gắn bài viết tin tức/giải đấu (tùy chọn)"
+              value={contentNewsId}
+              onChange={(e) => {
+                const newsId = e.target.value;
+                setContentNewsId(newsId);
+                const matched = (publishedNewsQuery.data ?? []).find(
+                  (n: { id: string; title?: string; summary?: string }) => n.id === newsId,
+                );
+                if (matched) {
+                  if (!title.trim() && matched.title) setTitle(matched.title);
+                  if (!summary.trim() && matched.summary) setSummary(matched.summary);
+                }
+              }}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="">-- Gắn bài Tin tức/Sự kiện đã duyệt (tùy chọn) --</option>
+              {(publishedNewsQuery.data ?? []).map(
+                (n: { id: string; title: string }) => (
+                  <option key={n.id} value={n.id}>
+                    {n.title}
+                  </option>
+                ),
+              )}
+            </select>
             <input
               required
               placeholder="Tiêu đề chiến dịch PR *"

@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import "../../../shared/styles/centerDetailModal.css";
 import { getCenterInfoByIdGQL } from "../api/center_service/grahql/center.api.js"; // API V2 GraphQL
+import CenterReviews from "../../content/ui/CenterReviews.jsx";
 import AppIcon from "../../../shared/ui/AppIcon.tsx";
-import CenterReviewsSection from "../../trust/components/CenterReviewsSection";
 
 const CenterDetailModal = ({ center, isOpen, onClose }) => {
   const modalRef = useRef(null);
@@ -232,7 +232,9 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
             </div>
           </div>
 
-          <CenterReviewsSection centerId={centerDetails._id || center._id} />
+          {Boolean(centerDetails._id || center?._id) && (
+            <CenterReviews centerId={centerDetails._id || center._id} />
+          )}
         </div>
 
         <div className="modal-footer">

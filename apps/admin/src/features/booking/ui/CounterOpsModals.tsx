@@ -20,6 +20,7 @@ import {
   approveBookingPayment,
   cancelCourtBlock,
   checkInBooking,
+  completeBooking,
   createCounterBooking,
   createCourtBlock,
   fetchCenterPaymentConfig,
@@ -1042,8 +1043,26 @@ export function BookingActionControls({
         </div>
       )}
 
-      {(status === "confirmed" || status === "checked_in") &&
-        bill.paymentStatus === "UNPAID" && (
+        {(status === "confirmed" || status === "checked_in") &&
+          bill.paymentStatus === "PAID" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void runAction(
+                  () => completeBooking(bill.bookingId),
+                  "Đã chốt hoàn thành ca chơi (COMPLETED)",
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 cursor-pointer"
+            >
+              <CheckCircle2 size={14} />
+              <span>Đã chơi xong</span>
+            </button>
+          )}
+
+        {(status === "confirmed" || status === "checked_in") &&
+          bill.paymentStatus === "UNPAID" && (
           <button
             type="button"
             disabled={busy}

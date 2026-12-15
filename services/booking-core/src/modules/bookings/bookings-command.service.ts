@@ -1,6 +1,7 @@
 import type { Actor } from "@badminton/auth-contracts";
 import { discountedQuote } from "@badminton/booking-contracts";
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   GoneException,
@@ -582,6 +583,58 @@ export class BookingsCommandService {
           actorUserId: actor.userId,
           actorRole: actor.role,
           ...(data.note?.trim() ? { reason: data.note.trim() } : {}),
+        },
+      });
+      return bookingView(updated);
+    });
+  }
+
+  /** Alobo "Đã chơi xong": đánh dấu đơn đã hoàn thành sau khi thanh toán. */
+  async completeBooking(actor: Actor, bookingId: string) {
+    const initial = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { reservation: { include: { center: true } } },
+    });
+    if (!initial) throw new NotFoundException("Không tìm thấy booking");
+    assertCenterStaffOrManager(actor, initial.reservation.center);
+
+    return this.transactions.run("complete_booking", async (tx) => {
+      await this.transactions.lock(tx, initial.reservation.centerId);
+      const booking = await tx.booking.findUniqueOrThrow({
+        where: { id: bookingId },
+        include: { reservation: { include: { center: true } } },
+      });
+      assertCenterStaffOrManager(actor, booking.reservation.center);
+      if (booking.status === "COMPLETED") {
+        throw new ConflictException("Ca chơi này đã được đánh dấu hoàn thành trước đó");
+      }
+      if (booking.status !== "CONFIRMED" && booking.status !== "CHECKED_IN") {
+        throw new ConflictException(
+          "Chỉ có thể hoàn thành booking đã xác nhận hoặc đã check-in",
+        );
+      }
+      if (booking.paymentStatus !== "PAID") {
+        throw new BadRequestException(
+          "Đơn đặt sân cần được thanh toán trước khi chốt hoàn thành",
+        );
+      }
+      const now = this.clock.now();
+      const updated = await tx.booking.update({
+        where: { id: bookingId },
+        data: {
+          status: "COMPLETED",
+          checkedInAt: booking.checkedInAt ?? now,
+          checkedInBy: booking.checkedInBy ?? actor.userId,
+        },
+        include: { reservation: { include: { center: true } } },
+      });
+      await tx.bookingAuditLog.create({
+        data: {
+          centerId: booking.reservation.centerId,
+          bookingId,
+          action: "BOOKING_COMPLETED",
+          actorUserId: actor.userId,
+          actorRole: actor.role,
         },
       });
       return bookingView(updated);

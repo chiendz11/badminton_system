@@ -158,6 +158,13 @@ export async function checkInBooking(bookingId: string, note?: string) {
   return data;
 }
 
+export async function completeBooking(bookingId: string) {
+  const { data } = await axiosInstance.post(
+    `/api/booking/bookings/${encodeURIComponent(bookingId)}/complete`,
+  );
+  return data;
+}
+
 export async function markBookingNoShow(bookingId: string) {
   const { data } = await axiosInstance.post(
     `/api/booking/bookings/${encodeURIComponent(bookingId)}/no-show`,

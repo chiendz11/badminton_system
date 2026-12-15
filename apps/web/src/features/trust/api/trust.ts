@@ -69,12 +69,21 @@ export async function fetchCenterReviews(
 }
 
 export async function submitBookingReview(
+  centerId: string,
   bookingId: string,
   payload: { rating: number; comment?: string },
 ): Promise<CenterReviewItem> {
+  const key =
+    globalThis.crypto?.randomUUID?.() ??
+    `web-rev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const { data } = await http.post<CenterReviewItem>(
-    `/api/booking/bookings/${bookingId}/review`,
-    payload,
+    `/api/content/centers/${encodeURIComponent(centerId)}/reviews`,
+    {
+      bookingId,
+      stars: payload.rating,
+      comment: payload.comment?.trim() || "",
+    },
+    { headers: { "Idempotency-Key": key } },
   );
   return data;
 }

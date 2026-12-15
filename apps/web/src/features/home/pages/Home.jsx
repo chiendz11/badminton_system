@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import HowItWorks from "../ui/HowItWorks.jsx";
 import HeroBanner from "../ui/HeroBanner.jsx";
+import NewsSection from "../../content/ui/NewsSection.jsx";
 import AdCampaignBanner from "../../trust/components/AdCampaignBanner";
 
 const Home = () => {
@@ -80,6 +81,8 @@ const Home = () => {
           </div>
         </div>
       </div>
+
+      <NewsSection />
 
       <HowItWorks />
     </>

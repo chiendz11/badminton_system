@@ -139,6 +139,8 @@ components:
     database: none
     depends_on:
       - auth_contracts
+      - content_api
+      - events
     docker: true
     enabled: true
   # Integration tests start Mongo/RabbitMQ (and Mailpit for notification) with Testcontainers.

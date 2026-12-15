@@ -112,6 +112,10 @@ export class BookingsController {
   ) {
     return this.commands.checkIn(req.actor, id, data);
   }
+  @Post(":id/complete")
+  complete(@Req() req: AuthRequest, @Param("id", uuid) id: string) {
+    return this.commands.completeBooking(req.actor, id);
+  }
   @Post(":id/no-show")
   noShow(@Req() req: AuthRequest, @Param("id", uuid) id: string) {
     return this.commands.markNoShow(req.actor, id);

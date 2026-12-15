@@ -98,6 +98,7 @@ export async function listAdCampaigns(): Promise<{
 export async function createAdCampaign(input: {
   partnerName: string;
   partnerContact?: string;
+  contentNewsId?: string;
   title: string;
   summary?: string;
   targetUrl?: string;

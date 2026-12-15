@@ -121,6 +121,7 @@ describe("Wave 2B Web UI: Forgot/Reset Password, PR Banner, Review & Dispute Mod
     render(
       <BookingReviewModal
         bookingId="booking-1"
+        centerId="center-1"
         centerName="Sân A"
         onClose={vi.fn()}
         onSubmitted={onReviewDone}
@@ -145,7 +146,7 @@ describe("Wave 2B Web UI: Forgot/Reset Password, PR Banner, Review & Dispute Mod
     fireEvent.click(screen.getByRole("button", { name: /Gửi khiếu nại/i }));
 
     await waitFor(() => {
-      expect(calls.some((c) => c.url === "/api/booking/bookings/booking-1/review")).toBe(true);
+      expect(calls.some((c) => c.url === "/api/content/centers/center-1/reviews")).toBe(true);
       expect(calls.some((c) => c.url === "/api/booking/disputes")).toBe(true);
     });
   });

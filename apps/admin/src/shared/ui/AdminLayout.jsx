@@ -32,6 +32,10 @@ const STAFF_BLOCKED_PREFIXES = [
   "/subscriptions",
   "/b2b-revenue",
   "/disputes",
+  "/news-proposals",
+  "/review-reports",
+  "/news-approval",
+  "/review-moderation",
 ];
 
 function navLinkClass(active) {

@@ -1940,6 +1940,26 @@
         }
       }
     },
+    "/bookings/{id}/complete": {
+      "post": {
+        "operationId": "completeBooking",
+        "summary": "Đánh dấu đơn đặt sân Đã chơi xong (COMPLETED)",
+        "x-implementation-status": "implemented",
+        "x-gateway-path": "/api/booking/bookings/{bookingId}/complete",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Hoàn thành đơn thành công" },
+          "400": { "$ref": "#/components/responses/Error400" },
+          "401": { "$ref": "#/components/responses/Error401" },
+          "403": { "$ref": "#/components/responses/Error403" },
+          "404": { "$ref": "#/components/responses/Error404" },
+          "409": { "$ref": "#/components/responses/Error409" }
+        }
+      }
+    },
     "/bookings/{id}/no-show": {
       "post": {
         "operationId": "markBookingNoShow",

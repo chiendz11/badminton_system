@@ -9,11 +9,13 @@ import {
 
 export function BookingReviewModal({
   bookingId,
+  centerId,
   centerName,
   onClose,
   onSubmitted,
 }: {
   bookingId: string;
+  centerId: string;
   centerName: string;
   onClose: () => void;
   onSubmitted?: () => void;
@@ -26,7 +28,7 @@ export function BookingReviewModal({
     e.preventDefault();
     setBusy(true);
     try {
-      await submitBookingReview(bookingId, {
+      await submitBookingReview(centerId, bookingId, {
         rating,
         ...(comment.trim() ? { comment: comment.trim() } : {}),
       });

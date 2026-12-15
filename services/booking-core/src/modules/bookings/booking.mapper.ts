@@ -1,6 +1,14 @@
+import { bookingEndsAt, bookingStartsAt } from "../../common/domain/payment";
 import { FullBooking } from "../../infrastructure/database/booking-records";
+
 export function bookingView(booking: FullBooking) {
   const res = booking.reservation;
+  const validDate =
+    typeof res.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(res.date);
+  const startsAt = validDate
+    ? bookingStartsAt(res.date, res.selections)
+    : null;
+  const endsAt = validDate ? bookingEndsAt(res.date, res.selections) : null;
   return {
     id: booking.id,
     reservationId: res.id,
@@ -9,6 +17,8 @@ export function bookingView(booking: FullBooking) {
     userId: booking.ownerUserId,
     userName: booking.ownerUserName,
     date: res.date,
+    ...(startsAt ? { startsAt: startsAt.toISOString() } : {}),
+    ...(endsAt ? { endsAt: endsAt.toISOString() } : {}),
     status: booking.status,
     type: booking.type,
     channel: booking.channel,

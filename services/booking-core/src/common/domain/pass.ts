@@ -29,6 +29,27 @@ export function earliestStartMinute(rawSelections: unknown): number | null {
   return earliest;
 }
 
+/** Latest slot end (minutes from 00:00 VN) across all selections, or null. */
+export function latestEndMinute(rawSelections: unknown): number | null {
+  if (!Array.isArray(rawSelections)) return null;
+  let latest: number | null = null;
+  for (const item of rawSelections as { slots?: unknown }[]) {
+    if (!Array.isArray(item?.slots)) continue;
+    for (const slot of item.slots as unknown[]) {
+      if (
+        typeof slot === "number" &&
+        Number.isInteger(slot) &&
+        slot >= 0 &&
+        slot <= 1380
+      ) {
+        const end = Math.min(1440, slot + 60);
+        latest = latest === null ? end : Math.max(latest, end);
+      }
+    }
+  }
+  return latest;
+}
+
 /**
  * Pass expiry = earliest slot start − 60 minutes, interpreted in
  * Asia/Ho_Chi_Minh (UTC+7, no DST) regardless of the server timezone.

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { slotTime } from "./calendar";
-import { earliestStartMinute } from "./pass";
+import { earliestStartMinute, latestEndMinute } from "./pass";
 
 export const PAYMENT_CURRENCY = "VND";
 export const DEFAULT_PAYMENT_ATTEMPT_TTL_SECONDS = 900;
@@ -54,6 +54,15 @@ export function bookingStartsAt(
   selections: unknown,
 ): Date | null {
   const minute = earliestStartMinute(selections);
+  return minute === null ? null : slotTime(date, minute);
+}
+
+/** End of the latest slot of a booking (Asia/Ho_Chi_Minh), or null. */
+export function bookingEndsAt(
+  date: string,
+  selections: unknown,
+): Date | null {
+  const minute = latestEndMinute(selections);
   return minute === null ? null : slotTime(date, minute);
 }
 

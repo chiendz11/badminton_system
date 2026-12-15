@@ -1,6 +1,45 @@
-
 import { Router } from "express";
 import type { GatewayConfig } from "../configs/environment";
+
+const UUID =
+    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+// ID tài nguyên: UUID (chuẩn mới) hoặc ObjectId 24-hex (dữ liệu cũ)
+const ID = `(?:${UUID}|[0-9a-fA-F]{24})`;
+
+interface ContentRoute {
+    methods: readonly string[];
+    pattern: RegExp;
+}
+
+const route = (methods: readonly string[], path: string): ContentRoute => ({
+    methods,
+    pattern: new RegExp(`^${path}/?$`),
+});
+
+/**
+ * Bảng route công khai của Content Service (khớp contracts/content/openapi.json).
+ * Chỉ cặp (method, path) có trong bảng mới được chuyển tiếp; còn lại rơi xuống 404.
+ */
+export const CONTENT_ROUTES: readonly ContentRoute[] = [
+    route(["GET", "POST"], "/news"),
+    route(["GET", "PATCH", "DELETE"], `/news/${ID}`),
+    route(["PUT"], `/news/${ID}/publication`),
+    route(["GET", "POST"], `/centers/${UUID}/reviews`),
+    route(["GET"], "/reviews"),
+    route(["GET"], "/reviews/reports"),
+    route(["POST"], `/reviews/${ID}/report`),
+    route(["PUT"], `/reviews/${ID}/reply`),
+    route(["PUT"], `/reviews/${ID}/moderation`),
+];
+
+const BODY_METHODS = ["POST", "PATCH", "PUT"];
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,128}$/;
+
+export function isContentRoute(method: string, path: string): boolean {
+    return CONTENT_ROUTES.some(
+        (item) => item.methods.includes(method) && item.pattern.test(path),
+    );
+}
 
 export function contentRoutes(
     config: GatewayConfig,
@@ -9,20 +48,7 @@ export function contentRoutes(
     const router = Router();
 
     router.use("/content", async (req, res, next) => {
-        // Chỉ cho phép các endpoint Rating và News
-        const validPath =
-            /^\/(ratings|news)(\/[a-fA-F0-9]{24})?\/?$/.test(
-                req.path,
-            );
-
-        const allowedMethods = [
-            "GET",
-            "POST",
-            "PATCH",
-            "DELETE",
-        ];
-
-        if (!validPath || !allowedMethods.includes(req.method)) {
+        if (!isContentRoute(req.method, req.path)) {
             return next();
         }
 
@@ -53,7 +79,14 @@ export function contentRoutes(
             headers["X-Request-Id"] = requestId;
         }
 
-        const hasBody = ["POST", "PATCH"].includes(req.method);
+        // Khóa khử trùng lặp (bắt buộc ở review/report/publication/moderation)
+        const idempotencyKey = req.get("idempotency-key");
+
+        if (idempotencyKey && IDEMPOTENCY_KEY.test(idempotencyKey)) {
+            headers["Idempotency-Key"] = idempotencyKey;
+        }
+
+        const hasBody = BODY_METHODS.includes(req.method);
 
         if (hasBody) {
             headers["Content-Type"] = "application/json";

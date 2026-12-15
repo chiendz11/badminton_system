@@ -605,18 +605,26 @@ const HistoryTab = ({
                             </button>
                           )}
 
-                          {["checked_in", "completed"].includes(
-                            (booking.status || "").toLowerCase(),
-                          ) && (
-                            <button
-                              type="button"
-                              className="action-btn-text pass-btn"
-                              title="Đánh giá cụm sân sau check-in"
-                              onClick={() => setReviewTarget(booking)}
-                            >
-                              Đánh giá
-                            </button>
-                          )}
+                          {(() => {
+                            const statusLower = (booking.status || "").toLowerCase();
+                            const endMs = Date.parse(booking.endsAt || booking.startsAt || "");
+                            const eligible =
+                              ["checked_in", "completed"].includes(statusLower) ||
+                              (statusLower === "confirmed" &&
+                                booking.paymentStatus === "PAID" &&
+                                Number.isFinite(endMs) &&
+                                endMs <= Date.now());
+                            return eligible ? (
+                              <button
+                                type="button"
+                                className="action-btn-text pass-btn"
+                                title="Đánh giá cụm sân"
+                                onClick={() => setReviewTarget(booking)}
+                              >
+                                Đánh giá
+                              </button>
+                            ) : null;
+                          })()}
 
                           {(booking.status || "").toLowerCase() !==
                             "cancelled" && (
@@ -768,6 +776,7 @@ const HistoryTab = ({
       {reviewTarget && (
         <BookingReviewModal
           bookingId={reviewTarget.bookingId}
+          centerId={reviewTarget.centerId}
           centerName={reviewTarget.centerName || "Cụm sân"}
           onClose={() => setReviewTarget(null)}
           onSubmitted={fetchBookingHistory}

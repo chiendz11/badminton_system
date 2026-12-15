@@ -40,6 +40,18 @@ const CenterStatus = lazy(
 const CenterManagement = lazy(
   () => import("../features/centers/pages/CenterManagement.jsx"),
 );
+const NewsProposals = lazy(
+  () => import("../features/content/pages/NewsProposals.jsx"),
+);
+const ReviewReports = lazy(
+  () => import("../features/content/pages/ReviewReports.jsx"),
+);
+const NewsApprovalQueue = lazy(
+  () => import("../features/content/pages/NewsApprovalQueue.jsx"),
+);
+const ReviewModeration = lazy(
+  () => import("../features/content/pages/ReviewModeration.jsx"),
+);
 const PartnerApplicationsPage = lazy(
   () => import("../features/partner/pages/PartnerApplicationsPage"),
 );
@@ -118,6 +130,10 @@ export default function App() {
                   element={<B2bRevenueAndAdsPage />}
                 />
                 <Route path="/disputes" element={<DisputesPage />} />
+                <Route path="/news-proposals" element={<NewsProposals />} />
+                <Route path="/review-reports" element={<ReviewReports />} />
+                <Route path="/news-approval" element={<NewsApprovalQueue />} />
+                <Route path="/review-moderation" element={<ReviewModeration />} />
                 <Route
                   path="/social-sessions"
                   element={<SocialSessionsAdminPage />}

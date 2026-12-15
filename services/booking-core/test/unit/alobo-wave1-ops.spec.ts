@@ -610,4 +610,63 @@ describe("Wave 1 PR #3: Alobo payment config, counter ops, court blocks & reconc
       data: { status: "CONFIRMED", paymentStatus: "PAID", paidAt: now },
     });
   });
+
+  test("BookingsCommandService.completeBooking marks PAID booking COMPLETED and exposes startsAt/endsAt", async () => {
+    const currentBooking: any = {
+      id: bookingId,
+      reservationId,
+      ownerUserId: "user-1",
+      ownerUserName: "Khách",
+      status: "CONFIRMED",
+      paymentStatus: "UNPAID",
+      checkedInAt: null,
+      checkedInBy: null,
+      createdAt: now,
+      reservation: {
+        id: reservationId,
+        centerId,
+        date: "2030-01-10",
+        totalPrice: 100000,
+        basePrice: 100000,
+        discountAmount: 0,
+        discountPercent: 0,
+        selections: [{ courtId, courtName: "Sân 1", slots: [1080, 1140], price: 200000 }],
+        center: sampleCenter,
+      },
+    };
+    const tx = {
+      booking: {
+        findUniqueOrThrow: jest.fn(async () => ({ ...currentBooking })),
+        update: jest.fn(async ({ data }: any) => ({ ...currentBooking, ...data })),
+      },
+      bookingAuditLog: { create: jest.fn(async () => ({})) },
+    };
+    const prisma = {
+      booking: { findUnique: jest.fn(async () => ({ ...currentBooking })) },
+    } as any;
+    const service = new BookingsCommandService(
+      prisma,
+      makeTransactions(tx),
+      clock,
+      telemetry,
+      { enqueue: jest.fn(async () => undefined) } as any,
+      { getInTransaction: jest.fn(async () => sampleCenter) } as any,
+      { allocate: jest.fn() } as any,
+    );
+
+    await expect(service.completeBooking(staffActor, bookingId)).rejects.toThrow(
+      "Đơn đặt sân cần được thanh toán trước khi chốt hoàn thành",
+    );
+
+    currentBooking.paymentStatus = "PAID";
+    currentBooking.status = "CHECKED_IN";
+    const completed = await service.completeBooking(staffActor, bookingId);
+    expect(completed.status).toBe("COMPLETED");
+    expect((completed as any).startsAt).toBe(
+      new Date("2030-01-10T18:00:00+07:00").toISOString(),
+    );
+    expect((completed as any).endsAt).toBe(
+      new Date("2030-01-10T20:00:00+07:00").toISOString(),
+    );
+  });
 });
