@@ -105,10 +105,12 @@ jobs:
             exit 1
           fi
 
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "source_sha=${INPUT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "services=${INPUT_SERVICES}" >> "$GITHUB_OUTPUT"
-          echo "verified_on=${INPUT_VERIFIED_ON}" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=${VERSION}"
+            echo "source_sha=${INPUT_SHA}"
+            echo "services=${INPUT_SERVICES}"
+            echo "verified_on=${INPUT_VERIFIED_ON}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Verify candidate images exist on GHCR
         env:
