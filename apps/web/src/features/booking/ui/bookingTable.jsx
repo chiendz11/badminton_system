@@ -1,5 +1,11 @@
 import React from "react";
 
+const formatTick = (val) => {
+  const hour = Math.floor(val);
+  const minute = Math.round((val - hour) * 60);
+  return minute > 0 ? `${hour}h${String(minute).padStart(2, "0")}` : `${hour}h`;
+};
+
 const BookingTable = ({
   courts,
   bookingData,
@@ -9,7 +15,7 @@ const BookingTable = ({
   currentUserId,
 }) => {
   return (
-    <div className="mt-4 bg-green-100 p-2 rounded-md">
+    <div className="mt-4 bg-green-100 p-2 rounded-md overflow-x-auto">
       <table
         className="table-fixed w-full"
         style={{ borderCollapse: "collapse" }}
@@ -41,7 +47,7 @@ const BookingTable = ({
                       transform: "translate(-50%, -50%)",
                     }}
                   >
-                    {times[i]}h
+                    {formatTick(times[i])}
                   </div>
                 </th>
               );
@@ -59,7 +65,7 @@ const BookingTable = ({
                   transform: "translate(-50%, -50%)",
                 }}
               >
-                {times[slotCount]}h
+                {formatTick(times[slotCount])}
               </div>
             </th>
           </tr>

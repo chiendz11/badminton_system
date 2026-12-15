@@ -13,13 +13,15 @@ export class SlotAllocationService {
     tx: Tx,
     reservation: Reservation,
     selections: QuoteSelection[],
+    slotGranularity = 60,
   ) {
+    const step = slotGranularity === 30 ? 30 : 60;
     const rows = selections.flatMap((d) =>
       d.slots.map((slot) => ({
         courtId: d.courtId,
         reservationId: reservation.id,
         startsAt: slotTime(reservation.date, slot),
-        endsAt: slotTime(reservation.date, slot + 60),
+        endsAt: slotTime(reservation.date, slot + step),
       })),
     );
     const overlaps = await tx.slotAllocation.count({

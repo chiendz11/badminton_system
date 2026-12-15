@@ -16,6 +16,7 @@ const CENTER_SUMMARY_FRAGMENT = `
     logoUrl
     imageUrlList # 💡 THÊM: Cần lấy danh sách ảnh để chọn làm ảnh bìa (cover)
     totalCourts
+    slotGranularity
     isActive
     centerManagerId
   }

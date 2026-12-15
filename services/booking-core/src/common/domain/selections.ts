@@ -1,7 +1,9 @@
 import type { Selection } from "@badminton/booking-contracts";
 import { BadRequestException } from "@nestjs/common";
 import { createHash } from "node:crypto";
-export function canonicalSelections(details: Selection[]) {
+export function canonicalSelections(details: Selection[], granularity = 60) {
+  const step = granularity === 30 ? 30 : 60;
+  const maxSlots = Math.floor(1440 / step);
   if (
     !details.length ||
     details.length > 8 ||
@@ -12,14 +14,16 @@ export function canonicalSelections(details: Selection[]) {
     .map((d) => {
       if (
         !d.slots.length ||
-        d.slots.length > 24 ||
+        d.slots.length > maxSlots ||
         new Set(d.slots).size !== d.slots.length ||
         d.slots.some(
-          (s) => !Number.isInteger(s) || s < 0 || s >= 1440 || s % 60,
+          (s) => !Number.isInteger(s) || s < 0 || s >= 1440 || s % step,
         )
       )
         throw new BadRequestException(
-          "Khung giờ phải là giờ tròn, không được trùng",
+          step === 30
+            ? "Khung giờ phải theo bội số 30 phút, không được trùng"
+            : "Khung giờ phải là giờ tròn, không được trùng",
         );
       return {
         courtId: d.courtId.toLowerCase(),

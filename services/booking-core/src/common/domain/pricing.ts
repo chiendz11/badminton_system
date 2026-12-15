@@ -36,14 +36,20 @@ export function validateBands(
       );
   }
 }
-export function slotPrice(bands: PricingBand[], date: string, minute: number) {
+export function slotPrice(
+  bands: PricingBand[],
+  date: string,
+  minute: number,
+  granularity = 60,
+) {
+  const step = granularity === 30 ? 30 : 60;
   const dayType = isWeekend(date) ? "WEEKEND" : "WEEKDAY";
   const band = bands.find(
     (b) =>
       b.dayType === dayType &&
       minute >= b.startMinute &&
-      minute + 60 <= b.endMinute,
+      minute + step <= b.endMinute,
   );
   if (!band) throw new BadRequestException("Khung giờ chưa có giá");
-  return band.pricePerHour;
+  return Math.round((band.pricePerHour * step) / 60);
 }

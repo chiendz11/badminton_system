@@ -168,6 +168,7 @@ model Center {
   isActive Boolean @default(true)
   openMinute Int @default(300)
   closeMinute Int @default(1440)
+  slotGranularity Int @default(60)
   timezone String @default("Asia/Ho_Chi_Minh")
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -179,7 +180,6 @@ model Center {
   subscription CenterSubscription?
   subscriptionInvoices SubscriptionInvoice[]
   adCampaigns AdCampaign[]
-  reviews CenterReview[]
   disputes Dispute[]
   socialSessions SocialSession[]
   @@index([managerId])
@@ -271,7 +271,6 @@ model Booking {
   paymentAttempts PaymentAttempt[]
   passPosts PassPost[]
   passTransfers PassTransfer[]
-  review CenterReview?
   disputes Dispute[]
   socialSession SocialSession?
   @@index([ownerUserId])
@@ -559,24 +558,6 @@ model AdCampaign {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   @@index([isActive,paymentStatus,startsAt,endsAt])
   @@index([paymentStatus,paidAt])
-}
-model CenterReview {
-  id String @id @default(uuid()) @db.Uuid
-  bookingId String @unique @db.Uuid
-  booking Booking @relation(fields:[bookingId],references:[id],onDelete:Cascade)
-  centerId String @db.Uuid
-  center Center @relation(fields:[centerId],references:[id],onDelete:Cascade)
-  userId String
-  userName String
-  rating Int
-  comment String @default("")
-  managerReply String?
-  repliedBy String?
-  repliedAt DateTime? @db.Timestamptz(3)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
-  @@index([centerId,createdAt])
-  @@index([userId,createdAt])
 }
 model Dispute {
   id String @id @default(uuid()) @db.Uuid

@@ -65,6 +65,7 @@ export class CenterAdapter {
       "facilities",
       "googleMapUrl",
       "totalCourts",
+      "slotGranularity",
       "isActive",
       "logoFileId",
       "imageFileIds",

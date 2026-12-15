@@ -4,6 +4,7 @@ import React, {
   useContext,
   useRef,
   useCallback,
+  useMemo,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import DatePicker from "../ui/datepicker.jsx";
@@ -25,21 +26,25 @@ import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
 // --- CONSTANTS & HELPERS ---
 
-const times = [
-  5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-];
-const slotCount = times.length - 1;
+function buildTimes(granularity = 60) {
+  const stepHours = granularity === 30 ? 0.5 : 1;
+  const list = [];
+  for (let m = 5 * 60; m <= 24 * 60; m += granularity === 30 ? 30 : 60) {
+    list.push(m / 60);
+  }
+  return { times: list, slotCount: list.length - 1, stepHours };
+}
 
 function formatSlot(slot) {
   const hour = Math.floor(slot);
-  const minute = (slot - hour) * 60;
-  return `${hour}h${minute === 0 ? "00" : minute}`;
+  const minute = Math.round((slot - hour) * 60);
+  return `${hour}h${String(minute).padStart(2, "0")}`;
 }
 
 // Hàm tính tổng tiền và giảm giá (Client Side Display Only)
-function calculateTotal(slots, userPoints) {
+function calculateTotal(slots, userPoints, stepHours = 1) {
   let totalAmount = slots.reduce((sum, s) => sum + s.price, 0);
-  const totalHours = slots.length;
+  const totalHours = slots.length * stepHours;
 
   let discount = 0;
   if (new Set(slots.map((slot) => slot.courtId)).size >= 2) discount += 0.05; // Ước tính theo số sân như Core; quote thực lấy từ server.
@@ -65,11 +70,12 @@ const isWeekend = (dateString) => {
 
 const parseHour = (timeStr) => {
   if (!timeStr) return 0;
-  return parseInt(timeStr.split(":")[0], 10);
+  const [h, m = "0"] = String(timeStr).split(":");
+  return parseInt(h, 10) + parseInt(m, 10) / 60;
 };
 
-const getPriceLocally = (centerInfo, dateStr, slotVal) => {
-  if (!centerInfo || !centerInfo.pricing) return 50000; // Giá mặc định an toàn
+const getPriceLocally = (centerInfo, dateStr, slotVal, stepHours = 1) => {
+  if (!centerInfo || !centerInfo.pricing) return Math.round(50000 * stepHours); // Giá mặc định an toàn
 
   const type = isWeekend(dateStr) ? "weekend" : "weekday";
   const pricingList = centerInfo.pricing[type] || [];
@@ -81,26 +87,28 @@ const getPriceLocally = (centerInfo, dateStr, slotVal) => {
     return slotVal >= start && slotVal < end;
   });
 
-  return matchedPrice ? matchedPrice.price : 50000;
+  const hourly = matchedPrice ? matchedPrice.price : 50000;
+  return Math.round(hourly * stepHours);
 };
 
 // --- LOGIC HIỂN THỊ (MERGE DATA) ---
 
-// 1. Thêm tham số `courts` vào hàm này
+// 1. Thêm tham số `courts`, `times`, `slotCount` vào hàm này
 function applyDisplayLogic(
   serverMapping,
   selectedSlots,
   selectedDate,
   currentUserId,
   courts,
+  times,
+  slotCount,
 ) {
   // Clone server mapping
   const updatedMapping = JSON.parse(JSON.stringify(serverMapping));
 
   const todayStr = new Date().toLocaleDateString("en-CA");
   const now = new Date();
-  const currentHour = now.getHours();
-  const currentMinute = now.getMinutes();
+  const currentMinuteTotal = now.getHours() * 60 + now.getMinutes();
 
   // 2. KHỞI TẠO MẶC ĐỊNH CHO TẤT CẢ CÁC SÂN
   // Đảm bảo sân nào cũng có mảng dữ liệu, ngay cả khi server chưa trả về booking nào
@@ -132,14 +140,11 @@ function applyDisplayLogic(
   Object.keys(updatedMapping).forEach((courtId) => {
     const arr = updatedMapping[courtId] || Array(slotCount).fill("trống");
     updatedMapping[courtId] = arr.map((status, i) => {
-      const slotHour = times[i];
+      const slotVal = times[i];
 
       // Logic Locked: Chỉ áp dụng nếu ngày chọn là hôm nay
-      if (selectedDate === todayStr) {
-        if (
-          slotHour < currentHour ||
-          (slotHour === currentHour && currentMinute > 0)
-        ) {
+      if (selectedDate === todayStr && slotVal !== undefined) {
+        if (Math.round(slotVal * 60) <= currentMinuteTotal) {
           return "locked";
         }
       }
@@ -204,10 +209,17 @@ const BookingSchedule = () => {
   const [displayMapping, setDisplayMapping] = useState({});
   const [centerInfo, setCenterInfo] = useState(null);
 
+  const slotGranularity = centerInfo?.slotGranularity === 30 ? 30 : 60;
+  const { times, slotCount, stepHours } = useMemo(
+    () => buildTimes(slotGranularity),
+    [slotGranularity],
+  );
+
   // Tính tiền để hiển thị (UX: User thấy ngay giá khi click)
   const { totalHours, totalAmount, originalAmount } = calculateTotal(
     selectedSlots,
     userPoints,
+    stepHours,
   );
 
   const [showModal, setShowModal] = useState(false);
@@ -275,7 +287,7 @@ const BookingSchedule = () => {
     } catch (error) {
       console.error("Lỗi cập nhật trạng thái sân:", error);
     }
-  }, [centerId, selectedDate, courts]);
+  }, [centerId, selectedDate, courts, slotCount]);
 
   useEffect(() => {
     if (courts.length > 0) fetchBookingStatus();
@@ -317,6 +329,8 @@ const BookingSchedule = () => {
           selectedDate,
           userId,
           courts,
+          times,
+          slotCount,
         ),
       );
     };
@@ -324,7 +338,7 @@ const BookingSchedule = () => {
     updateUI();
     const interval = setInterval(updateUI, 60000); // Cập nhật mỗi phút để check giờ locked
     return () => clearInterval(interval);
-  }, [baseMapping, selectedSlots, selectedDate, userId, courts]); // Thêm courts vào dependency
+  }, [baseMapping, selectedSlots, selectedDate, userId, courts, times, slotCount]);
 
   // --- HANDLERS ---
 
@@ -350,10 +364,7 @@ const BookingSchedule = () => {
     const todayStr = new Date().toLocaleDateString("en-CA");
     if (selectedDate === todayStr) {
       const now = new Date();
-      if (
-        slotVal < now.getHours() ||
-        (slotVal === now.getHours() && now.getMinutes() > 0)
-      ) {
+      if (Math.round(slotVal * 60) <= now.getHours() * 60 + now.getMinutes()) {
         return;
       }
     }
@@ -375,7 +386,12 @@ const BookingSchedule = () => {
       setSelectedSlots(newSelectedSlots);
     } else {
       // ✅ GIỮ PRICE Ở ĐÂY để UX tốt (hiển thị tổng tiền)
-      const price = getPriceLocally(centerInfo, selectedDate, slotVal);
+      const price = getPriceLocally(
+        centerInfo,
+        selectedDate,
+        slotVal,
+        stepHours,
+      );
 
       const newSlot = { courtId: courtIdKey, slotVal, price };
       newSelectedSlots.push(newSlot);
@@ -498,6 +514,11 @@ const BookingSchedule = () => {
           setSelectedSlots([]);
           await fetchBookingStatus();
           setShowModal(false);
+        } else if (error.response && error.response.status === 429) {
+          alert(
+            error.response.data?.message ||
+              "Bạn thao tác giữ chỗ quá nhanh. Vui lòng thử lại sau ít phút.",
+          );
         } else {
           alert(
             "Lỗi hệ thống: " +
@@ -528,7 +549,7 @@ const BookingSchedule = () => {
       const sorted = slotsByCourt[cId].sort((a, b) => a - b);
       let group = [sorted[0]];
       for (let i = 1; i < sorted.length; i++) {
-        if (sorted[i] === sorted[i - 1] + 1) {
+        if (Math.abs(sorted[i] - (sorted[i - 1] + stepHours)) < 1e-6) {
           group.push(sorted[i]);
         } else {
           groups.push({ courtId: cId, slots: group });
@@ -544,10 +565,13 @@ const BookingSchedule = () => {
       );
       const courtName = courtObj ? courtObj.name : `Court ${courtId}`;
       return slots.length === 1
-        ? { courtName, timeStr: formatSlot(slots[0]) }
+        ? {
+            courtName,
+            timeStr: `${formatSlot(slots[0])} - ${formatSlot(slots[0] + stepHours)}`,
+          }
         : {
             courtName,
-            timeStr: `${formatSlot(slots[0])} - ${formatSlot(slots[slots.length - 1] + 1)}`,
+            timeStr: `${formatSlot(slots[0])} - ${formatSlot(slots[slots.length - 1] + stepHours)}`,
           };
     });
   }

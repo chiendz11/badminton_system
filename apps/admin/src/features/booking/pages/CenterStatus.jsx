@@ -36,10 +36,14 @@ import {
 } from "../../centers/api/center_service/graphql/center.api.js";
 import { getPendingMapping } from "../api/booking_service/rest/booking.api.js";
 
-const times = [
-  5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-];
-const slotCount = times.length - 1;
+function buildTimes(granularity = 60) {
+  const stepMinutes = granularity === 30 ? 30 : 60;
+  const list = [];
+  for (let m = 5 * 60; m <= 24 * 60; m += stepMinutes) {
+    list.push(m / 60);
+  }
+  return { times: list, slotCount: list.length - 1 };
+}
 
 // Hàm chuẩn hóa ngày (YYYY-MM-DD)
 const getLocalDateString = (date) => {
@@ -50,12 +54,11 @@ const getLocalDateString = (date) => {
 };
 
 // Logic khóa giờ quá khứ
-function applyLockedLogic(mapping, selectedDate, courts) {
+function applyLockedLogic(mapping, selectedDate, courts, times, slotCount) {
   const updatedMapping = JSON.parse(JSON.stringify(mapping));
   const today = new Date();
   const todayStr = getLocalDateString(today);
-  const currentHour = today.getHours();
-  const currentMinute = today.getMinutes();
+  const currentMinuteTotal = today.getHours() * 60 + today.getMinutes();
 
   courts.forEach((court) => {
     // Key của mapping là courtId
@@ -63,12 +66,9 @@ function applyLockedLogic(mapping, selectedDate, courts) {
 
     const arr = updatedMapping[courtId] || Array(slotCount).fill("trống");
     updatedMapping[courtId] = arr.map((slot, i) => {
-      const slotHour = times[i];
-      if (selectedDate === todayStr) {
-        if (
-          slotHour < currentHour ||
-          (slotHour === currentHour && currentMinute > 0)
-        ) {
+      const slotVal = times[i];
+      if (selectedDate === todayStr && slotVal !== undefined) {
+        if (Math.round(slotVal * 60) <= currentMinuteTotal) {
           return "locked";
         }
       }
@@ -92,6 +92,11 @@ const CourtStatusPage = () => {
   // Chi tiết trung tâm & Sân
   const [centerDetail, setCenterDetail] = useState(null);
   const [courts, setCourts] = useState([]);
+  const slotGranularity = centerDetail?.slotGranularity === 30 ? 30 : 60;
+  const { times, slotCount } = useMemo(
+    () => buildTimes(slotGranularity),
+    [slotGranularity],
+  );
 
   const [centerId, setCenterId] = useState("");
   const [bookingData, setBookingData] = useState({});
@@ -224,7 +229,13 @@ const CourtStatusPage = () => {
 
           return {
             dateStr,
-            data: applyLockedLogic(completeMapping, dateStr, courts),
+            data: applyLockedLogic(
+              completeMapping,
+              dateStr,
+              courts,
+              times,
+              slotCount,
+            ),
           };
         } catch (err) {
           console.error(`Error fetching for ${dateStr}:`, err);
@@ -247,7 +258,7 @@ const CourtStatusPage = () => {
     } finally {
       setIsRefreshing(false);
     }
-  }, [centerId, courts, displayDates]);
+  }, [centerId, courts, displayDates, slotCount, times]);
 
   // 4. POLLING
   useEffect(() => {
@@ -353,7 +364,7 @@ const CourtStatusPage = () => {
         </div>
       );
     });
-  }, [displayDates, bookingData, courts, isLoadingCourts]);
+  }, [displayDates, bookingData, courts, isLoadingCourts, times, slotCount]);
 
   if (authLoading || !admin) {
     return (

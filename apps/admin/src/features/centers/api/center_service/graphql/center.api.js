@@ -13,6 +13,7 @@ const CREATE_CENTER_MUTATION = `
     $phone: String!,
     $description: String,
     $totalCourts: Int,
+    $slotGranularity: Int,
     $facilities: [String],
     $googleMapUrl: String,
     $logoFileId: String,
@@ -26,6 +27,7 @@ const CREATE_CENTER_MUTATION = `
       phone: $phone,
       description: $description,
       totalCourts: $totalCourts,
+      slotGranularity: $slotGranularity,
       facilities: $facilities,
       googleMapUrl: $googleMapUrl,
       logoFileId: $logoFileId,
@@ -72,6 +74,7 @@ export const updateCenterGQL = async (centerId, data) => {
     phone: data.phone,
     description: data.description,
     totalCourts: data.totalCourts,
+    slotGranularity: data.slotGranularity,
     facilities: data.facilities,
     googleMapUrl: data.googleMapUrl,
     isActive: data.isActive,
@@ -109,6 +112,7 @@ const CENTER_SUMMARY_FRAGMENT = `
     isActive
     centerManagerId
     totalCourts
+    slotGranularity
 
     # Media
     logoUrl

@@ -1,7 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { BookingAdapter } from "../../src/modules/booking/booking-adapter";
+import { CenterAdapter } from "../../src/modules/centers/center-adapter";
 import {
   calendarDate,
   explicitFixed,
+  hhmm,
   hours,
   pricingBands,
   listQuery,
@@ -63,5 +66,64 @@ describe("legacy adapters", () => {
       "type=FIXED",
     );
     expect(listQuery({ status: "pending" })).toBeNull();
+  });
+  it("supports 30-minute slot granularity in hours, hhmm, BookingAdapter.mapping, and CenterAdapter", async () => {
+    expect(hours([7.5, 7])).toEqual([420, 450]);
+    expect(hhmm(450)).toBe("07:30");
+
+    const core = {
+      call: vi.fn(async (_req: any, path: string) => {
+        if (path.includes("/availability")) {
+          return {
+            slotGranularity: 30,
+            courts: [
+              {
+                id: court,
+                slots: [
+                  { minute: 300, state: "AVAILABLE" },
+                  { minute: 330, state: "BOOKED" },
+                ],
+              },
+            ],
+          };
+        }
+        return {
+          id: center,
+          name: "Center 30",
+          address: "18 Duy Tân",
+          phone: "0901234567",
+          description: "",
+          facilities: [],
+          googleMapUrl: null,
+          isActive: true,
+          managerId: "mgr-1",
+          slotGranularity: 30,
+          courts: [{ id: court, name: "Sân 1", surface: "thảm", isActive: true }],
+          pricing: [],
+        };
+      }),
+    } as any;
+
+    const bookingAdapter = new BookingAdapter(core);
+    const mapped = await bookingAdapter.mapping({
+      query: { centerId: center, date: "2030-01-08" },
+    } as any);
+    expect(mapped.slotGranularity).toBe(30);
+    expect(mapped.mapping[court]).toHaveLength(38);
+    expect(mapped.mapping[court][0]).toBe("trống");
+    expect(mapped.mapping[court][1]).toEqual({ status: "đã đặt" });
+
+    const centerAdapter = new CenterAdapter(core);
+    const created = await centerAdapter.create(
+      { actor: { userId: "mgr-1", role: "center_manager" } } as any,
+      { name: "Center 30", address: "18 Duy Tân", phone: "0901234567", slotGranularity: 30 },
+    );
+    expect(created.slotGranularity).toBe(30);
+    expect(core.call).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "/api/v1/centers",
+      "POST",
+      expect.objectContaining({ slotGranularity: 30 }),
+    );
   });
 });

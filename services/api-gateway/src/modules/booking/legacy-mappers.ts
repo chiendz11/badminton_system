@@ -28,13 +28,26 @@ export function plusDays(date: string, days: number) {
 }
 export function hours(value: unknown) {
   return z
-    .array(z.number().int().min(5).max(23))
+    .array(
+      z
+        .number()
+        .finite()
+        .min(5)
+        .max(23.5)
+        .refine(
+          (hour) => Math.round(hour * 60) % 30 === 0,
+          "Khung giờ phải chia hết cho 30 phút",
+        ),
+    )
     .min(1)
-    .max(19)
-    .refine((a) => new Set(a).size === a.length, "Giờ không được trùng")
+    .max(38)
+    .refine(
+      (a) => new Set(a.map((h) => Math.round(h * 60))).size === a.length,
+      "Giờ không được trùng",
+    )
     .parse(value)
-    .sort((a, b) => a - b)
-    .map((hour) => hour * 60);
+    .map((hour) => Math.round(hour * 60))
+    .sort((a, b) => a - b);
 }
 export function time(value: string) {
   const match = /^(\d{2}):(00)$/.exec(value);
@@ -42,7 +55,11 @@ export function time(value: string) {
   return Number(match[1]) * 60;
 }
 export function hhmm(minute: number) {
-  return String(Math.floor(minute / 60)).padStart(2, "0") + ":00";
+  return (
+    String(Math.floor(minute / 60)).padStart(2, "0") +
+    ":" +
+    String(minute % 60).padStart(2, "0")
+  );
 }
 export function pricingBands(pricing: any) {
   return ["weekday", "weekend"].flatMap((day) =>
@@ -66,6 +83,7 @@ export function centerView(center: any) {
     googleMapUrl: center.googleMapUrl,
     isActive: center.isActive,
     centerManagerId: center.managerId,
+    slotGranularity: center.slotGranularity === 30 ? 30 : 60,
     totalCourts: center.courts.filter((court: any) => court.isActive).length,
     logoFileId: center.logoFileId,
     imageFileIds: center.imageFileIds || [],
@@ -101,12 +119,14 @@ export function centerView(center: any) {
   };
 }
 export function bookingView(booking: any) {
+  const step = booking.slotGranularity === 30 ? 30 : 60;
   return {
     _id: booking.id,
     bookingId: booking.id,
     orderId: booking.id.slice(-6).toUpperCase(),
     centerId: booking.centerId,
     center: booking.centerName,
+    slotGranularity: step,
     userId: booking.userId,
     userName: booking.userName,
     startsAt: new Date(
@@ -115,7 +135,7 @@ export function bookingView(booking: any) {
     ).toISOString(),
     endsAt: new Date(
       Date.parse(booking.date + "T00:00:00+07:00") +
-        (Math.max(...booking.selections.flatMap((s: any) => s.slots)) + 60) *
+        (Math.max(...booking.selections.flatMap((s: any) => s.slots)) + step) *
           60000,
     ).toISOString(),
     bookDate: booking.date,
@@ -151,7 +171,7 @@ export function bookingView(booking: any) {
           selection.courtName +
           ": " +
           selection.slots
-            .map((minute: number) => hhmm(minute) + "–" + hhmm(minute + 60))
+            .map((minute: number) => hhmm(minute) + "–" + hhmm(minute + step))
             .join(", "),
       )
       .join("\n"),

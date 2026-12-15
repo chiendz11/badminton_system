@@ -61,8 +61,9 @@ export function bookingStartsAt(
 export function bookingEndsAt(
   date: string,
   selections: unknown,
+  slotGranularity = 60,
 ): Date | null {
-  const minute = latestEndMinute(selections);
+  const minute = latestEndMinute(selections, slotGranularity);
   return minute === null ? null : slotTime(date, minute);
 }
 

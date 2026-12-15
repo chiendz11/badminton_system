@@ -130,8 +130,13 @@ export class BookingsCommandService {
           (s) =>
             s.slots.some(
               (minute) =>
-                slotTime(current.reservation.date, minute + 60) >
-                this.clock.now(),
+                slotTime(
+                  current.reservation.date,
+                  minute +
+                    (current.reservation.center.slotGranularity === 30
+                      ? 30
+                      : 60),
+                ) > this.clock.now(),
             ),
         )
       )
@@ -156,7 +161,7 @@ export class BookingsCommandService {
   async counterBooking(actor: Actor, data: CounterBookingDto, key?: string) {
     const idem = idempotencyKey(key);
     const counterIdemKey = `counter:${idem}`;
-    const details = canonicalSelections(data.selections);
+    const details = canonicalSelections(data.selections, 30);
     const hash = fingerprint({
       centerId: data.centerId,
       channel: data.channel,
@@ -235,7 +240,12 @@ export class BookingsCommandService {
             ...pricing,
           },
         });
-        await this.allocations.allocate(tx, reservation, selections);
+        await this.allocations.allocate(
+          tx,
+          reservation,
+          selections,
+          center.slotGranularity,
+        );
         const paidNow = Boolean(data.payNow);
         const booking = await tx.booking.create({
           data: {
@@ -288,7 +298,12 @@ export class BookingsCommandService {
             ...pricing,
           },
         });
-        await this.allocations.allocate(tx, reservation, selections);
+        await this.allocations.allocate(
+          tx,
+          reservation,
+          selections,
+          center.slotGranularity,
+        );
         const booking = await tx.booking.create({
           data: {
             reservationId: reservation.id,
@@ -332,7 +347,12 @@ export class BookingsCommandService {
           ...pricing,
         },
       });
-      await this.allocations.allocate(tx, reservation, selections);
+      await this.allocations.allocate(
+        tx,
+        reservation,
+        selections,
+        center.slotGranularity,
+      );
       const transferContent = `DATSAN ${reservation.id.slice(0, 8).toUpperCase()}`;
       const payCfg = await tx.centerPaymentConfig.findUnique({
         where: { centerId: data.centerId },
@@ -698,7 +718,7 @@ export class BookingsCommandService {
     if (!initial) throw new NotFoundException("Không tìm thấy booking");
     assertCenterManager(actor, initial.reservation.center);
 
-    const details = canonicalSelections(data.selections);
+    const details = canonicalSelections(data.selections, 30);
     return this.transactions.run("reschedule", async (tx) => {
       await this.transactions.lock(tx, initial.reservation.centerId);
       const center = await this.centers.getInTransaction(
@@ -738,7 +758,12 @@ export class BookingsCommandService {
           selections: newSelections as unknown as Prisma.InputJsonValue,
         },
       });
-      await this.allocations.allocate(tx, updatedReservation, newSelections);
+      await this.allocations.allocate(
+        tx,
+        updatedReservation,
+        newSelections,
+        center.slotGranularity,
+      );
 
       await tx.bookingAuditLog.create({
         data: {

@@ -2,6 +2,8 @@ import type { Actor } from "@badminton/auth-contracts";
 import { discountedQuote } from "@badminton/booking-contracts";
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
@@ -47,17 +49,46 @@ export class ReservationsService {
   }
   async reserve(actor: Actor, data: ReservationDto, key?: string) {
     const idem = idempotencyKey(key),
-      details = canonicalSelections(data.selections),
+      details = canonicalSelections(data.selections, 30),
       hash = fingerprint({
         centerId: data.centerId,
         date: data.date,
         selections: details,
       });
+    const maxActiveHolds = Math.max(
+      1,
+      Number(process.env.RESERVATION_MAX_ACTIVE_HOLDS || 5),
+    );
+    const rawPerCenter = process.env.RESERVATION_MAX_ACTIVE_HOLDS_PER_CENTER;
+    const maxPerCenterHolds =
+      rawPerCenter === undefined ? 3 : Number(rawPerCenter);
+    const abuseWindowMinutes = Math.max(
+      1,
+      Number(process.env.HOLD_ABUSE_WINDOW_MINUTES || 30),
+    );
+    const maxAbandoned = Math.max(
+      1,
+      Number(process.env.HOLD_ABUSE_MAX_ABANDONED || 3),
+    );
+    const cooldownMinutes = Math.max(
+      1,
+      Number(process.env.HOLD_ABUSE_COOLDOWN_MINUTES || 15),
+    );
+    const burstWindowMinutes = Math.max(
+      1,
+      Number(process.env.HOLD_BURST_WINDOW_MINUTES || 10),
+    );
+    const maxBurst = Math.max(
+      1,
+      Number(process.env.HOLD_BURST_MAX_ATTEMPTS || 8),
+    );
+
     const result = await this.transactions.run("reserve", async (tx) => {
       await this.transactions.lock(tx, `actor:${actor.userId}`);
       await this.transactions.lock(tx, `reservation:${actor.userId}:${idem}`);
       await this.transactions.lock(tx, data.centerId);
       await this.transactions.releaseExpired(tx, data.centerId);
+      const now = this.clock.now();
       const existing = await tx.reservation.findUnique({
         where: {
           userId_idempotencyKey: { userId: actor.userId, idempotencyKey: idem },
@@ -75,15 +106,93 @@ export class ReservationsService {
           where: {
             userId: actor.userId,
             status: "HELD",
-            expiresAt: { gt: this.clock.now() },
+            expiresAt: { gt: now },
           },
-        })) >= 5
+        })) >= maxActiveHolds
       )
         throw new ConflictException(
-          "Bạn đã có 5 giữ chỗ đang hoạt động. Hãy xác nhận hoặc bỏ giữ chỗ cũ.",
+          `Bạn đã có ${maxActiveHolds} giữ chỗ đang hoạt động. Hãy xác nhận hoặc bỏ giữ chỗ cũ.`,
         );
+      if (
+        Number.isFinite(maxPerCenterHolds) &&
+        maxPerCenterHolds > 0 &&
+        (await tx.reservation.count({
+          where: {
+            userId: actor.userId,
+            centerId: data.centerId,
+            status: "HELD",
+            expiresAt: { gt: now },
+          },
+        })) >= maxPerCenterHolds
+      )
+        throw new ConflictException(
+          `Bạn đã có tối đa ${maxPerCenterHolds} giữ chỗ đang hoạt động tại cụm sân này. Hãy thanh toán hoặc bỏ giữ chỗ cũ.`,
+        );
+
+      const abuseWindowStart = new Date(
+        now.getTime() - abuseWindowMinutes * 60_000,
+      );
+      const abandoned = await tx.reservation.findMany({
+        where: {
+          userId: actor.userId,
+          status: { in: ["EXPIRED", "CANCELLED"] },
+          createdAt: { gte: abuseWindowStart },
+        },
+        orderBy: { createdAt: "desc" },
+        take: maxAbandoned,
+        select: { createdAt: true },
+      });
+      if (abandoned.length >= maxAbandoned) {
+        const cooldownUntil =
+          abandoned[0].createdAt.getTime() + cooldownMinutes * 60_000;
+        if (now.getTime() < cooldownUntil) {
+          const retryAfterSeconds = Math.max(
+            1,
+            Math.ceil((cooldownUntil - now.getTime()) / 1000),
+          );
+          this.telemetry.event("hold_abuse_blocked", {
+            actorId: actor.userId,
+            centerId: data.centerId,
+            reason: "abandoned_cooldown",
+            retryAfterSeconds,
+          });
+          throw new HttpException(
+            {
+              message: `Tài khoản tạm thời bị hạn chế giữ chỗ do hủy hoặc để hết hạn giữ chỗ quá nhiều lần. Vui lòng thử lại sau ${Math.ceil(retryAfterSeconds / 60)} phút.`,
+              code: "HOLD_ABUSE_COOLDOWN",
+              retryAfterSeconds,
+            },
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        }
+      }
+
+      const burstStart = new Date(now.getTime() - burstWindowMinutes * 60_000);
+      const burstCount = await tx.reservation.count({
+        where: {
+          userId: actor.userId,
+          createdAt: { gte: burstStart },
+        },
+      });
+      if (burstCount >= maxBurst) {
+        this.telemetry.event("hold_abuse_blocked", {
+          actorId: actor.userId,
+          centerId: data.centerId,
+          reason: "burst_limit",
+        });
+        throw new HttpException(
+          {
+            message:
+              "Bạn đang giữ chỗ quá nhanh. Vui lòng chờ vài phút trước khi giữ chỗ mới.",
+            code: "HOLD_BURST_LIMIT",
+            retryAfterSeconds: burstWindowMinutes * 60,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
       const center = await this.centers.getInTransaction(tx, data.centerId),
-        selections = quoteSlots(center, this.clock.now(), data.date, details);
+        selections = quoteSlots(center, now, data.date, details);
       const reservation = await tx.reservation.create({
         data: {
           centerId: data.centerId,
@@ -100,7 +209,7 @@ export class ReservationsService {
           ),
           expiresAt: new Date(
             Math.min(
-              this.clock.now().getTime() +
+              now.getTime() +
                 Number(process.env.RESERVATION_TTL_SECONDS || 300) * 1000,
               ...selections.flatMap((detail) =>
                 detail.slots.map((minute) =>
@@ -111,7 +220,12 @@ export class ReservationsService {
           ),
         },
       });
-      await this.allocations.allocate(tx, reservation, selections);
+      await this.allocations.allocate(
+        tx,
+        reservation,
+        selections,
+        center.slotGranularity,
+      );
       return { reservation, created: true };
     });
     if (result.created)

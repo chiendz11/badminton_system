@@ -8,12 +8,16 @@ export function bookingView(booking: FullBooking) {
   const startsAt = validDate
     ? bookingStartsAt(res.date, res.selections)
     : null;
-  const endsAt = validDate ? bookingEndsAt(res.date, res.selections) : null;
+  const step = res.center.slotGranularity === 30 ? 30 : 60;
+  const endsAt = validDate
+    ? bookingEndsAt(res.date, res.selections, step)
+    : null;
   return {
     id: booking.id,
     reservationId: res.id,
     centerId: res.centerId,
     centerName: res.center.name,
+    slotGranularity: step,
     userId: booking.ownerUserId,
     userName: booking.ownerUserName,
     date: res.date,

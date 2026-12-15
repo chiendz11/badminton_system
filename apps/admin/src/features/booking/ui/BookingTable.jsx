@@ -7,9 +7,15 @@ import React from "react";
  * - Hiển thị đúng màu cho trạng thái "locked" (xám).
  * - Hiển thị tên người đặt cho các trạng thái pending/booked/processing.
  */
+const formatTick = (val) => {
+  const hour = Math.floor(val);
+  const minute = Math.round((val - hour) * 60);
+  return `${hour}:${String(minute).padStart(2, "0")}`;
+};
+
 const BookingTable = ({ courts, bookingData, times, slotCount }) => {
   return (
-    <div className="mt-4 transparent p-2 rounded-md">
+    <div className="mt-4 transparent p-2 rounded-md overflow-x-auto">
       <table
         className="table-fixed w-full"
         style={{ borderCollapse: "collapse" }}
@@ -43,7 +49,7 @@ const BookingTable = ({ courts, bookingData, times, slotCount }) => {
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {startHour}:00
+                    {formatTick(startHour)}
                   </div>
                   {i === slotCount - 1 && (
                     <>
@@ -60,7 +66,7 @@ const BookingTable = ({ courts, bookingData, times, slotCount }) => {
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {endHour}:00
+                        {formatTick(endHour)}
                       </div>
                     </>
                   )}

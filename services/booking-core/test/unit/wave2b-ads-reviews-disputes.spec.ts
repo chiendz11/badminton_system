@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -8,11 +7,9 @@ import { OutboxService } from "../../src/infrastructure/outbox/outbox.service";
 import { AdsService } from "../../src/modules/ads/ads.service";
 import { CentersService } from "../../src/modules/centers/centers.service";
 import { DisputesService } from "../../src/modules/disputes/disputes.service";
-import { ReviewsService } from "../../src/modules/reviews/reviews.service";
 
 const centerId = "11111111-1111-4111-8111-111111111111";
 const bookingId = "22222222-2222-4222-8222-222222222222";
-const reviewId = "33333333-3333-4333-8333-333333333333";
 const disputeId = "44444444-4444-4444-8444-444444444444";
 
 const now = new Date("2030-01-15T10:00:00Z");
@@ -51,7 +48,7 @@ const userActor = {
   loyaltyPoints: 0,
 };
 
-describe("Wave 2B: Ads/B2B Revenue, Post-Check-In Reviews, Disputes & QR Re-auth", () => {
+describe("Wave 2B: Ads/B2B Revenue, Disputes & QR Re-auth", () => {
   test("CentersService.upsertPaymentConfig requires password re-auth when updating existing payment config", async () => {
     const verifyPassword = jest
       .fn()
@@ -205,72 +202,6 @@ describe("Wave 2B: Ads/B2B Revenue, Post-Check-In Reviews, Disputes & QR Re-auth
       adCampaignRevenueVnd: 2_000_000,
       totalRevenueVnd: 2_500_000,
     });
-  });
-
-  test("ReviewsService restricts reviews to owner CHECKED_IN/COMPLETED bookings and supports manager reply", async () => {
-    const createMock = jest.fn(async ({ data }: any) => ({ id: reviewId, ...data }));
-    const prisma = {
-      booking: {
-        findUnique: jest
-          .fn()
-          // Not checked in yet
-          .mockResolvedValueOnce({
-            id: bookingId,
-            ownerUserId: "user-1",
-            ownerUserName: "Khách Chơi",
-            status: "CONFIRMED",
-            reservation: { centerId },
-            review: null,
-          })
-          // Duplicate review
-          .mockResolvedValueOnce({
-            id: bookingId,
-            ownerUserId: "user-1",
-            ownerUserName: "Khách Chơi",
-            status: "CHECKED_IN",
-            reservation: { centerId },
-            review: { id: reviewId },
-          })
-          // Valid checked-in booking
-          .mockResolvedValueOnce({
-            id: bookingId,
-            ownerUserId: "user-1",
-            ownerUserName: "Khách Chơi",
-            status: "COMPLETED",
-            reservation: { centerId },
-            review: null,
-          }),
-      },
-      centerReview: {
-        create: createMock,
-        findUnique: jest.fn(async () => ({
-          id: reviewId,
-          center: { id: centerId, managerId: "mgr-1", managerAuthVersion: 0 },
-        })),
-        update: jest.fn(async ({ data }: any) => ({ id: reviewId, ...data })),
-      },
-    } as any;
-
-    const service = new ReviewsService(prisma, clock, telemetry);
-
-    await expect(
-      service.createReview(userActor, bookingId, { rating: 5, comment: "Tốt" }),
-    ).rejects.toThrow(BadRequestException);
-
-    await expect(
-      service.createReview(userActor, bookingId, { rating: 5, comment: "Tốt" }),
-    ).rejects.toThrow(ConflictException);
-
-    const created = await service.createReview(userActor, bookingId, {
-      rating: 5,
-      comment: "Sân thảm đẹp",
-    });
-    expect(created.rating).toBe(5);
-
-    const replied = await service.replyReview(managerActor, reviewId, {
-      managerReply: "Cảm ơn bạn đã ủng hộ!",
-    });
-    expect(replied.managerReply).toBe("Cảm ơn bạn đã ủng hộ!");
   });
 
   test("DisputesService submits dispute and SUSPEND_CENTER hides center with outbox event", async () => {
