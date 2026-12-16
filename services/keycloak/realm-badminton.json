@@ -308,7 +308,7 @@
       "redirectUris": [
         "https://badminton.local/*",
         "https://web.badminton.local/*",
-        "https://badminton.example.com/*",
+        "https://chienqtdemodeploy.app/*",
         "http://localhost:5173/*",
         "http://localhost:8082/*"
       ],
@@ -330,7 +330,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "https://admin.badminton.local/*",
-        "https://admin.badminton.example.com/*",
+        "https://admin.chienqtdemodeploy.app/*",
         "http://localhost:5174/*",
         "http://localhost:8083/*"
       ],
