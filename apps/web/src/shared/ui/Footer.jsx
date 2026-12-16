@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import "../styles/footer.css";
 import { MessageSquare } from "lucide-react";
@@ -7,8 +7,6 @@ import AppIcon from "./AppIcon.tsx";
 
 const Footer = () => {
   const { openChat } = useChat() || { openChat: () => {} };
-  const [footerScale, setFooterScale] = useState(1);
-  const [footerOpacity, setFooterOpacity] = useState(1);
 
   const scrollToTop = () => {
     window.scrollTo({
@@ -17,62 +15,9 @@ const Footer = () => {
     });
   };
 
-  useEffect(() => {
-    let lastScrollY = window.scrollY;
-    let ticking = false;
-
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          const windowHeight = window.innerHeight;
-          const documentHeight = document.body.offsetHeight;
-          const scrollPosition = currentScrollY + windowHeight;
-          const distanceFromBottom = documentHeight - scrollPosition;
-
-          if (distanceFromBottom <= 300) {
-            setFooterScale(1);
-            setFooterOpacity(1);
-          } else {
-            const maxScrollDistance = 500;
-            const progress = Math.min(
-              (distanceFromBottom - 300) / maxScrollDistance,
-              1,
-            );
-            const newScale = 1 - progress * 0.3;
-            const newOpacity = 1 - progress * 0.5;
-            setFooterScale(Math.max(newScale, 0.7));
-            setFooterOpacity(Math.max(newOpacity, 0.5));
-          }
-
-          lastScrollY = currentScrollY;
-          ticking = false;
-        });
-
-        ticking = true;
-      }
-    };
-
-    const initialScrollPosition = window.scrollY + window.innerHeight;
-    if (initialScrollPosition >= document.body.offsetHeight - 300) {
-      setFooterScale(1);
-      setFooterOpacity(1);
-    }
-
-    window.addEventListener("scroll", handleScroll);
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, []);
-
   return (
     <>
-      <footer
-        className="site-footer"
-        style={{ transform: `scaleY(${footerScale})`, opacity: footerOpacity }}
-      >
+      <footer className="site-footer">
         <div className="container">
           <div className="footer-content">
             <div className="footer-info">
@@ -118,6 +63,12 @@ const Footer = () => {
                 </li>
                 <li>
                   <Link to="/centers">Sân thi đấu</Link>
+                </li>
+                <li>
+                  <Link to="/pass-market">Chợ Pass sân</Link>
+                </li>
+                <li>
+                  <Link to="/social-sessions">Giao lưu / Xé vé</Link>
                 </li>
               </ul>
             </div>

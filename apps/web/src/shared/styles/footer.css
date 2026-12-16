@@ -1,12 +1,8 @@
 .site-footer {
   background-color: #0c8040;
   color: #fff;
-  padding: 60px 0 20px;
+  padding: 56px 0 20px;
   position: relative;
-  transform-origin: bottom;
-  transition:
-    transform 0.6s ease-out,
-    opacity 0.6s ease-out;
   z-index: 10;
 }
 
@@ -25,7 +21,7 @@
   font-size: 32px;
   font-weight: 700;
   margin-bottom: 20px;
-  color: #ff6347;
+  color: #ffffff;
 }
 
 .footer-logo span {

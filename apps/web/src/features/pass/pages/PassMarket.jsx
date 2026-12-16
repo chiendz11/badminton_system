@@ -268,7 +268,7 @@ export default function PassMarket() {
     <div className="flex flex-col min-h-screen bg-gray-50">
       <Header />
 
-      <section className="relative bg-green-900 text-white pt-28 pb-14">
+      <section className="relative bg-green-900 text-white pt-10 pb-14">
         <div className="container mx-auto px-4 text-center">
           <h1 className="text-3xl md:text-4xl font-bold mb-3">Chợ Pass Sân</h1>
           <p className="text-base md:text-lg text-gray-200 mb-5">

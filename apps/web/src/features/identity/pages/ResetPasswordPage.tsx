@@ -49,7 +49,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 pt-24 pb-16 px-4">
+    <main className="min-h-screen bg-slate-50 pt-12 pb-16 px-4">
       <section className="mx-auto max-w-md rounded-3xl bg-white border border-slate-200 shadow-sm p-6 sm:p-8">
         <div className="flex items-center gap-2.5 text-emerald-700 font-bold text-xl mb-2">
           <LockKeyhole size={22} aria-hidden="true" />

@@ -173,7 +173,7 @@ export default function PaymentResult({ variant = "return", redirect }) {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      <main className="container mx-auto px-4 pt-28 pb-12 max-w-xl">
+      <main className="container mx-auto px-4 pt-8 pb-12 max-w-xl">
         {!sessionLoading && !userId ? (
           <LoginRequired message="Đăng nhập để xem kết quả thanh toán." />
         ) : (

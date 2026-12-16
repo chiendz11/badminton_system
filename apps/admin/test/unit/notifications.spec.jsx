@@ -184,7 +184,7 @@ describe("Admin NotificationBell", () => {
       return ok(config, { items: [], nextCursor: null });
     };
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/users"]}>
         <SessionContext.Provider
           value={{
             admin: { userId: "sa-1", role: "super_admin", name: "Admin Tổng" },
@@ -204,6 +204,16 @@ describe("Admin NotificationBell", () => {
     expect(
       screen.getByRole("link", { name: "Quản lý người dùng" }),
     ).toHaveAttribute("href", "/users");
+    expect(
+      screen.getByRole("link", { name: "Quản lý người dùng" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Duyệt tin tức" })).toHaveAttribute(
+      "href",
+      "/news-approval",
+    );
+    expect(
+      screen.getByRole("link", { name: "Kiểm duyệt đánh giá" }),
+    ).toHaveAttribute("href", "/review-moderation");
     expect(screen.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
   });
 });

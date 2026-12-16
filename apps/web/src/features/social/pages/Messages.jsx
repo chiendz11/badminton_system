@@ -525,7 +525,7 @@ export default function Messages() {
     return (
       <>
         <Header />
-        <main className="container mx-auto px-4 pt-28 pb-10">
+        <main className="container mx-auto px-4 pt-6 pb-10">
           <LoginRequired message="Đăng nhập để xem tin nhắn của bạn." />
         </main>
       </>
@@ -543,7 +543,7 @@ export default function Messages() {
     // number of messages; the message list scrolls inside and the composer stays on screen.
     <div data-testid="messages-page" className="h-[100dvh] bg-gray-100 flex flex-col overflow-hidden">
       <Header />
-      <main className="container mx-auto px-0 md:px-4 pt-24 pb-0 md:pb-4 flex-1 min-h-0 flex flex-col">
+      <main className="container mx-auto px-0 md:px-4 pt-6 pb-0 md:pb-4 flex-1 min-h-0 flex flex-col">
         {banner && (
           <div role="alert" className="shrink-0 mx-3 md:mx-0 mb-3 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm p-3 flex justify-between gap-2">
             <span>{banner}</span>

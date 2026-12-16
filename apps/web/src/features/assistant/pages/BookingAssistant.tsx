@@ -286,7 +286,7 @@ export default function BookingAssistant() {
   return (
     <>
       <Header />
-      <main className="max-w-5xl mx-auto p-6 pt-32 space-y-5 text-gray-900">
+      <main className="max-w-5xl mx-auto p-6 pt-8 space-y-5 text-gray-900">
         <div className="flex justify-between items-center">
           <h1 className="text-2xl font-bold text-green-800">Trợ lý đặt sân</h1>
           <button

@@ -55,4 +55,16 @@ describe("upstream customer navigation without excluded flows", () => {
     expect(document.querySelector('a[href="/notifications"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "Tin nhắn" })).toHaveAttribute("href", "/messages");
   });
+  it("highlights the active navigation tab with aria-current=page", () => {
+    render(
+      <MemoryRouter initialEntries={["/social-sessions"]}>
+        <SessionProvider session={null}>
+          <Header />
+        </SessionProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Giao lưu" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Trang Chủ" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Đặt Sân" })).not.toHaveAttribute("aria-current");
+  });
 });

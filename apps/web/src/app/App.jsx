@@ -57,6 +57,16 @@ const SocialSessions = lazy(
   () => import("../features/social-sessions/pages/SocialSessionsPage"),
 );
 
+function PageShell({ children }) {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <div className="flex-1">{children}</div>
+      <Footer />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <EnsureWebQueryClient>
@@ -72,11 +82,9 @@ export default function App() {
             <Route
               path="/"
               element={
-                <>
-                  <Header />
+                <PageShell>
                   <Home />
-                  <Footer />
-                </>
+                </PageShell>
               }
             />
             <Route path="/centers" element={<Centers />} />
@@ -84,17 +92,19 @@ export default function App() {
             <Route path="/my-bookings" element={<MyBookings />} />
             <Route
               path="/profile"
-              element={<Profile />}
+              element={
+                <PageShell>
+                  <Profile />
+                </PageShell>
+              }
             />
             <Route path="/pass-market" element={<PassMarket />} />
             <Route
               path="/social-sessions"
               element={
-                <>
-                  <Header />
+                <PageShell>
                   <SocialSessions />
-                  <Footer />
-                </>
+                </PageShell>
               }
             />
             <Route path="/messages" element={<Messages />} />
@@ -112,11 +122,9 @@ export default function App() {
             <Route
               path="/partner"
               element={
-                <>
-                  <Header />
+                <PageShell>
                   <PartnerRegister />
-                  <Footer />
-                </>
+                </PageShell>
               }
             />
             <Route path="/register" element={<Register />} />
@@ -125,21 +133,17 @@ export default function App() {
             <Route
               path="/forgot-password"
               element={
-                <>
-                  <Header />
+                <PageShell>
                   <ForgotPassword />
-                  <Footer />
-                </>
+                </PageShell>
               }
             />
             <Route
               path="/reset-password"
               element={
-                <>
-                  <Header />
+                <PageShell>
                   <ResetPassword />
-                  <Footer />
-                </>
+                </PageShell>
               }
             />
             <Route path="*" element={<Navigate to="/centers" replace />} />
