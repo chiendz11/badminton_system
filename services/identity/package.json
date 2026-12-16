@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test",
-    "test:unit": "vitest run test/health.spec.ts",
+    "test:unit": "vitest run test/health.spec.ts test/keycloak-mode.spec.ts",
     "test:contract": "vitest run test/contract.spec.ts",
     "test:integration": "vitest run test/auth.spec.ts test/management.spec.ts test/outbox.spec.ts test/oauth.spec.ts",
     "prisma:validate": "prisma validate",

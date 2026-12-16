@@ -89,3 +89,43 @@ async def test_jwks_outage_fails_closed_and_retries_are_bounded():
             await verifier.verify(token())
         assert error.value.status_code == 503
     assert calls == 1
+
+
+async def test_accepts_keycloak_jwks_and_realm_access_claims():
+    from datetime import datetime, timedelta, timezone
+
+    enc_jwk = {**TEST_JWKS["keys"][0], "kid": "enc-key", "use": "enc", "alg": "RSA-OAEP"}
+    keycloak_jwks = {"keys": [enc_jwk, *TEST_JWKS["keys"]]}
+    kc_url = "https://auth.badminton.local/realms/badminton/protocol/openid-connect/certs"
+    settings = config("sqlite+aiosqlite://").model_copy(
+        update={
+            "identity_test_jwks": None,
+            "identity_jwks_url": kc_url,
+            "jwt_issuer": "https://auth.badminton.local/realms/badminton",
+        }
+    )
+
+    def handler(request):
+        assert str(request.url) == kc_url
+        return httpx.Response(200, json=keycloak_jwks)
+
+    from tests.conftest import TEST_KEY
+
+    kc_token = jwt.encode(
+        {
+            "sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "iss": "https://auth.badminton.local/realms/badminton",
+            "aud": ["badminton-system", "account"],
+            "realm_access": {"roles": ["default-roles-badminton", "center_manager"]},
+            "preferred_username": "manager@example.com",
+            "exp": datetime.now(timezone.utc) + timedelta(hours=1),
+        },
+        TEST_KEY,
+        algorithm="RS256",
+        headers={"kid": TEST_KID},
+    )
+    verifier = JwtVerifier(settings, transport=httpx.MockTransport(handler))
+    actor = await verifier.verify(kc_token)
+    assert actor.user_id == "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    assert actor.role == "center_manager"
+    assert actor.name == "manager@example.com"

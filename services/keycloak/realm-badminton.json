@@ -1,0 +1,477 @@
+{
+  "id": "badminton",
+  "realm": "badminton",
+  "displayName": "Đặt Sân 247",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "verifyEmail": true,
+  "rememberMe": true,
+  "loginTheme": "badminton",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 604800,
+  "smtpServer": {
+    "host": "${env.KC_SMTP_HOST}",
+    "port": "${env.KC_SMTP_PORT}",
+    "from": "${env.KC_SMTP_FROM}",
+    "fromDisplayName": "Đặt Sân 247",
+    "starttls": "false",
+    "ssl": "false"
+  },
+  "roles": {
+    "realm": [
+      { "name": "user", "description": "Player account" },
+      { "name": "staff", "description": "Court counter staff" },
+      { "name": "center_manager", "description": "Center manager / partner" },
+      { "name": "super_admin", "description": "Platform super administrator" },
+      {
+        "name": "default-roles-badminton",
+        "composite": true,
+        "composites": {
+          "realm": ["user", "offline_access"]
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-badminton"
+  },
+  "clientScopes": [
+    {
+      "name": "badminton-user-claims",
+      "description": "Audience and role claims for Badminton API Gateway & microservices",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "badminton-system-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "badminton-system",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "badminton-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "identity:users:read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-identity-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-identity-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "identity:users:directory-read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-identity-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-identity-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "identity:users:contact-read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-identity-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-identity-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "booking:centers:ownership:read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-booking-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-booking-core-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "booking:centers:customers:read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-booking-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-booking-core-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "booking:reviews:eligibility:read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-booking-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-booking-core-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "booking:pass-posts:read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-booking-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-booking-core-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "booking:payments:write",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "aud-booking-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "badminton-booking-core-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "token-use-m2m",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "token_use",
+            "claim.value": "m2m",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "badminton-web",
+      "name": "Đặt Sân 247 - Player Portal",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://badminton.local/*",
+        "https://web.badminton.local/*",
+        "https://badminton.example.com/*",
+        "http://localhost:5173/*",
+        "http://localhost:8082/*"
+      ],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "fullScopeAllowed": true,
+      "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "email", "badminton-user-claims"]
+    },
+    {
+      "clientId": "badminton-admin",
+      "name": "Đặt Sân 247 - Admin & Staff Portal",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://admin.badminton.local/*",
+        "https://admin.badminton.example.com/*",
+        "http://localhost:5174/*",
+        "http://localhost:8083/*"
+      ],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "fullScopeAllowed": true,
+      "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "email", "badminton-user-claims"]
+    },
+    {
+      "clientId": "identity-provisioner",
+      "name": "Identity Service Provisioning & Re-auth Client",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.M2M_SECRET_IDENTITY_PROVISIONER}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    },
+    {
+      "clientId": "api-gateway",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.M2M_SECRET_API_GATEWAY}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": { "access.token.lifespan": "300" },
+      "defaultClientScopes": [],
+      "optionalClientScopes": ["identity:users:read"]
+    },
+    {
+      "clientId": "booking-core",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.M2M_SECRET_BOOKING_CORE}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": { "access.token.lifespan": "300" },
+      "defaultClientScopes": [],
+      "optionalClientScopes": ["identity:users:read"]
+    },
+    {
+      "clientId": "commerce-service",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.M2M_SECRET_COMMERCE_SERVICE}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": { "access.token.lifespan": "300" },
+      "defaultClientScopes": [],
+      "optionalClientScopes": ["identity:users:read", "booking:payments:write"]
+    },
+    {
+      "clientId": "content-service",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.M2M_SECRET_CONTENT_SERVICE}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": { "access.token.lifespan": "300" },
+      "defaultClientScopes": [],
+      "optionalClientScopes": ["booking:centers:ownership:read", "booking:reviews:eligibility:read"]
+    },
+    {
+      "clientId": "social-service",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.M2M_SECRET_SOCIAL_SERVICE}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": { "access.token.lifespan": "300" },
+      "defaultClientScopes": [],
+      "optionalClientScopes": ["identity:users:directory-read", "booking:pass-posts:read"]
+    },
+    {
+      "clientId": "notification-service",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.M2M_SECRET_NOTIFICATION_SERVICE}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": { "access.token.lifespan": "300" },
+      "defaultClientScopes": [],
+      "optionalClientScopes": [
+        "identity:users:directory-read",
+        "identity:users:contact-read",
+        "booking:centers:customers:read",
+        "booking:centers:ownership:read"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-identity-provisioner",
+      "enabled": true,
+      "serviceAccountClientId": "identity-provisioner",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "view-realm", "query-users"]
+      }
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "google",
+      "enabled": true,
+      "updateProfileFirstLoginMode": "on",
+      "trustEmail": true,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "authenticateByDefault": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${env.GOOGLE_CLIENT_ID}",
+        "clientSecret": "${env.GOOGLE_CLIENT_SECRET}",
+        "defaultScope": "openid profile email"
+      }
+    }
+  ]
+}

@@ -25,6 +25,9 @@ const Register = lazy(
 const VerifyEmail = lazy(
   () => import("../features/identity/pages/VerifyEmailPage.jsx"),
 );
+const OidcCallback = lazy(
+  () => import("../features/identity/pages/OidcCallbackPage.jsx"),
+);
 const Centers = lazy(() => import("../features/centers/pages/Centers.jsx"));
 const Booking = lazy(() => import("../features/booking/pages/Booking.jsx"));
 const MyBookings = lazy(
@@ -118,6 +121,7 @@ export default function App() {
             />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
+            <Route path="/auth/callback" element={<OidcCallback />} />
             <Route
               path="/forgot-password"
               element={

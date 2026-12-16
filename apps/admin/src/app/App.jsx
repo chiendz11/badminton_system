@@ -6,6 +6,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import Login from "../features/identity/pages/Login.jsx";
+import OidcCallbackPage from "../features/identity/pages/OidcCallbackPage.jsx";
 import AdminLayout from "../shared/ui/AdminLayout.jsx";
 import { ChatProvider } from "../shared/chat/ChatContext.jsx";
 import { EnsureAdminQueryClient } from "../shared/query/queryClient";
@@ -111,6 +112,7 @@ export default function App() {
           <Suspense fallback={null}>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/auth/callback" element={<OidcCallbackPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route

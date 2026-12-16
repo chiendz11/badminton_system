@@ -4,6 +4,7 @@ export interface Actor {
   userId: string;
   role: Role;
   name: string;
+  email?: string;
   loyaltyPoints?: number;
   authVersion?: number;
   centerId?: string | null;

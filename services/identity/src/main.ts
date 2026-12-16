@@ -17,9 +17,12 @@ import {
   createSessionStore,
   emailVerificationEligibility,
 } from "./session-store";
-
+import { createKeycloakAdminClient } from "./keycloak-admin";
 import { managementRouter } from "./management";
-import { createManagementStore } from "./management-store";
+import {
+  createExternalUserEnsurer,
+  createManagementStore,
+} from "./management-store";
 import { rabbitPublisher, startOutbox } from "./outbox";
 
 const config = configuration();
@@ -37,37 +40,45 @@ const sessions = createSessionStore(prisma);
 const sendVerificationEmail = config.mailpit && mailpitSender(config.mailpit);
 const sendPasswordResetEmail =
   config.mailpit && mailpitPasswordResetSender(config.mailpit);
-const app = createApp(
-  async () => {
-    await prisma.$queryRaw`SELECT 1`;
+const keycloakAdmin = config.keycloak
+  ? createKeycloakAdminClient(config.keycloak)
+  : undefined;
+const ensureUser = config.jwksUrl
+  ? createExternalUserEnsurer(prisma)
+  : undefined;
+
+const authRoutes = authRouter(
+  {
+    byEmail: (email) =>
+      prisma.user.findUnique({
+        where: {
+          email,
+          ...emailVerificationEligibility,
+        },
+        include: {
+          profile: true,
+          staffAssignment: { select: { centerId: true, active: true } },
+        },
+      }),
+    byId: (id) =>
+      prisma.user.findUnique({
+        where: { id },
+        include: {
+          profile: true,
+          staffAssignment: { select: { centerId: true, active: true } },
+        },
+      }),
+    ...sessions,
   },
-  authRouter(
-    {
-      byEmail: (email) =>
-        prisma.user.findUnique({
-          where: {
-            email,
-            ...emailVerificationEligibility,
-          },
-          include: {
-            profile: true,
-            staffAssignment: { select: { centerId: true, active: true } },
-          },
-        }),
-      byId: (id) =>
-        prisma.user.findUnique({
-          where: { id },
-          include: {
-            profile: true,
-            staffAssignment: { select: { centerId: true, active: true } },
-          },
-        }),
-      ...sessions,
-    },
-    config,
-    invalidateAccount,
-    sendPasswordResetEmail,
-  )
+  config,
+  invalidateAccount,
+  sendPasswordResetEmail,
+  keycloakAdmin,
+  ensureUser,
+);
+
+if (config.legacyLocalAuthEnabled) {
+  authRoutes
     .use(
       registrationRouter(
         async ({ email, name, passwordHash, tokenHash, expiresAt }) => {
@@ -106,17 +117,28 @@ const app = createApp(
           send: sendVerificationEmail,
         },
       ),
-    ),
+    );
+}
+
+const app = createApp(
+  async () => {
+    await prisma.$queryRaw`SELECT 1`;
+  },
+  authRoutes,
   config.trustProxy,
   config.metricsToken,
   managementRouter(
-    createManagementStore(prisma),
+    createManagementStore(prisma, {
+      keycloakManaged: Boolean(keycloakAdmin),
+    }),
     config,
     config.mailpit && mailpitRoleNotice(config.mailpit),
     invalidateAccount,
+    keycloakAdmin,
+    ensureUser,
   ),
-  config.signing.jwks,
-  oauthRouter(config),
+  config.legacyLocalAuthEnabled ? config.signing.jwks : undefined,
+  config.legacyLocalAuthEnabled ? oauthRouter(config) : undefined,
 );
 const stopOutbox = config.rabbitmqUrl
   ? startOutbox(
@@ -125,7 +147,13 @@ const stopOutbox = config.rabbitmqUrl
     )
   : async () => {};
 const server = app.listen(config.port, "0.0.0.0", () => {
-  console.log(JSON.stringify({ event: "identity_started", port: config.port }));
+  console.log(
+    JSON.stringify({
+      event: "identity_started",
+      port: config.port,
+      keycloakMode: Boolean(config.jwksUrl || keycloakAdmin),
+    }),
+  );
 });
 let stopping = false;
 function shutdown() {

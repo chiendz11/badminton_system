@@ -135,6 +135,7 @@ jobs:
             social-service
             notification-service
             storage-service
+            keycloak
             web
             admin
           )
@@ -232,6 +233,7 @@ jobs:
             social-service
             notification-service
             storage-service
+            keycloak
             web
             admin
           )

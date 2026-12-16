@@ -63,6 +63,13 @@ export class M2mAuthorizationError extends Error {
   }
 }
 
+const KEYCLOAK_TOKEN_PATH =
+  /^\/realms\/[A-Za-z0-9_-]+\/protocol\/openid-connect\/token$/;
+
+function matchesAudience(aud: unknown, expected: string): boolean {
+  return aud === expected || (Array.isArray(aud) && aud.includes(expected));
+}
+
 export function createM2mJwtVerifier(options: JwtOptions) {
   if (!scopesFor(options.audience).length) throw Error("Unknown M2M audience");
   const verify = createRs256Verifier(options);
@@ -76,11 +83,19 @@ export function createM2mJwtVerifier(options: JwtOptions) {
       );
     }
     const now = Math.floor(Date.now() / 1000);
+    const clientId =
+      typeof claims === "object"
+        ? typeof claims.client_id === "string"
+          ? claims.client_id
+          : typeof claims.azp === "string"
+            ? claims.azp
+            : claims.sub
+        : undefined;
     if (
       typeof claims !== "object" ||
       claims.token_use !== "m2m" ||
-      claims.aud !== options.audience ||
-      !validClientId(claims.sub) ||
+      !matchesAudience(claims.aud, options.audience) ||
+      !validClientId(clientId) ||
       "role" in claims ||
       "authVersion" in claims ||
       !Number.isSafeInteger(claims.iat) ||
@@ -93,7 +108,7 @@ export function createM2mJwtVerifier(options: JwtOptions) {
     const scopes = parseScopes(claims.scope);
     if (scopes.some((scope) => !scopesFor(options.audience).includes(scope)))
       throw new M2mAuthorizationError(403);
-    return { clientId: claims.sub, scopes };
+    return { clientId, scopes };
   };
 }
 
@@ -144,11 +159,11 @@ function validateTokenUrl(value: string): string {
     !["http:", "https:"].includes(url.protocol) ||
     url.username ||
     url.password ||
-    url.pathname !== "/oauth/token" ||
+    (url.pathname !== "/oauth/token" && !KEYCLOAK_TOKEN_PATH.test(url.pathname)) ||
     url.search ||
     url.hash
   )
-    throw Error("IDENTITY_TOKEN_URL must be an HTTP(S) /oauth/token endpoint");
+    throw Error("IDENTITY_TOKEN_URL must be an HTTP(S) token endpoint");
   return url.href;
 }
 
@@ -194,6 +209,7 @@ export function createM2mTokenClient(
     });
     if (!response.ok) throw Error("Identity did not issue a service token");
     const value = await response.json();
+    const returnedScopes = parseScopes(value?.scope);
     if (
       typeof value?.access_token !== "string" ||
       !value.access_token ||
@@ -203,7 +219,7 @@ export function createM2mTokenClient(
       !Number.isSafeInteger(value.expires_in) ||
       value.expires_in <= 0 ||
       value.expires_in > M2M_TTL_SECONDS ||
-      value.scope !== scope
+      !scopes.every((s) => returnedScopes.includes(s))
     )
       throw Error("Identity returned an invalid service token response");
     const ttl = value.expires_in * 1000;

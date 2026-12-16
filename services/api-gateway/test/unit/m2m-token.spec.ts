@@ -62,4 +62,28 @@ describe("M2M token client", () => {
     );
     await expect(token()).resolves.toBe("fixture-service-jwt");
   });
+
+  it("accepts Keycloak token endpoint and unordered M2M scope responses", async () => {
+    const kcTokenUrl =
+      "http://keycloak.badminton.svc.cluster.local:8080/realms/badminton/protocol/openid-connect/token";
+    const transport = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        access_token: "kc-m2m-jwt",
+        token_type: "Bearer",
+        expires_in: 300,
+        scope: `${M2M_SCOPES.identityUsersDirectoryRead} ${M2M_SCOPES.identityUsersContactRead}`,
+      }),
+    );
+    const getToken = createM2mTokenClient(
+      {
+        ...fixtureCredentials,
+        tokenUrl: kcTokenUrl,
+      },
+      M2M_AUDIENCES.identity,
+      `${M2M_SCOPES.identityUsersContactRead} ${M2M_SCOPES.identityUsersDirectoryRead}`,
+      transport,
+    );
+    await expect(getToken()).resolves.toBe("kc-m2m-jwt");
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
 });

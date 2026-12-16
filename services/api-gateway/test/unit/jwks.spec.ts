@@ -125,4 +125,44 @@ describe("user JWT signature policy", () => {
     await expect(verify(issue())).rejects.toThrow("khóa công khai");
     expect(transport).toHaveBeenCalledTimes(2);
   });
+
+  it("supports Keycloak certs URL, RSA-OAEP enc key filtering, aud arrays, and realm_access roles", async () => {
+    const kcIssuer = "https://auth.badminton.local/realms/badminton";
+    const kcUrl = `${kcIssuer}/protocol/openid-connect/certs`;
+    const encJwk = { ...keys.jwk, kid: "enc-key", use: "enc", alg: "RSA-OAEP" };
+    const transport = vi.fn<typeof fetch>(async (url) => {
+      expect(String(url)).toBe(kcUrl);
+      return Response.json({ keys: [encJwk, keys.jwk] });
+    });
+    const verify = createUserJwtVerifier({
+      url: kcUrl,
+      issuer: kcIssuer,
+      audience,
+      transport,
+    });
+    const kcToken = jwt.sign(
+      {
+        sub: "11111111-1111-4111-8111-111111111111",
+        realm_access: { roles: ["offline_access", "center_manager"] },
+        email: "partner@example.com",
+        preferred_username: "partner@example.com",
+      },
+      keys.privateKey,
+      {
+        algorithm: "RS256",
+        keyid: keys.kid,
+        issuer: kcIssuer,
+        audience: [audience, "account"],
+        expiresIn: 600,
+      },
+    );
+    await expect(verify(kcToken)).resolves.toEqual({
+      userId: "11111111-1111-4111-8111-111111111111",
+      role: "center_manager",
+      name: "partner@example.com",
+      email: "partner@example.com",
+      authVersion: 0,
+      loyaltyPoints: 0,
+    });
+  });
 });

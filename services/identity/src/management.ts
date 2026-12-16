@@ -3,9 +3,10 @@ import { createM2mJwtVerifier, M2mAuthorizationError, M2M_AUDIENCES, M2M_SCOPES,
 import { hash } from "bcryptjs";
 import { Router, type RequestHandler } from "express";
 import type { IdentityConfig } from "./config/environment";
-import { requireUser, uuidPattern } from "./access";
+import { requireUser, uuidPattern, verifierSource, type EnsureExternalUser } from "./access";
 import type { AuthUser } from "./auth";
 import { normalizeEmailAddress } from "./email-verification";
+import type { KeycloakAdminClient } from "./keycloak-admin";
 
 export type UserRole = AuthUser["role"];
 export interface DirectoryUser {
@@ -30,10 +31,12 @@ export interface StaffFilter {
   limit: number;
 }
 export interface CreateStaffInput {
+  id?: string;
   email: string;
   name: string;
   phone?: string | null;
-  passwordHash: string;
+  passwordHash: string | null;
+  mustChangePassword?: boolean;
   centerId: string;
 }
 export interface UpdateStaffPatch {
@@ -42,11 +45,13 @@ export interface UpdateStaffPatch {
   isActive?: boolean;
 }
 export interface ProvisionPartnerInput {
+  id?: string;
   email: string;
   name: string;
   phone?: string | null;
   centerId: string;
-  passwordHash: string;
+  passwordHash: string | null;
+  mustChangePassword?: boolean;
 }
 export interface ProvisionPartnerResult {
   user: DirectoryUser;
@@ -74,6 +79,7 @@ export interface DirectoryPageFilter {
 }
 export interface ManagementStore {
   byId(id: string): Promise<AuthUser | null>;
+  byEmail?(email: string): Promise<AuthUser | null>;
   profile(id: string): Promise<DirectoryUser | null>;
   updateProfile(
     id: string,
@@ -182,10 +188,12 @@ export function managementRouter(
     reason: string,
   ) => Promise<boolean>,
   onAccountChanged?: (userId: string) => Promise<void>,
+  keycloakAdmin?: KeycloakAdminClient,
+  ensureUser?: EnsureExternalUser,
 ) {
   const router = Router();
-  const userAccess = requireUser(config, store.byId);
-  const adminAccess = requireUser(config, store.byId, true);
+  const userAccess = requireUser(config, store.byId, false, ensureUser);
+  const adminAccess = requireUser(config, store.byId, true, ensureUser);
   const managerOrAdminAccess: RequestHandler = (req, res, next) =>
     userAccess(req, res, () => {
       const actor = res.locals.actor as AuthUser;
@@ -287,6 +295,12 @@ export function managementRouter(
         res.status(404).json({ message: "Không tìm thấy tài khoản" });
         return;
       }
+      if (keycloakAdmin) {
+        await keycloakAdmin.setUserEnabled(user.userId, req.body.isActive).catch(() => undefined);
+        if (!req.body.isActive) {
+          await keycloakAdmin.logoutUserSessions(user.userId).catch(() => undefined);
+        }
+      }
       await onAccountChanged?.(req.params.userId).catch(() => undefined);
       res.json(user);
     },
@@ -331,6 +345,10 @@ export function managementRouter(
     if (!user) {
       res.status(404).json({ message: "Không tìm thấy tài khoản" });
       return;
+    }
+    if (keycloakAdmin) {
+      await keycloakAdmin.setRealmRole(user.userId, req.body.role).catch(() => undefined);
+      await keycloakAdmin.logoutUserSessions(user.userId).catch(() => undefined);
     }
     await onAccountChanged?.(req.params.userId).catch(() => undefined);
     res.json({ ...user, ...(noticeRequired ? { notificationEmailSent } : {}) });
@@ -471,13 +489,35 @@ export function managementRouter(
       res.status(501).json({ message: "Chức năng tạo nhân viên chưa khả dụng" });
       return;
     }
+    let kcUserId: string | undefined;
+    if (keycloakAdmin) {
+      const existing = await store.byEmail?.(email);
+      if (existing) {
+        res.status(409).json({ message: "Email đã được đăng ký" });
+        return;
+      }
+      const createdKc = await keycloakAdmin.createUser({
+        email,
+        name,
+        password,
+        role: "staff",
+        mustChangePassword: true,
+      });
+      if (!createdKc) {
+        res.status(409).json({ message: "Email đã được đăng ký" });
+        return;
+      }
+      kcUserId = createdKc;
+    }
     const created = await store.createStaff(
       actor.id,
       {
+        ...(kcUserId ? { id: kcUserId } : {}),
         email,
         name,
         ...(body.phone !== undefined ? { phone: body.phone } : {}),
-        passwordHash: await hash(password, 12),
+        passwordHash: keycloakAdmin ? null : await hash(password, 12),
+        mustChangePassword: !keycloakAdmin,
         centerId,
       },
       req.get("x-request-id"),
@@ -563,6 +603,12 @@ export function managementRouter(
         res.status(404).json({ message: "Không tìm thấy nhân viên" });
         return;
       }
+      if (keycloakAdmin && body.isActive !== undefined) {
+        await keycloakAdmin.setUserEnabled(targetId, body.isActive).catch(() => undefined);
+        if (!body.isActive) {
+          await keycloakAdmin.logoutUserSessions(targetId).catch(() => undefined);
+        }
+      }
       await onAccountChanged?.(targetId).catch(() => undefined);
       res.json({ staff: updated });
     },
@@ -595,14 +641,44 @@ export function managementRouter(
       return;
     }
     const temporaryPassword = generateTemporaryPassword(12);
+    let kcPartnerId: string | undefined;
+    if (keycloakAdmin) {
+      const existingLocal = await store.byEmail?.(email);
+      if (existingLocal) {
+        if (existingLocal.role !== "center_manager" || !existingLocal.isActive) {
+          res.status(409).json({
+            message:
+              "Email này đã thuộc một tài khoản khác (không phải center_manager đang hoạt động)",
+          });
+          return;
+        }
+      } else {
+        const createdKc = await keycloakAdmin.createUser({
+          email,
+          name,
+          password: temporaryPassword,
+          role: "center_manager",
+          mustChangePassword: true,
+        });
+        if (!createdKc) {
+          res.status(409).json({
+            message: "Email này đã tồn tại trên hệ thống xác thực",
+          });
+          return;
+        }
+        kcPartnerId = createdKc;
+      }
+    }
     const result = await store.provisionPartnerManager(
       actor.id,
       {
+        ...(kcPartnerId ? { id: kcPartnerId } : {}),
         email,
         name,
         ...(body.phone !== undefined ? { phone: body.phone } : {}),
         centerId,
-        passwordHash: await hash(temporaryPassword, 10),
+        passwordHash: keycloakAdmin ? null : await hash(temporaryPassword, 10),
+        mustChangePassword: !keycloakAdmin,
       },
       req.get("x-request-id"),
     );
@@ -629,7 +705,7 @@ export function managementRouter(
     });
   });
   const verifyM2m = createM2mJwtVerifier({
-    jwks: config.signing.jwks,
+    ...verifierSource(config),
     issuer: config.issuer,
     audience: M2M_AUDIENCES.identity,
   });

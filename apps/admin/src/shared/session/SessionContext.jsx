@@ -7,10 +7,14 @@ import {
   useState,
 } from "react";
 import http from "../api/http.js";
+import { logoutSession, refreshSession } from "../api/auth.js";
 import {
-  logoutSession,
-  refreshSession,
-} from "../api/auth.js";
+  getStoredOidcUser,
+  loadOidcConfig,
+  refreshOidcSession,
+  startOidcLogin,
+  startOidcLogout,
+} from "../auth/oidc.js";
 import { ROLES } from "../constants/roles.js";
 import { setNotificationSessionUpdater } from "../notifications/notificationStream.js";
 
@@ -66,6 +70,8 @@ export function SessionProvider({ children, session }) {
     !hostProvided.current ||
       Boolean(initialSession.current?.accessToken && !current),
   );
+  const [oidcEnabled, setOidcEnabled] = useState(Boolean(session?.oidcEnabled));
+  const oidcEnabledRef = useRef(Boolean(session?.oidcEnabled));
 
   const clearSession = useCallback(() => {
     window.__BADMINTON_SESSION__ = null;
@@ -74,6 +80,10 @@ export function SessionProvider({ children, session }) {
 
   const logout = useCallback(() => {
     clearSession();
+    if (oidcEnabledRef.current) {
+      void startOidcLogout().catch(() => {});
+      return;
+    }
     void logoutSession().catch(() => {});
   }, [clearSession]);
 
@@ -81,6 +91,31 @@ export function SessionProvider({ children, session }) {
     const normalized = normalizeSession(nextSession);
     window.__BADMINTON_SESSION__ = normalized;
     setCurrent(normalized);
+  }, []);
+
+  const refreshActiveSession = useCallback(async () => {
+    if (!oidcEnabledRef.current) {
+      return refreshSession();
+    }
+    const oidcUser = await refreshOidcSession();
+    if (!oidcUser?.access_token) {
+      throw new Error("Không thể gia hạn phiên OIDC");
+    }
+    const { data } = await http.get("/api/auth/me", {
+      skipAuth: true,
+      skipRefresh: true,
+      headers: { Authorization: `Bearer ${oidcUser.access_token}` },
+    });
+    const expiresIn = Math.max(
+      1,
+      (oidcUser.expires_at ?? Math.floor(Date.now() / 1000) + 900) -
+        Math.floor(Date.now() / 1000),
+    );
+    return {
+      accessToken: oidcUser.access_token,
+      expiresIn,
+      profile: data.profile,
+    };
   }, []);
 
   useEffect(() => {
@@ -125,6 +160,10 @@ export function SessionProvider({ children, session }) {
     [setUser],
   );
 
+  const loginWithOidc = useCallback(async (options) => {
+    await startOidcLogin(options);
+  }, []);
+
   useEffect(() => {
     let active = true;
     const sess = initialSession.current;
@@ -134,16 +173,47 @@ export function SessionProvider({ children, session }) {
         setLoading(false);
         return;
       }
-      refreshSession()
-        .then((refreshed) => {
+      (async () => {
+        try {
+          const oidcConfig = await loadOidcConfig();
+          if (!active) return;
+          if (oidcConfig) {
+            oidcEnabledRef.current = true;
+            setOidcEnabled(true);
+            let oidcUser = await getStoredOidcUser();
+            if (oidcUser?.expired && oidcUser.refresh_token) {
+              oidcUser = await refreshOidcSession().catch(() => null);
+            }
+            if (!oidcUser?.access_token || oidcUser.expired) {
+              if (active) clearSession();
+              return;
+            }
+            const { data } = await http.get("/api/auth/me", {
+              skipAuth: true,
+              skipRefresh: true,
+              headers: { Authorization: `Bearer ${oidcUser.access_token}` },
+            });
+            if (!active) return;
+            const expiresIn = Math.max(
+              1,
+              (oidcUser.expires_at ?? Math.floor(Date.now() / 1000) + 900) -
+                Math.floor(Date.now() / 1000),
+            );
+            updateSession({
+              accessToken: oidcUser.access_token,
+              expiresIn,
+              profile: data.profile,
+            });
+            return;
+          }
+          const refreshed = await refreshSession();
           if (active) updateSession(refreshed);
-        })
-        .catch(() => {
+        } catch {
           if (active) clearSession();
-        })
-        .finally(() => {
+        } finally {
           if (active) setLoading(false);
-        });
+        }
+      })();
       return () => {
         active = false;
       };
@@ -156,7 +226,6 @@ export function SessionProvider({ children, session }) {
       })
       .then(({ data }) => {
         if (!active) return;
-        // The server validates the JWT and returns the current role.
         const payload = JSON.parse(
           atob(
             sess.accessToken
@@ -190,7 +259,7 @@ export function SessionProvider({ children, session }) {
     if (remaining > 30_000) {
       timers.push(
         setTimeout(() => {
-          void refreshSession()
+          void refreshActiveSession()
             .then(updateSession)
             .catch(() => {});
         }, remaining - 30_000),
@@ -199,7 +268,7 @@ export function SessionProvider({ children, session }) {
     return () => {
       for (const timer of timers) clearTimeout(timer);
     };
-  }, [clearSession, current, updateSession]);
+  }, [clearSession, current, refreshActiveSession, updateSession]);
 
   useEffect(() => {
     const interceptor = http.interceptors.response.use(
@@ -218,7 +287,7 @@ export function SessionProvider({ children, session }) {
           window.__BADMINTON_SESSION__?.accessToken === current.accessToken
         ) {
           try {
-            const refreshed = await refreshSession();
+            const refreshed = await refreshActiveSession();
             updateSession(refreshed);
             const headers = {
               ...originalConfig.headers,
@@ -233,7 +302,7 @@ export function SessionProvider({ children, session }) {
       },
     );
     return () => http.interceptors.response.eject(interceptor);
-  }, [clearSession, current, updateSession]);
+  }, [clearSession, current, refreshActiveSession, updateSession]);
 
   const value = useMemo(
     () => ({
@@ -242,11 +311,24 @@ export function SessionProvider({ children, session }) {
       user: current?.profile ?? null,
       setUser,
       updateSession,
+      clearSession,
       login,
+      loginWithOidc,
+      oidcEnabled,
       logout,
       loading,
     }),
-    [current, setUser, updateSession, login, logout, loading],
+    [
+      current,
+      setUser,
+      updateSession,
+      clearSession,
+      login,
+      loginWithOidc,
+      oidcEnabled,
+      logout,
+      loading,
+    ],
   );
 
   return (
