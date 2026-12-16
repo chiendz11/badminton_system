@@ -18,20 +18,23 @@ type Client = {
 const digest = (value: string) => createHash("sha256").update(value).digest();
 const noClient = digest("unregistered-client");
 
-export function loadM2mClients(env: NodeJS.ProcessEnv) {
+export function loadM2mClients(env: NodeJS.ProcessEnv, required = true) {
   const raw = env.M2M_CLIENTS_JSON;
-  if (!raw && env.NODE_ENV === "production")
-    throw Error("M2M_CLIENTS_JSON is required in production");
+  if (!raw) {
+    if (required && env.NODE_ENV === "production")
+      throw Error("M2M_CLIENTS_JSON is required in production");
+    return new Map<string, Client>();
+  }
   let input: unknown;
   try {
-    input = raw ? JSON.parse(raw) : [];
+    input = JSON.parse(raw);
   } catch {
     throw Error("M2M_CLIENTS_JSON must be valid JSON");
   }
   if (
     !Array.isArray(input) ||
     input.length > 128 ||
-    (env.NODE_ENV === "production" && !input.length)
+    (required && env.NODE_ENV === "production" && !input.length)
   )
     throw Error("M2M_CLIENTS_JSON must contain 1–128 clients in production");
   const clients = new Map<string, Client>();

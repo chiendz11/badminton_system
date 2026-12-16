@@ -1,11 +1,19 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { RequestHandler } from "express";
-import { createUserJwtVerifier } from "@badminton/auth-contracts";
+import { createUserJwtVerifier, type Actor } from "@badminton/auth-contracts";
 import type { IdentityConfig } from "./config/environment";
 import type { AuthUser } from "./auth";
 
 export const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type EnsureExternalUser = (actor: Actor) => Promise<AuthUser | null>;
+
+export function verifierSource(config: IdentityConfig) {
+  return config.jwksUrl
+    ? { url: config.jwksUrl }
+    : { jwks: config.signing.jwks };
+}
 
 export function tokenMatches(
   actual: string | undefined,
@@ -20,12 +28,15 @@ export function requireUser(
   config: IdentityConfig,
   byId: (id: string) => Promise<AuthUser | null>,
   adminOnly = false,
+  ensureUser?: EnsureExternalUser,
 ): RequestHandler {
   const verify = createUserJwtVerifier({
-    jwks: config.signing.jwks, issuer: config.issuer, audience: config.audience,
+    ...verifierSource(config),
+    issuer: config.issuer,
+    audience: config.audience,
   });
   return async (req, res, next) => {
-    let actor;
+    let actor: Actor;
     try {
       const header = req.get("authorization");
       if (!header?.startsWith("Bearer ")) throw Error("Missing token");
@@ -35,8 +46,10 @@ export function requireUser(
       res.status(401).json({ message: "Cần đăng nhập" });
       return;
     }
-    // Always authorize using the current database role, including for older JWTs.
-    const user = await byId(actor.userId);
+    let user = await byId(actor.userId);
+    if (!user && ensureUser) {
+      user = await ensureUser(actor);
+    }
     if (
       !user?.isActive ||
       !user.isVerified ||

@@ -1,13 +1,50 @@
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { KeyRound, MailCheck } from "lucide-react";
 import http from "../../../shared/api/http.js";
+import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 
 export default function ForgotPasswordPage() {
+  const { oidcEnabled, loginWithOidc } = (useContext(SessionContext) as {
+    oidcEnabled?: boolean;
+    loginWithOidc?: (opts?: { returnTo?: string }) => Promise<void>;
+  } | null) || {};
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+
+  if (oidcEnabled) {
+    return (
+      <main className="min-h-screen bg-slate-50 pt-24 pb-16 px-4">
+        <section className="mx-auto max-w-md rounded-3xl bg-white border border-slate-200 shadow-sm p-6 sm:p-8">
+          <div className="flex items-center gap-2.5 text-emerald-700 font-bold text-xl mb-2">
+            <KeyRound size={22} aria-hidden="true" />
+            <h1>Quên mật khẩu</h1>
+          </div>
+          <p className="text-sm text-slate-600 mb-6">
+            Chức năng đặt lại mật khẩu được quản lý an toàn qua trang tài khoản Đặt Sân 247 (Keycloak).
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void loginWithOidc?.({ returnTo: "/centers" });
+            }}
+            className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+          >
+            Tới trang đăng nhập & Quên mật khẩu
+          </button>
+          <div className="mt-5 text-center text-sm text-slate-600">
+            <Link to="/centers" className="text-emerald-700 font-medium hover:underline">
+              ← Quay lại trang đặt sân
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

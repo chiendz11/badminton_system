@@ -1,6 +1,7 @@
 .git
 **/node_modules
 **/dist
+**/dist_keycloak
 **/coverage
 **/.env
 **/.env.*

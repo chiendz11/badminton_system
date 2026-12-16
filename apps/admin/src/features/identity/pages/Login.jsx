@@ -4,7 +4,7 @@ import { login } from "../api/auth.js";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 
 export default function Login() {
-  const { admin, loading, updateSession } = useContext(SessionContext);
+  const { admin, loading, updateSession, oidcEnabled, loginWithOidc } = useContext(SessionContext);
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -74,71 +74,96 @@ export default function Login() {
         <p className="text-gray-600 mb-6">
           Dành cho quản lý hệ thống và quản lý trung tâm.
         </p>
-        <form onSubmit={handleSubmit} aria-busy={busy} className="space-y-4">
-          <div>
-            <label htmlFor="admin-email" className="block font-medium mb-1">
-              Email
-            </label>
-            <input
-              id="admin-email"
-              type="email"
-              autoComplete="username"
-              required
-              maxLength={254}
-              autoFocus
+        {oidcEnabled ? (
+          <div className="space-y-4">
+            {error && (
+              <p role="alert" className="text-red-700">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
               disabled={busy}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-3"
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-password" className="block font-medium mb-1">
-              Mật khẩu
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="admin-password"
-                type={visible ? "text" : "password"}
-                autoComplete="current-password"
-                required
-                disabled={busy}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="min-w-0 flex-1 border border-gray-300 rounded-lg px-3 py-3"
-              />
-              <button
-                type="button"
-                onClick={() => setVisible((value) => !value)}
-                aria-pressed={visible}
-                disabled={busy}
-                className="text-emerald-700 text-sm"
-              >
-                {visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              </button>
-            </div>
-          </div>
-          {error && (
-            <p role="alert" className="text-red-700">
-              {error}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full bg-emerald-600 text-white rounded-lg py-3 font-semibold hover:bg-emerald-700 disabled:opacity-60"
-          >
-            {busy ? "Đang đăng nhập…" : "Đăng nhập"}
-          </button>
-          <div className="text-center text-sm pt-1">
-            <Link
-              to="/forgot-password"
-              className="text-emerald-700 font-medium hover:underline"
+              onClick={() => {
+                setBusy(true);
+                setError("");
+                void loginWithOidc?.({ returnTo: destination }).catch(() => {
+                  setError("Không thể kết nối tới cổng xác thực Keycloak.");
+                  setBusy(false);
+                });
+              }}
+              className="w-full bg-emerald-600 text-white rounded-lg py-3 font-semibold hover:bg-emerald-700 disabled:opacity-60"
             >
-              Quên mật khẩu?
-            </Link>
+              {busy ? "Đang chuyển hướng…" : "Đăng nhập cổng Quản trị (Keycloak SSO)"}
+            </button>
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleSubmit} aria-busy={busy} className="space-y-4">
+            <div>
+              <label htmlFor="admin-email" className="block font-medium mb-1">
+                Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                autoComplete="username"
+                required
+                maxLength={254}
+                autoFocus
+                disabled={busy}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-3"
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-password" className="block font-medium mb-1">
+                Mật khẩu
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="admin-password"
+                  type={visible ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  disabled={busy}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="min-w-0 flex-1 border border-gray-300 rounded-lg px-3 py-3"
+                />
+                <button
+                  type="button"
+                  onClick={() => setVisible((value) => !value)}
+                  aria-pressed={visible}
+                  disabled={busy}
+                  className="text-emerald-700 text-sm"
+                >
+                  {visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                </button>
+              </div>
+            </div>
+            {error && (
+              <p role="alert" className="text-red-700">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full bg-emerald-600 text-white rounded-lg py-3 font-semibold hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {busy ? "Đang đăng nhập…" : "Đăng nhập"}
+            </button>
+            <div className="text-center text-sm pt-1">
+              <Link
+                to="/forgot-password"
+                className="text-emerald-700 font-medium hover:underline"
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
+          </form>
+        )}
       </section>
     </main>
   );

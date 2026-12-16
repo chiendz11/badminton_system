@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import type { Actor } from "@badminton/auth-contracts";
 import { Prisma, type PrismaClient } from "../generated/client";
+import type { EnsureExternalUser } from "./access";
 import type { DirectoryUser, ManagementStore } from "./management";
 
 const selectUser = {
@@ -50,11 +52,113 @@ function publicUser(
   };
 }
 
-export function createManagementStore(prisma: PrismaClient): ManagementStore {
+export interface ManagementStoreOptions {
+  keycloakManaged?: boolean;
+}
+
+export function createExternalUserEnsurer(
+  prisma: PrismaClient,
+): EnsureExternalUser {
+  return async (actor: Actor) => {
+    const email = (
+      actor.email?.trim().toLowerCase() || `${actor.userId}@oidc.local`
+    ).slice(0, 254);
+    const displayName = (actor.name?.trim() || email).slice(0, 150);
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const existingById = await tx.user.findUnique({
+          where: { id: actor.userId },
+          include: {
+            profile: true,
+            staffAssignment: { select: { centerId: true, active: true } },
+          },
+        });
+        if (existingById) return existingById;
+
+        const existingByEmail = await tx.user.findUnique({
+          where: { email },
+          select: { id: true },
+        });
+        if (existingByEmail) return null;
+
+        const now = new Date();
+        const created = await tx.user.create({
+          data: {
+            id: actor.userId,
+            email,
+            passwordHash: null,
+            role: actor.role,
+            isActive: true,
+            isVerified: true,
+            mustChangePassword: false,
+            authVersion: actor.authVersion ?? 0,
+            profile: { create: { name: displayName } },
+          },
+          include: {
+            profile: true,
+            staffAssignment: { select: { centerId: true, active: true } },
+          },
+        });
+        const id = randomUUID();
+        await tx.identityOutbox.create({
+          data: {
+            id,
+            userId: created.id,
+            version: created.version,
+            event: {
+              id,
+              type: "identity.user-updated.v1",
+              aggregateId: created.id,
+              createdAt: now.toISOString(),
+              schemaVersion: 1,
+              producer: "identity-service",
+              correlationId: id,
+              payload: {
+                userId: created.id,
+                isActive: created.isActive,
+                role: created.role,
+                version: created.version,
+              },
+            },
+          },
+        });
+        return created;
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        return prisma.user.findUnique({
+          where: { id: actor.userId },
+          include: {
+            profile: true,
+            staffAssignment: { select: { centerId: true, active: true } },
+          },
+        });
+      }
+      throw error;
+    }
+  };
+}
+
+export function createManagementStore(
+  prisma: PrismaClient,
+  options: ManagementStoreOptions = {},
+): ManagementStore {
+  const keycloakManaged = Boolean(options.keycloakManaged);
   return {
     byId: (id) =>
       prisma.user.findUnique({
         where: { id },
+        include: {
+          profile: true,
+          staffAssignment: { select: { centerId: true, active: true } },
+        },
+      }),
+    byEmail: (email) =>
+      prisma.user.findUnique({
+        where: { email },
         include: {
           profile: true,
           staffAssignment: { select: { centerId: true, active: true } },
@@ -155,7 +259,9 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
           data: {
             ...patch,
             version: { increment: 1 },
-            ...(securityChanged ? { authVersion: { increment: 1 } } : {}),
+            ...(securityChanged && !keycloakManaged
+              ? { authVersion: { increment: 1 } }
+              : {}),
           },
           select: selectUser,
         });
@@ -279,12 +385,13 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
         return await prisma.$transaction(async (tx) => {
           const user = await tx.user.create({
             data: {
+              ...(input.id ? { id: input.id } : {}),
               email: input.email,
               passwordHash: input.passwordHash,
               role: "staff",
               isActive: true,
               isVerified: true,
-              mustChangePassword: true,
+              mustChangePassword: input.mustChangePassword ?? true,
               profile: {
                 create: {
                   name: input.name,
@@ -400,7 +507,9 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
           data: {
             ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
             version: { increment: 1 },
-            ...(activeChanged ? { authVersion: { increment: 1 } } : {}),
+            ...(activeChanged && !keycloakManaged
+              ? { authVersion: { increment: 1 } }
+              : {}),
           },
           select: selectUser,
         });
@@ -527,12 +636,13 @@ export function createManagementStore(prisma: PrismaClient): ManagementStore {
 
         const created = await tx.user.create({
           data: {
+            ...(input.id ? { id: input.id } : {}),
             email: input.email,
             passwordHash: input.passwordHash,
             role: "center_manager",
             isActive: true,
             isVerified: true,
-            mustChangePassword: true,
+            mustChangePassword: input.mustChangePassword ?? true,
             profile: {
               create: {
                 name: input.name,

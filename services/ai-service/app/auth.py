@@ -31,6 +31,11 @@ def public_keys(document):
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("Invalid JWK")
+        if {"d", "p", "q", "dp", "dq", "qi", "oth"} & entry.keys():
+            raise ValueError("Invalid RSA public JWK")
+        # Keycloak publishes RSA-OAEP encryption keys alongside RS256 signing keys.
+        if entry.get("kty") == "RSA" and entry.get("use") == "enc":
+            continue
         kid, modulus, exponent = entry.get("kid"), entry.get("n"), entry.get("e")
         if (
             entry.get("kty") != "RSA"
@@ -45,13 +50,14 @@ def public_keys(document):
             or not isinstance(exponent, str)
             or len(exponent) > 16
             or not COMPONENT.fullmatch(exponent)
-            or {"d", "p", "q", "dp", "dq", "qi", "oth"} & entry.keys()
         ):
             raise ValueError("Invalid RSA public JWK")
         key = jwt.PyJWK.from_dict(entry, algorithm="RS256").key
         if key.key_size < 2048:
             raise ValueError("RSA keys must be at least 2048 bits")
         result[kid] = key
+    if not result:
+        raise ValueError("JWKS must contain at least one RS256 signing key")
     return result
 
 
@@ -117,13 +123,29 @@ class JwtVerifier:
                 algorithms=["RS256"],
                 issuer=self.config.jwt_issuer,
                 audience=self.config.jwt_audience,
-                options={"require": ["sub", "exp", "iss", "aud", "authVersion"]},
+                options={"require": ["sub", "exp", "iss", "aud"]},
             )
-            sub, role = data["sub"], data.get("role")
-            points, version = data.get("loyaltyPoints", 0), data["authVersion"]
+            sub = data["sub"]
+            if "role" in data:
+                role = data.get("role")
+            elif isinstance(data.get("realm_access"), dict) and isinstance(data["realm_access"].get("roles"), list):
+                realm_roles = data["realm_access"]["roles"]
+                role = next(
+                    (c for c in ("super_admin", "center_manager", "staff", "user") if c in realm_roles),
+                    "user",
+                )
+            else:
+                role = None
+            points = data.get("loyaltyPoints", 0)
+            has_realm_access = isinstance(data.get("realm_access"), dict)
+            version = data["authVersion"] if "authVersion" in data else (0 if has_realm_access else None)
+            aud = data["aud"]
+            aud_matches = aud == self.config.jwt_audience or (
+                isinstance(aud, list) and self.config.jwt_audience in aud
+            )
             if (
                 data.get("token_use", "user") != "user"
-                or data["aud"] != self.config.jwt_audience
+                or not aud_matches
                 or not isinstance(sub, str)
                 or not 1 <= len(sub) <= 128
                 or role not in {"user", "staff", "center_manager", "super_admin"}
@@ -134,7 +156,7 @@ class JwtVerifier:
                 or type(data["exp"]) is not int
             ):
                 raise ValueError("Invalid actor")
-            name = data.get("name", sub)
+            name = data.get("name") or data.get("preferred_username") or data.get("email") or sub
             return Actor(sub, role, name[:150] if isinstance(name, str) else sub, points)
         except (jwt.PyJWTError, KeyError, ValueError, TypeError):
             raise HTTPException(401, "Danh tính không hợp lệ") from None

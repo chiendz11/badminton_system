@@ -8,6 +8,13 @@ import {
 } from "react";
 import http from "../api/http.js";
 import { logoutSession, refreshSession } from "../api/auth.js";
+import {
+  getStoredOidcUser,
+  loadOidcConfig,
+  refreshOidcSession,
+  startOidcLogin,
+  startOidcLogout,
+} from "../auth/oidc.js";
 
 export const SessionContext = createContext(null);
 
@@ -55,6 +62,8 @@ export function SessionProvider({ children, session }) {
       : null,
   );
   const [loading, setLoading] = useState(!hostProvided.current);
+  const [oidcEnabled, setOidcEnabled] = useState(Boolean(session?.oidcEnabled));
+  const oidcEnabledRef = useRef(Boolean(session?.oidcEnabled));
 
   const clearSession = useCallback(() => {
     setProfile(null);
@@ -115,6 +124,31 @@ export function SessionProvider({ children, session }) {
     [clearSession, setUser],
   );
 
+  const refreshActiveSession = useCallback(async () => {
+    if (!oidcEnabledRef.current) {
+      return refreshSession();
+    }
+    const oidcUser = await refreshOidcSession();
+    if (!oidcUser?.access_token) {
+      throw new Error("Không thể gia hạn phiên OIDC");
+    }
+    const { data } = await http.get("/api/auth/me", {
+      skipAuth: true,
+      skipRefresh: true,
+      headers: { Authorization: `Bearer ${oidcUser.access_token}` },
+    });
+    const expiresIn = Math.max(
+      1,
+      (oidcUser.expires_at ?? Math.floor(Date.now() / 1000) + 900) -
+        Math.floor(Date.now() / 1000),
+    );
+    return {
+      accessToken: oidcUser.access_token,
+      expiresIn,
+      profile: data.profile,
+    };
+  }, []);
+
   const login = useCallback(
     (userData) => {
       const defaultUser = {
@@ -134,24 +168,67 @@ export function SessionProvider({ children, session }) {
     [setUser],
   );
 
+  const loginWithOidc = useCallback(async (options) => {
+    await startOidcLogin(options);
+  }, []);
+
   const logout = useCallback(() => {
     clearSession();
+    if (oidcEnabledRef.current) {
+      void startOidcLogout().catch(() => {});
+      return;
+    }
     void logoutSession().catch(() => {});
   }, [clearSession]);
 
   useEffect(() => {
     if (hostProvided.current) return;
     let active = true;
-    refreshSession()
-      .then((refreshed) => {
+    (async () => {
+      try {
+        const oidcConfig = await loadOidcConfig();
+        if (!active) return;
+        if (oidcConfig) {
+          oidcEnabledRef.current = true;
+          setOidcEnabled(true);
+          let oidcUser = await getStoredOidcUser();
+          if (oidcUser?.expired && oidcUser.refresh_token) {
+            oidcUser = await refreshOidcSession().catch(() => null);
+          }
+          if (!oidcUser?.access_token || oidcUser.expired) {
+            if (active) clearSession();
+            return;
+          }
+          const { data } = await http.get("/api/auth/me", {
+            skipAuth: true,
+            skipRefresh: true,
+            headers: { Authorization: `Bearer ${oidcUser.access_token}` },
+          });
+          if (!active) return;
+          if (data?.profile?.role !== "user") {
+            clearSession();
+            return;
+          }
+          const expiresIn = Math.max(
+            1,
+            (oidcUser.expires_at ?? Math.floor(Date.now() / 1000) + 900) -
+              Math.floor(Date.now() / 1000),
+          );
+          updateSession({
+            accessToken: oidcUser.access_token,
+            expiresIn,
+            profile: data.profile,
+          });
+          return;
+        }
+        const refreshed = await refreshSession();
         if (active) updateSession(refreshed);
-      })
-      .catch(() => {
+      } catch {
         if (active) clearSession();
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    })();
     return () => {
       active = false;
     };
@@ -162,12 +239,12 @@ export function SessionProvider({ children, session }) {
     const refreshDelay = expiresAt - Date.now() - 30_000;
     if (refreshDelay <= 0) return;
     const timer = setTimeout(() => {
-      void refreshSession()
+      void refreshActiveSession()
         .then(updateSession)
         .catch(() => {});
     }, refreshDelay);
     return () => clearTimeout(timer);
-  }, [expiresAt, updateSession]);
+  }, [expiresAt, refreshActiveSession, updateSession]);
 
   useEffect(() => {
     const interceptor = http.interceptors.response.use(
@@ -185,7 +262,7 @@ export function SessionProvider({ children, session }) {
           originalConfig.headers?.Authorization === `Bearer ${activeToken}`
         ) {
           try {
-            const refreshed = await refreshSession();
+            const refreshed = await refreshActiveSession();
             updateSession(refreshed);
             const headers = {
               ...originalConfig.headers,
@@ -200,18 +277,31 @@ export function SessionProvider({ children, session }) {
       },
     );
     return () => http.interceptors.response.eject(interceptor);
-  }, [clearSession, updateSession]);
+  }, [clearSession, refreshActiveSession, updateSession]);
 
   const value = useMemo(
     () => ({
       user: profile,
       setUser,
       updateSession,
+      clearSession,
       login,
+      loginWithOidc,
+      oidcEnabled,
       logout,
       loading,
     }),
-    [profile, setUser, updateSession, login, logout, loading],
+    [
+      profile,
+      setUser,
+      updateSession,
+      clearSession,
+      login,
+      loginWithOidc,
+      oidcEnabled,
+      logout,
+      loading,
+    ],
   );
 
   return (

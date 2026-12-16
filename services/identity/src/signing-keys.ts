@@ -6,12 +6,13 @@ import {
 } from "node:crypto";
 import { publicJwks } from "@badminton/auth-contracts";
 
-export function signingKeys(env: NodeJS.ProcessEnv) {
+export function signingKeys(env: NodeJS.ProcessEnv, requireInProd = true) {
   const input = env.JWT_PRIVATE_KEY?.trim();
   const configuredKid = env.JWT_KEY_ID?.trim();
   if (input && !configuredKid)
     throw new Error("JWT_KEY_ID is required with JWT_PRIVATE_KEY");
   if (
+    requireInProd &&
     !input &&
     !["development", "test"].includes(env.NODE_ENV ?? "development")
   )

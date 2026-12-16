@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { Mail, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { isValidEmailAddress, register } from "../api/auth.js";
 import ResendVerificationForm from "../ui/ResendVerificationForm.jsx";
+import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 
 const fields = [
   { name: "username", label: "Họ và tên", type: "text", autoComplete: "name", minLength: 3, maxLength: 80 },
@@ -14,10 +15,71 @@ const inputClass =
   "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700";
 
 export default function RegisterPage() {
+  const { oidcEnabled, loginWithOidc } = useContext(SessionContext) || {};
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [registration, setRegistration] = useState(null);
   const submitting = useRef(false);
+
+  if (oidcEnabled) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-emerald-50 px-4 py-10 text-slate-900">
+        <section
+          aria-labelledby="registration-title"
+          className="w-full max-w-md rounded-3xl border border-emerald-100 bg-white p-6 shadow-lg sm:p-9"
+        >
+          <Link to="/" className="text-lg font-extrabold text-emerald-800 no-underline">
+            ĐẶT SÂN <span className="text-emerald-600">247</span>
+          </Link>
+          <div className="mb-4 mt-6 grid h-12 w-12 place-items-center rounded-xl bg-emerald-100 text-emerald-800" aria-hidden="true">
+            <UserPlus size={24} />
+          </div>
+          <h1 id="registration-title" className="mb-2 text-2xl font-bold sm:text-3xl">
+            Đăng ký tài khoản
+          </h1>
+          <p className="mb-6 text-sm leading-relaxed text-slate-600">
+            Tạo tài khoản Đặt Sân 247 nhanh chóng hoặc tiếp tục bằng tài khoản Google.
+          </p>
+          <div className="space-y-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void loginWithOidc?.({ prompt: "create", returnTo: "/centers" });
+              }}
+              className="min-h-12 w-full rounded-xl bg-[#0c8040] px-5 py-3 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+            >
+              Đăng ký bằng email
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void loginWithOidc?.({ kcIdpHint: "google", returnTo: "/centers" });
+              }}
+              className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Tiếp tục với Google
+            </button>
+          </div>
+          <p className="mb-0 mt-5 text-center text-sm text-slate-600">
+            Đã có tài khoản?{" "}
+            <button
+              type="button"
+              onClick={() => {
+                void loginWithOidc?.({ returnTo: "/centers" });
+              }}
+              className="font-semibold text-emerald-800 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+            >
+              Đăng nhập
+            </button>
+          </p>
+        </section>
+      </main>
+    );
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();

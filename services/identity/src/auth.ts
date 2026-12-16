@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { Router, type CookieOptions, type Response } from "express";
+import { Router, type CookieOptions, type RequestHandler, type Response } from "express";
 import jwt from "jsonwebtoken";
 import { compare, hash } from "bcryptjs";
 import { rateLimit } from "express-rate-limit";
 import type { IdentityConfig } from "./config/environment";
-import { requireUser } from "./access";
+import { requireUser, type EnsureExternalUser } from "./access";
+import type { KeycloakAdminClient } from "./keycloak-admin";
 
 export interface AuthUser {
   id: string;
@@ -143,15 +144,27 @@ export function authRouter(
   config: IdentityConfig,
   onAccountChanged?: (userId: string) => Promise<void>,
   sendPasswordReset?: (email: string, token: string) => Promise<boolean>,
+  keycloakAdmin?: KeycloakAdminClient,
+  ensureUser?: EnsureExternalUser,
 ) {
   const router = Router();
   const dummyHash = hash("unused-password-for-timing", 12);
+  const rejectLegacyAuth: RequestHandler = (_req, res, next) => {
+    if (config.legacyLocalAuthEnabled === false) {
+      res.status(410).json({
+        message: "Xác thực đã chuyển sang Keycloak OIDC",
+      });
+      return;
+    }
+    next();
+  };
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
   });
   router.post(
     "/login",
+    rejectLegacyAuth,
     rateLimit({
       windowMs: 15 * 60 * 1000,
       limit: 20,
@@ -220,7 +233,8 @@ export function authRouter(
 
   router.post(
     "/change-password",
-    requireUser(config, store.byId),
+    rejectLegacyAuth,
+    requireUser(config, store.byId, false, ensureUser),
     async (req, res) => {
       const actor = res.locals.actor as AuthUser;
       const { currentPassword, newPassword } = req.body || {};
@@ -277,7 +291,7 @@ export function authRouter(
     },
   );
 
-  router.post("/refresh", async (req, res) => {
+  router.post("/refresh", rejectLegacyAuth, async (req, res) => {
     const token = readRefreshToken(req.get("cookie"));
     if (token) {
       const replacement = randomBytes(32).toString("base64url");
@@ -307,7 +321,7 @@ export function authRouter(
     res.status(204).end();
   });
 
-  router.get("/me", requireUser(config, store.byId), (_req, res) => {
+  router.get("/me", requireUser(config, store.byId, false, ensureUser), (_req, res) => {
     res.json({ profile: publicUser(res.locals.actor) });
   });
 
@@ -319,7 +333,7 @@ export function authRouter(
     message: { message: "Quá nhiều yêu cầu đặt lại mật khẩu. Thử lại sau." },
   });
 
-  router.post("/forgot-password", resetRateLimit, async (req, res) => {
+  router.post("/forgot-password", rejectLegacyAuth, resetRateLimit, async (req, res) => {
     const emailRaw = req.body?.email;
     const email =
       typeof emailRaw === "string" ? emailRaw.trim().toLowerCase() : "";
@@ -351,7 +365,7 @@ export function authRouter(
     });
   });
 
-  router.post("/reset-password", resetRateLimit, async (req, res) => {
+  router.post("/reset-password", rejectLegacyAuth, resetRateLimit, async (req, res) => {
     const { token, newPassword } = req.body || {};
     if (
       typeof token !== "string" ||
@@ -390,7 +404,7 @@ export function authRouter(
 
   router.post(
     "/verify-password",
-    requireUser(config, store.byId),
+    requireUser(config, store.byId, false, ensureUser),
     async (req, res) => {
       const actor = res.locals.actor as AuthUser;
       const currentPassword = req.body?.currentPassword;
@@ -401,6 +415,25 @@ export function authRouter(
       ) {
         res.status(400).json({ message: "Vui lòng nhập mật khẩu hiện tại" });
         return;
+      }
+      if (keycloakAdmin) {
+        try {
+          const valid = await keycloakAdmin.verifyUserPassword(
+            actor.email,
+            currentPassword,
+          );
+          if (!valid) {
+            res.status(401).json({ message: "Mật khẩu xác nhận không đúng" });
+            return;
+          }
+          res.json({ verified: true });
+          return;
+        } catch {
+          res.status(503).json({
+            message: "Không thể xác minh mật khẩu với hệ thống xác thực",
+          });
+          return;
+        }
       }
       if (
         !actor.passwordHash ||

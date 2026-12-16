@@ -1,9 +1,12 @@
+import re
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_KEYCLOAK_JWKS_PATH = re.compile(r"^/realms/[A-Za-z0-9_-]+/protocol/openid-connect/certs$")
 
 
 class Settings(BaseSettings):
@@ -50,7 +53,7 @@ class Settings(BaseSettings):
             or not jwks.hostname
             or jwks.username
             or jwks.password
-            or jwks.path != "/.well-known/jwks.json"
+            or (jwks.path != "/.well-known/jwks.json" and not _KEYCLOAK_JWKS_PATH.fullmatch(jwks.path))
             or jwks.query
             or jwks.fragment
         ):

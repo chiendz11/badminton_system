@@ -3,11 +3,14 @@ import jwt from "jsonwebtoken";
 import { ROLES, type Actor } from "./index";
 
 export const JWKS_PATH = "/.well-known/jwks.json";
+const KEYCLOAK_JWKS_PATH =
+  /^\/realms\/[A-Za-z0-9_-]+\/protocol\/openid-connect\/certs$/;
 const KID = /^[A-Za-z0-9_-]{1,128}$/;
 const PUBLIC_COMPONENT = /^[A-Za-z0-9_-]+$/;
 const TTL_MS = 300_000;
 const REFRESH_COOLDOWN_MS = 10_000;
 const MAX_JWKS_BYTES = 65_536;
+const ROLE_PRIORITY = ["super_admin", "center_manager", "staff", "user"] as const;
 
 export type PublicJwk = {
   kty: "RSA";
@@ -26,7 +29,7 @@ export function validateJwksUrl(input: string): string {
     url.password ||
     url.search ||
     url.hash ||
-    url.pathname !== JWKS_PATH
+    (url.pathname !== JWKS_PATH && !KEYCLOAK_JWKS_PATH.test(url.pathname))
   )
     throw new Error(
       "IDENTITY_JWKS_URL must be an HTTP(S) JWKS endpoint without credentials",
@@ -43,6 +46,13 @@ export function publicJwks(document: unknown) {
   for (const entry of list) {
     if (!entry || typeof entry !== "object") throw new Error("Invalid JWK");
     const { kty, use, alg, kid, n, e } = entry;
+    if (["d", "p", "q", "dp", "dq", "qi", "oth"].some((field) => field in entry)) {
+      throw new Error("Invalid RSA public JWK");
+    }
+    // Keycloak publishes encryption keys (use: "enc", alg: "RSA-OAEP") alongside RS256 signing keys.
+    if (kty === "RSA" && use === "enc") {
+      continue;
+    }
     if (
       kty !== "RSA" ||
       use !== "sig" ||
@@ -55,8 +65,7 @@ export function publicJwks(document: unknown) {
       !PUBLIC_COMPONENT.test(n) ||
       typeof e !== "string" ||
       e.length > 16 ||
-      !PUBLIC_COMPONENT.test(e) ||
-      ["d", "p", "q", "dp", "dq", "qi", "oth"].some((field) => field in entry)
+      !PUBLIC_COMPONENT.test(e)
     )
       throw new Error("Invalid RSA public JWK");
     const key = createPublicKey({ key: { kty, n, e }, format: "jwk" });
@@ -64,6 +73,9 @@ export function publicJwks(document: unknown) {
       throw new Error("RSA keys must be at least 2048 bits");
     keys.set(kid, key);
     jwks.push({ kty, use, alg, kid, n, e });
+  }
+  if (keys.size < 1) {
+    throw new Error("JWKS must contain at least one RS256 signing key");
   }
   return { keys, jwks: { keys: jwks } };
 }
@@ -149,34 +161,75 @@ export function createRs256Verifier(options: JwtOptions) {
   };
 }
 
+function matchesAudience(aud: unknown, expected: string): boolean {
+  return aud === expected || (Array.isArray(aud) && aud.includes(expected));
+}
+
+function resolveUserRole(claims: jwt.JwtPayload): (typeof ROLES)[number] | undefined {
+  if (claims.role !== undefined) {
+    return typeof claims.role === "string" &&
+      (ROLES as readonly string[]).includes(claims.role)
+      ? (claims.role as (typeof ROLES)[number])
+      : undefined;
+  }
+  const realmAccess = claims.realm_access as { roles?: unknown } | undefined;
+  if (
+    realmAccess !== undefined &&
+    realmAccess !== null &&
+    typeof realmAccess === "object" &&
+    Array.isArray(realmAccess.roles)
+  ) {
+    const realmRoles = realmAccess.roles;
+    return ROLE_PRIORITY.find((candidate) => realmRoles.includes(candidate)) ?? "user";
+  }
+  return undefined;
+}
+
 export function createUserJwtVerifier(options: JwtOptions): VerifyUserJwt {
   const verify = createRs256Verifier(options);
   return async (token) => {
     const claims = await verify(token);
+    const role = typeof claims === "object" ? resolveUserRole(claims) : undefined;
+    const hasRealmAccess =
+      typeof claims === "object" &&
+      claims.realm_access !== undefined &&
+      claims.realm_access !== null;
+    const rawAuthVersion =
+      typeof claims === "object" && claims.authVersion === undefined && hasRealmAccess
+        ? 0
+        : typeof claims === "object"
+          ? claims.authVersion
+          : undefined;
     if (
       typeof claims !== "object" ||
       (claims.token_use !== undefined && claims.token_use !== "user") ||
-      claims.aud !== options.audience ||
+      !matchesAudience(claims.aud, options.audience) ||
       typeof claims.sub !== "string" ||
       claims.sub.length < 1 ||
       claims.sub.length > 128 ||
-      !ROLES.includes(claims.role) ||
+      !role ||
       !Number.isSafeInteger(claims.exp) ||
-      !Number.isSafeInteger(claims.authVersion) ||
-      claims.authVersion < 0 ||
+      !Number.isSafeInteger(rawAuthVersion) ||
+      rawAuthVersion < 0 ||
       (claims.loyaltyPoints !== undefined &&
         (!Number.isSafeInteger(claims.loyaltyPoints) ||
           claims.loyaltyPoints < 0))
     )
       throw new Error("Invalid token claims");
+    const displayName =
+      typeof claims.name === "string" && claims.name.trim()
+        ? claims.name.slice(0, 150)
+        : typeof claims.preferred_username === "string" && claims.preferred_username.trim()
+          ? claims.preferred_username.slice(0, 150)
+          : typeof claims.email === "string" && claims.email.trim()
+            ? claims.email.slice(0, 150)
+            : claims.sub;
     return {
       userId: claims.sub,
-      role: claims.role,
-      name:
-        typeof claims.name === "string"
-          ? claims.name.slice(0, 150)
-          : claims.sub,
-      authVersion: claims.authVersion,
+      role,
+      name: displayName,
+      ...(typeof claims.email === "string" ? { email: claims.email } : {}),
+      authVersion: rawAuthVersion,
       loyaltyPoints: claims.loyaltyPoints ?? 0,
     };
   };

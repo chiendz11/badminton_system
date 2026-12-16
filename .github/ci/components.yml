@@ -248,3 +248,9 @@ components:
       - commerce_api
     docker: false
     enabled: true
+  keycloak_theme:
+    path: apps/keycloak-theme
+    runtime: web
+    depends_on: []
+    docker: false
+    enabled: true

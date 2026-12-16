@@ -20,8 +20,10 @@ on:
       - 'services/notification-service/**'
       - 'services/storage-service/**'
       - 'services/commerce-service/**'
+      - 'services/keycloak/**'
       - 'apps/web/**'
       - 'apps/admin/**'
+      - 'apps/keycloak-theme/**'
       - 'packages/**'
 
 permissions:
@@ -118,6 +120,12 @@ jobs:
             context: .
             dockerfile: apps/admin/Dockerfile
             image: badminton-admin
+            target: ""
+            build_args: ""
+          - name: keycloak
+            context: .
+            dockerfile: services/keycloak/Dockerfile
+            image: badminton-keycloak
             target: ""
             build_args: ""
 
