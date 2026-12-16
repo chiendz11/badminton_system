@@ -126,4 +126,76 @@ describe("legacy adapters", () => {
       expect.objectContaining({ slotGranularity: 30 }),
     );
   });
+
+  it("hydrates static paths and storage UUIDs for center logoUrl and imageUrlList cleanly", async () => {
+    const fileUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const logoUuid = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const core = {
+      call: vi.fn(async () => ({
+        total: 2,
+        items: [
+          {
+            id: center,
+            name: "Static Center",
+            address: "18 Duy Tân",
+            phone: "0901234567",
+            description: "",
+            facilities: [],
+            googleMapUrl: null,
+            isActive: true,
+            managerId: "mgr-1",
+            slotGranularity: 60,
+            logoFileId: "/images/partners/yonex.jpg",
+            imageFileIds: ["/images/center1.jpg", "/images/center1-1.jpg"],
+            courts: [],
+            pricing: [],
+          },
+          {
+            id: "11111111-1111-4111-8111-111111111112",
+            name: "Uploaded Center",
+            address: "85 Lê Văn Lương",
+            phone: "0901234568",
+            description: "",
+            facilities: [],
+            googleMapUrl: null,
+            isActive: true,
+            managerId: "mgr-2",
+            slotGranularity: 30,
+            logoFileId: logoUuid,
+            imageFileIds: [fileUuid],
+            courts: [],
+            pricing: [],
+          },
+        ],
+      })),
+    } as any;
+
+    const transport = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        items: [
+          { id: logoUuid, url: "https://s3.badminton.local/logo.png" },
+          { id: fileUuid, url: "https://s3.badminton.local/court.jpg" },
+        ],
+      }),
+    })) as any;
+
+    const adapter = new CenterAdapter(core, { url: "http://storage:3000", transport });
+    const res = await adapter.centers({ headers: {} } as any);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(res[0].logoUrl).toBe("/images/partners/yonex.jpg");
+    expect(res[0].imageUrlList).toEqual(["/images/center1.jpg", "/images/center1-1.jpg"]);
+    expect(res[1].logoUrl).toBe("https://s3.badminton.local/logo.png");
+    expect(res[1].imageUrlList).toEqual(["https://s3.badminton.local/court.jpg"]);
+
+    const failingAdapter = new CenterAdapter(core, {
+      url: "http://storage:3000",
+      transport: vi.fn(async () => {
+        throw new Error("storage unreachable");
+      }) as any,
+    });
+    const degraded = await failingAdapter.centers({ headers: {} } as any);
+    expect(degraded[0].imageUrlList).toEqual(["/images/center1.jpg", "/images/center1-1.jpg"]);
+    expect(degraded[1].imageUrlList).toEqual([]);
+  });
 });

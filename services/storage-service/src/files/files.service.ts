@@ -284,6 +284,25 @@ export class FilesService implements OnApplicationBootstrap, OnApplicationShutdo
     actor: Actor,
     fileIds: string[],
   ): Promise<{ items: FileMetadataView[]; nextCursor: null }> {
+    return this.resolveBulk(fileIds, {}, (asset) => {
+      if (!canReadAsset(actor, asset)) {
+        throw new ForbiddenException("Bạn không có quyền truy cập một hoặc nhiều tệp được yêu cầu");
+      }
+    });
+  }
+
+  /** Resolves only READY public assets (e.g., center logos/court photos) without user auth. */
+  async publicUrls(
+    fileIds: string[],
+  ): Promise<{ items: FileMetadataView[]; nextCursor: null }> {
+    return this.resolveBulk(fileIds, { isPublic: true });
+  }
+
+  private async resolveBulk(
+    fileIds: string[],
+    extraFilter: Record<string, unknown>,
+    authorize?: (asset: FileAsset) => void,
+  ): Promise<{ items: FileMetadataView[]; nextCursor: null }> {
     const normalizedIds = fileIds.map((id) => id.toLowerCase());
     const found = await this.assets
       .find({
@@ -291,6 +310,7 @@ export class FilesService implements OnApplicationBootstrap, OnApplicationShutdo
         status: "READY",
         deletedAt: { $exists: false },
         deletePendingAt: { $exists: false },
+        ...extraFilter,
       })
       .lean<FileAsset[]>()
       .exec();
@@ -300,9 +320,7 @@ export class FilesService implements OnApplicationBootstrap, OnApplicationShutdo
     for (const id of normalizedIds) {
       const asset = byId.get(id);
       if (!asset) continue;
-      if (!canReadAsset(actor, asset)) {
-        throw new ForbiddenException("Bạn không có quyền truy cập một hoặc nhiều tệp được yêu cầu");
-      }
+      if (authorize) authorize(asset);
       items.push(await this.toView(asset));
     }
     return { items, nextCursor: null };

@@ -211,4 +211,63 @@ describe("FilesService state transitions & reconciliation", () => {
     const saved = Array.from(docs.values())[0];
     expect(saved.status).toBe("FAILED");
   });
+
+  it("publicUrls resolves only READY and isPublic assets while excluding private INVOICE files", async () => {
+    const publicId = "11111111-1111-4111-8111-111111111111";
+    const privateId = "22222222-2222-4222-8222-222222222222";
+    const stored = [
+      {
+        _id: publicId,
+        uploaderUserId: "mgr-1",
+        type: "COURT_IMAGE",
+        mimeType: "image/jpeg",
+        sizeBytes: 1200,
+        status: "READY",
+        provider: "s3",
+        objectKey: "court-image/mgr-1/a.jpg",
+        isPublic: true,
+        publicUrl: "https://s3.badminton.local/court-image/mgr-1/a.jpg",
+      },
+      {
+        _id: privateId,
+        uploaderUserId: "user-1",
+        type: "INVOICE",
+        mimeType: "image/png",
+        sizeBytes: 800,
+        status: "READY",
+        provider: "s3",
+        objectKey: "invoice/user-1/bill.png",
+        isPublic: false,
+      },
+    ];
+    const findMock = vi.fn((query: Record<string, unknown>) => ({
+      lean: () => ({
+        exec: async () =>
+          stored.filter((doc) => {
+            const ids = (query._id as { $in: string[] }).$in;
+            if (!ids.includes(doc._id)) return false;
+            if (query.isPublic !== undefined && doc.isPublic !== query.isPublic) return false;
+            return doc.status === query.status;
+          }),
+      }),
+    }));
+    const provider = {
+      name: "s3",
+      upload: vi.fn(),
+      resolveUrl: vi.fn(async (_key: string, opts: { publicUrl?: string }) => opts.publicUrl),
+      delete: vi.fn(),
+      isReady: vi.fn(async () => true),
+    };
+    const svc = new FilesService(
+      { find: findMock } as never,
+      provider,
+      loadStorageConfig({ STORAGE_PROVIDER: "memory" }),
+      new Telemetry(),
+    );
+
+    const res = await svc.publicUrls([publicId, privateId]);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0].id).toBe(publicId);
+    expect(res.items[0].url).toBe("https://s3.badminton.local/court-image/mgr-1/a.jpg");
+  });
 });
