@@ -34,7 +34,7 @@ export async function uploadPaymentBillImage(
 ): Promise<string> {
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("type", "INVOICE");
+  formData.append("type", "OTHER");
   if (centerId) formData.append("centerId", centerId);
 
   const { data } = await http.post<{ fileId?: string; id?: string }>(

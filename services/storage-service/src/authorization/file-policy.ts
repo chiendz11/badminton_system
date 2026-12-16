@@ -32,8 +32,15 @@ export function canReadAsset(
   asset: { uploaderUserId: string; type: AssetType; isPublic: boolean },
 ): boolean {
   if (actor.role === "super_admin") return true;
-  if (asset.type === "INVOICE" || !asset.isPublic) {
+  if (asset.type === "INVOICE") {
     return asset.uploaderUserId === actor.userId;
+  }
+  if (!asset.isPublic) {
+    return (
+      asset.uploaderUserId === actor.userId ||
+      actor.role === "center_manager" ||
+      actor.role === "staff"
+    );
   }
   return true;
 }
