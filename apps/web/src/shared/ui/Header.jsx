@@ -108,7 +108,7 @@ const Header = () => {
   };
 
   const navLinkClass =
-    "hover:text-yellow-300 transition-colors whitespace-nowrap font-medium px-2 py-2 block";
+    "hover:text-yellow-300 transition-colors whitespace-nowrap font-medium px-2.5 py-2 block text-[14.5px]";
 
   if (loading) {
     return <div>Đang tải...</div>;
@@ -119,7 +119,7 @@ const Header = () => {
       <header className={isScrolled ? "scrolled" : ""}>
         <div className="container header-container flex items-center justify-between">
           {/* LOGO & AI QUICK LAUNCH ICON (AWS Console style) */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-shrink-0">
             <Link to="/" className="logo flex-shrink-0">
               <div className="logo-icon">
                 <AppIcon className="table-tennis" />
@@ -130,7 +130,7 @@ const Header = () => {
             {/* Amazon Q style AI icon button as highlighted in the user image */}
             <button
               onClick={openChat}
-              className="flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-emerald-400 p-0.5 shadow-md hover:scale-105 active:scale-95 transition-transform"
+              className="flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-emerald-400 p-0.5 shadow-md hover:scale-105 active:scale-95 transition-transform flex-shrink-0"
               title="Mở Trợ lý AI ĐẶT SÂN 247 (Amazon Q style)"
               aria-label="Trợ lý AI ĐẶT SÂN 247"
             >
@@ -141,18 +141,6 @@ const Header = () => {
           </div>
 
           <div className="header-right flex items-center">
-            {/* CONTACT INFO */}
-            <div className="header-contact flex items-center mr-6 hidden lg:flex">
-              <div className="contact-item flex items-center whitespace-nowrap">
-                <AppIcon className="phone-alt" />
-                <span>1900 1809</span>
-              </div>
-              <div className="contact-item flex items-center whitespace-nowrap">
-                <AppIcon className="envelope" />
-                <span>23021710@vnu.edu.vn</span>
-              </div>
-            </div>
-
             {/* MOBILE TOGGLE */}
             <button
               className={`mobile-menu-toggle ${isMobileMenuOpen ? "active" : ""}`}
@@ -165,7 +153,7 @@ const Header = () => {
 
             {/* NAVIGATION MENU */}
             <nav className={isMobileMenuOpen ? "active" : ""}>
-              <ul className="header-links flex items-center gap-1 lg:gap-6">
+              <ul className="header-links flex items-center gap-1 xl:gap-2">
                 <li>
                   <Link to="/" onClick={closeMenu} className={navLinkClass}>
                     Trang Chủ

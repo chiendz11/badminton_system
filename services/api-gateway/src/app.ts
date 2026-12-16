@@ -119,7 +119,16 @@ export function createApp(
   app.use(authenticate(verify, resolvedLookup));
   app.use("/api/identity", identityManagementRoutes(config, transport));
 
-  app.post("/graphql", graphqlMiddleware(new CenterAdapter(core)));
+  app.post(
+    "/graphql",
+    graphqlMiddleware(
+      new CenterAdapter(core, {
+        url: config.storageUrl || "http://localhost:3007",
+        timeoutMs: Math.min(config.storageTimeout || 5000, 5000),
+        transport,
+      }),
+    ),
+  );
 
   app.use("/api", contentRoutes(config, transport));
   app.use("/api", aiRoutes(config, transport));

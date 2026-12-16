@@ -7,6 +7,7 @@ import { STORAGE_CONFIG, type StorageConfig } from "./config";
 import { StorageConfigModule } from "./config.module";
 import { FilesController } from "./files/files.controller";
 import { FilesService } from "./files/files.service";
+import { PublicFilesController } from "./files/public-files.controller";
 import { HealthController } from "./health/health.controller";
 import { FILE_ASSET_MODEL, FileAssetSchema } from "./metadata/file-asset.schema";
 import { MemoryStorageProvider } from "./providers/memory/memory-storage.provider";
@@ -25,7 +26,7 @@ import { STORAGE_PROVIDER_TOKEN } from "./providers/storage-provider.interface";
     }),
     MongooseModule.forFeature([{ name: FILE_ASSET_MODEL, schema: FileAssetSchema }]),
   ],
-  controllers: [FilesController, HealthController],
+  controllers: [PublicFilesController, FilesController, HealthController],
   providers: [
     Telemetry,
     {
