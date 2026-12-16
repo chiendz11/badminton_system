@@ -16,7 +16,7 @@ from app.config import settings
 from app.core_client import BookingCoreClient, CoreError
 from app.db.store import Store
 from app.observability import latency, log, registry, requests
-from app.providers import FakeParser, LLMParser
+from app.providers import FakeParser, LLMParser, LLMResponder, NoopResponder
 from app.rate_limiter import UserRateLimiter
 from app.service import ConversationService
 
@@ -43,6 +43,11 @@ async def lifespan(app):
             lambda: FakeParser() if config.ai_provider == "fake" else LLMParser(config),
             core_http,
             config,
+            responder_factory=lambda: (
+                LLMResponder(config)
+                if config.enable_llm_responder and config.ai_provider != "fake"
+                else NoopResponder()
+            ),
         )
         app.state.service = service
         try:

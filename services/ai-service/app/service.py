@@ -8,16 +8,34 @@ from sqlalchemy import select
 
 from app.core_client import BookingCoreClient
 from app.db.models import Trace, Turn
+from app.providers import LLMResponder, NoopResponder
 from app.schemas import MessageRequest, normalize_state
 from app.tools import BookingTools
 from app.workflow import Workflow
 
 
 class ConversationService:
-    def __init__(self, store, checkpointer, parser_factory, core_http, config, clock=None):
+    def __init__(
+        self,
+        store,
+        checkpointer,
+        parser_factory,
+        core_http,
+        config,
+        clock=None,
+        responder_factory=None,
+    ):
         self.store, self.checkpointer, self.parser_factory = store, checkpointer, parser_factory
         self.core_http, self.config = core_http, config
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.responder_factory = responder_factory or (
+            lambda: (
+                LLMResponder(config)
+                if getattr(config, "enable_llm_responder", False)
+                and getattr(config, "ai_provider", "fake") != "fake"
+                else NoopResponder()
+            )
+        )
 
     async def message(self, id, request, actor, token, request_id):
         async with self.store.locked(id) as session:
@@ -58,6 +76,7 @@ class ConversationService:
                 id,
                 request_id,
                 turn.id,
+                responder=self.responder_factory(),
             )
             graph = workflow.graph(self.checkpointer)
             turn_state = normalize_state(conversation.state)
@@ -65,6 +84,23 @@ class ConversationService:
                 turn_state["negotiation_turns"] = min(
                     50, turn_state.get("negotiation_turns", 0) + 1
                 )
+            recent_rows = (
+                await session.scalars(
+                    select(Turn)
+                    .where(
+                        Turn.conversation_id == id,
+                        Turn.id != turn.id,
+                        Turn.response.is_not(None),
+                    )
+                    .order_by(Turn.created_at.desc(), Turn.id.desc())
+                    .limit(3)
+                )
+            ).all()
+            recent_turns = []
+            for previous in reversed(recent_rows):
+                user_text = (previous.text or "")[:300]
+                assistant_text = ((previous.response or {}).get("assistant_message") or "")[:300]
+                recent_turns.append({"user": user_text, "assistant": assistant_text})
             try:
                 # Keep the entire turn below the gateway's 45-second upstream timeout.
                 # A cancelled mutation retains its committed intent/key for explicit recovery.
@@ -73,6 +109,7 @@ class ConversationService:
                         {
                             "state": turn_state,
                             "message": request.model_dump(),
+                            "recent_turns": recent_turns,
                             "parsed": {},
                             "changed": False,
                             "action": "respond",

@@ -3,7 +3,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _KEYCLOAK_JWKS_PATH = re.compile(r"^/realms/[A-Za-z0-9_-]+/protocol/openid-connect/certs$")
@@ -25,6 +25,22 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model: str = "gpt-4.1-mini"
     llm_timeout_seconds: int = 25
+    enable_llm_responder: bool = Field(
+        default=False,
+        validation_alias=AliasChoices(
+            "AI_ENABLE_LLM_RESPONDER",
+            "ENABLE_LLM_RESPONDER",
+            "enable_llm_responder",
+        ),
+    )
+    llm_responder_timeout_seconds: float = Field(
+        default=5.0,
+        validation_alias=AliasChoices(
+            "AI_LLM_RESPONDER_TIMEOUT_SECONDS",
+            "LLM_RESPONDER_TIMEOUT_SECONDS",
+            "llm_responder_timeout_seconds",
+        ),
+    )
     core_timeout_seconds: int = 5
     max_search_centers: int = 5
     max_options: int = 5
@@ -88,6 +104,8 @@ class Settings(BaseSettings):
             raise ValueError("Invalid search bounds")
         if not 1 <= self.core_timeout_seconds <= 10 or not 1 <= self.llm_timeout_seconds <= 30:
             raise ValueError("Timeouts must fit the gateway request budget")
+        if not 0 < self.llm_responder_timeout_seconds <= 15.0:
+            raise ValueError("Responder timeout must fit the gateway turn budget")
         if not 60 <= self.confirmation_ttl_seconds <= 1800:
             raise ValueError("Confirmation lifetime must be 60..1800 seconds")
         if not 30 <= self.proposal_ttl_seconds <= 600:

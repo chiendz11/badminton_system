@@ -1,7 +1,9 @@
+import asyncio
 import copy
 import hashlib
+import inspect
 from datetime import datetime, timedelta
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from uuid import uuid4
 
 from langgraph.graph import END, START, StateGraph
@@ -21,9 +23,15 @@ from app.observability import (
     revalidation_failures,
 )
 from app.observability import tools as metrics
+from app.providers import NoopResponder, Responder
 from app.recommendation.negotiation import ProposalError, approve_changes, resolve_proposal
 from app.recommendation.ranking import proposal_key
-from app.response_composer import ASK_CHANGE, alternatives_message
+from app.response_composer import (
+    alternatives_message,
+    ask_change_message,
+    diagnostics_summary,
+    verify_llm_reply,
+)
 from app.schemas import (
     Constraints,
     MessageRequest,
@@ -36,6 +44,7 @@ from app.schemas import (
 class Run(TypedDict):
     state: dict
     message: dict
+    recent_turns: NotRequired[list[dict]]
     parsed: dict
     changed: bool
     action: str
@@ -44,6 +53,16 @@ class Run(TypedDict):
 
 
 CONFIRM_TEXTS = {"xac nhan", "xac nhan dat", "xac nhan dat san", "dong y dat", "dat di"}
+LLM_RESPONDER_ACTIONS = {
+    "ASK_CLARIFICATION",
+    "SEARCH_RESULTS",
+    "ALTERNATIVES_PROPOSED",
+    "ASK_CONSTRAINT_CHANGE",
+    "CONFIRM_BOOKING",
+    "FAQ_ANSWER",
+    "FAQ_UNKNOWN",
+    "REPLY",
+}
 
 
 class Workflow:
@@ -57,11 +76,13 @@ class Workflow:
         conversation_id,
         request_id,
         turn_id=None,
+        responder: Responder | None = None,
     ):
         self.parser, self.tools, self.config, self.now = parser, toolset, config, now
         self.persist_intent = persist_intent
         self.conversation_id, self.request_id = conversation_id, request_id
         self.turn_id = turn_id
+        self.responder: Responder = responder if responder is not None else NoopResponder()
 
     def trace(self, run, node, outcome, state=None, **extra):
         state = state if state is not None else run["state"]
@@ -83,6 +104,18 @@ class Workflow:
         )
         return run["traces"] + [entry]
 
+    async def _call_parser(self, text, state, now, recent_turns):
+        try:
+            params = dict(inspect.signature(self.parser.parse).parameters)
+        except (TypeError, ValueError):
+            params = {}
+        supports_recent = "recent_turns" in params or any(
+            param.kind == inspect.Parameter.VAR_KEYWORD for param in params.values()
+        )
+        if supports_recent:
+            return await self.parser.parse(text, state, now, recent_turns=recent_turns)
+        return await self.parser.parse(text, state, now)
+
     async def parse(self, run):
         request = MessageRequest.model_validate(run["message"])
         if run["state"].get("pending_cancellation"):
@@ -98,7 +131,9 @@ class Workflow:
             )
         else:
             try:
-                parsed = await self.parser.parse(request.text, run["state"], self.now)
+                parsed = await self._call_parser(
+                    request.text, run["state"], self.now, run.get("recent_turns")
+                )
                 usage = getattr(self.parser, "usage", {})
                 for direction in ("input", "output"):
                     llm_tokens.labels(direction).inc(usage.get(direction + "_tokens", 0))
@@ -277,7 +312,7 @@ class Workflow:
                 "found",
                 "Mình tìm được các phương án dưới đây. Bạn chọn một phương án để xem xác nhận cuối.",
             )
-        return "empty", ASK_CHANGE
+        return "empty", ask_change_message(result.diagnostics, state["constraints"])
 
     async def search(self, run):
         state = run["state"]
@@ -299,8 +334,9 @@ class Workflow:
         result = SearchResult.model_validate(state["search_result"])
         rejected = set(state.get("rejected_proposal_keys", []))
         choices = [p for p in result.near_miss_options if proposal_key(p) not in rejected]
+        summary = diagnostics_summary(result.diagnostics, state["constraints"])
         if choices:
-            reply = alternatives_message(choices)
+            reply = alternatives_message(choices, result.diagnostics, state["constraints"])
             context = NegotiationContext(
                 search_id=result.search_metadata.search_id,
                 constraints_version=state["version"],
@@ -314,7 +350,9 @@ class Workflow:
             proposals.labels("proposed").inc(len(choices))
             action = "proposed"
         else:
-            action, reply = "ask_change", ASK_CHANGE
+            action, reply = "ask_change", ask_change_message(
+                result.diagnostics, state["constraints"]
+            )
             if state.get("negotiation_turns"):
                 negotiation_turns.observe(state["negotiation_turns"])
                 state["negotiation_turns"] = 0
@@ -323,7 +361,10 @@ class Workflow:
             "action": action,
             "reply": reply,
             "traces": self.trace(
-                run, "RECOMMEND", "bounded_near_miss" if choices else "ask_permission"
+                run,
+                "RECOMMEND",
+                "bounded_near_miss" if choices else "ask_permission",
+                violation_summary=summary,
             ),
         }
 
@@ -346,10 +387,12 @@ class Workflow:
                 if state.get("negotiation_turns"):
                     negotiation_turns.observe(state["negotiation_turns"])
                 state["negotiation_turns"] = 0
+                diagnostics = (state.get("search_result") or {}).get("diagnostics")
                 return {
                     "state": state,
                     "action": "ask_change",
-                    "reply": "Đã bỏ các đề xuất; mình giữ nguyên điều kiện hiện tại. " + ASK_CHANGE,
+                    "reply": "Đã bỏ các đề xuất; mình giữ nguyên điều kiện hiện tại. "
+                    + ask_change_message(diagnostics, state["constraints"]),
                     "traces": self.trace(
                         run,
                         "RESOLVE_PROPOSAL",
@@ -584,7 +627,43 @@ class Workflow:
         )
         if state.get("confirmation_id") and not state.get("pending_booking"):
             state["plan"].append({"action": "WAIT_FOR_CONFIRMATION", "status": "PENDING"})
-        return {"state": state, "traces": self.trace(run, "RESPONSE", state["next_action"])}
+        fallback_reply = run["reply"]
+        final_reply = fallback_reply
+        trace_extra: dict[str, object] = {}
+        if (
+            self.config.enable_llm_responder
+            and state["next_action"] in LLM_RESPONDER_ACTIONS
+            and not isinstance(self.responder, NoopResponder)
+        ):
+            try:
+                async with asyncio.timeout(self.config.llm_responder_timeout_seconds):
+                    candidate = await self.responder.compose(
+                        state["next_action"],
+                        fallback_reply,
+                        state,
+                        recent_turns=run.get("recent_turns"),
+                    )
+                usage = getattr(self.responder, "usage", {})
+                for direction in ("input", "output"):
+                    llm_tokens.labels(direction).inc(usage.get(direction + "_tokens", 0))
+                ok, reason = verify_llm_reply(
+                    candidate, fallback_reply, state["next_action"], state
+                )
+                if ok:
+                    final_reply = candidate.strip()
+                    trace_extra["responder_mode"] = "llm_verified"
+                else:
+                    guard_rejections.labels(f"responder_{reason}").inc()
+                    trace_extra.update(responder_mode="fallback", fallback_reason=reason)
+            except TimeoutError:
+                trace_extra.update(responder_mode="fallback", fallback_reason="timeout")
+            except Exception:
+                trace_extra.update(responder_mode="fallback", fallback_reason="error")
+        return {
+            "state": state,
+            "reply": final_reply,
+            "traces": self.trace(run, "RESPONSE", state["next_action"], **trace_extra),
+        }
 
     def graph(self, checkpointer):
         builder = StateGraph(Run)
