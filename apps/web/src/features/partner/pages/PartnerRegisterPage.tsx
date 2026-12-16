@@ -96,7 +96,7 @@ export default function PartnerRegisterPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 pt-24 pb-16">
+    <main className="min-h-screen bg-slate-50 pt-10 pb-16">
       <section className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Hero */}
         <div className="rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-700 text-white p-8 sm:p-12 shadow-xl">

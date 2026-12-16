@@ -247,7 +247,7 @@ export default function Notifications() {
     return (
       <>
         <Header />
-        <main className="container mx-auto px-4 pt-28 pb-10 max-w-3xl">
+        <main className="container mx-auto px-4 pt-8 pb-10 max-w-3xl">
           <LoginRequired message="Đăng nhập để xem thông báo của bạn." />
         </main>
       </>
@@ -259,7 +259,7 @@ export default function Notifications() {
   return (
     <div className="min-h-screen bg-slate-100">
       <Header />
-      <main className="container mx-auto px-4 pt-28 pb-10 max-w-3xl">
+      <main className="container mx-auto px-4 pt-8 pb-10 max-w-3xl">
         <button
           type="button"
           onClick={goBack}

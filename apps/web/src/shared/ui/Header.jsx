@@ -107,8 +107,23 @@ const Header = () => {
     }
   };
 
-  const navLinkClass =
-    "hover:text-yellow-300 transition-colors whitespace-nowrap font-medium px-2.5 py-2 block text-[14.5px]";
+  const isNavActive = (targetPath) => {
+    if (targetPath === "/") return pathname === "/";
+    if (targetPath === "/centers") {
+      return (
+        pathname === "/centers" ||
+        (pathname.startsWith("/booking") && !pathname.startsWith("/booking-assistant"))
+      );
+    }
+    return pathname === targetPath || pathname.startsWith(`${targetPath}/`);
+  };
+
+  const getNavLinkClass = (active) =>
+    `hover:text-yellow-300 transition-colors whitespace-nowrap px-2.5 py-2 block text-[14.5px] rounded-lg ${
+      active
+        ? "nav-link-active bg-white/15 text-yellow-300 font-semibold"
+        : "font-medium"
+    }`;
 
   if (loading) {
     return <div>Đang tải...</div>;
@@ -155,7 +170,12 @@ const Header = () => {
             <nav className={isMobileMenuOpen ? "active" : ""}>
               <ul className="header-links flex items-center gap-1 xl:gap-2">
                 <li>
-                  <Link to="/" onClick={closeMenu} className={navLinkClass}>
+                  <Link
+                    to="/"
+                    onClick={closeMenu}
+                    aria-current={isNavActive("/") ? "page" : undefined}
+                    className={getNavLinkClass(isNavActive("/"))}
+                  >
                     Trang Chủ
                   </Link>
                 </li>
@@ -163,7 +183,8 @@ const Header = () => {
                   <Link
                     to="/centers"
                     onClick={closeMenu}
-                    className={navLinkClass}
+                    aria-current={isNavActive("/centers") ? "page" : undefined}
+                    className={getNavLinkClass(isNavActive("/centers"))}
                   >
                     Đặt Sân
                   </Link>
@@ -179,7 +200,8 @@ const Header = () => {
                         openChat();
                       }
                     }}
-                    className={navLinkClass}
+                    aria-current={isNavActive("/booking-assistant") ? "page" : undefined}
+                    className={getNavLinkClass(isNavActive("/booking-assistant"))}
                   >
                     Trợ lý đặt sân
                   </Link>
@@ -189,7 +211,8 @@ const Header = () => {
                   <Link
                     to="/pass-market"
                     onClick={closeMenu}
-                    className={navLinkClass}
+                    aria-current={isNavActive("/pass-market") ? "page" : undefined}
+                    className={getNavLinkClass(isNavActive("/pass-market"))}
                   >
                     Chợ Pass
                   </Link>
@@ -199,7 +222,8 @@ const Header = () => {
                   <Link
                     to="/social-sessions"
                     onClick={closeMenu}
-                    className={navLinkClass}
+                    aria-current={isNavActive("/social-sessions") ? "page" : undefined}
+                    className={getNavLinkClass(isNavActive("/social-sessions"))}
                   >
                     Giao lưu
                   </Link>
@@ -209,7 +233,8 @@ const Header = () => {
                   <Link
                     to="/partner"
                     onClick={closeMenu}
-                    className={navLinkClass}
+                    aria-current={isNavActive("/partner") ? "page" : undefined}
+                    className={getNavLinkClass(isNavActive("/partner"))}
                   >
                     Hợp tác chủ sân
                   </Link>
@@ -220,7 +245,8 @@ const Header = () => {
                     <Link
                       to="/messages"
                       onClick={closeMenu}
-                      className={`${navLinkClass} relative`}
+                      aria-current={isNavActive("/messages") ? "page" : undefined}
+                      className={`${getNavLinkClass(isNavActive("/messages"))} relative`}
                       aria-label={
                         unreadMessages > 0
                           ? `Tin nhắn, ${unreadMessages} tin chưa đọc`

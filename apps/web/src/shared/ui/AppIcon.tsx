@@ -50,6 +50,7 @@ import {
   Phone,
   PieChart,
   PlusCircle,
+  QrCode,
   RefreshCw,
   RotateCw,
   Search,
@@ -120,6 +121,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   phone: Phone,
   "phone-alt": Phone,
   "plus-circle": PlusCircle,
+  qrcode: QrCode,
   "redo-alt": RotateCw,
   search: Search,
   "shield-alt": ShieldCheck,
@@ -173,6 +175,10 @@ export default function AppIcon({
     }
     if (token.startsWith("fa-")) {
       if (!resolvedName) resolvedName = token.slice(3);
+      continue;
+    }
+    if (!resolvedName && token in ICON_MAP) {
+      resolvedName = token;
       continue;
     }
     keptClasses.push(token);

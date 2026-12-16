@@ -1,9 +1,8 @@
 header {
   background-color: #0c8040;
   padding: 12px 0;
-  position: fixed;
+  position: sticky;
   top: 0;
-  left: 0;
   width: 100%;
   z-index: 1000;
   transition: all 0.3s ease;
@@ -136,8 +135,13 @@ nav {
 }
 
 .header-links li:hover a::after,
-.header-links li:hover .dropdown-toggle::after {
+.header-links li:hover .dropdown-toggle::after,
+.header-links li a.nav-link-active::after {
   width: calc(100% - 20px);
+}
+
+.header-links li a.nav-link-active {
+  color: #fde047;
 }
 
 /* Dropdown Styles */
