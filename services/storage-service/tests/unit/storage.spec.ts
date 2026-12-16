@@ -65,6 +65,7 @@ describe("magic bytes & upload validation", () => {
 describe("authorization policies", () => {
   it("restricts operational uploads to center_manager/super_admin and keeps INVOICE private", () => {
     expect(canUploadAsset(regularUser, "AVATAR")).toBe(true);
+    expect(canUploadAsset(regularUser, "OTHER")).toBe(true);
     expect(canUploadAsset(regularUser, "CENTER_LOGO")).toBe(false);
     expect(canUploadAsset(regularUser, "INVOICE")).toBe(false);
     expect(canUploadAsset(manager, "CENTER_LOGO")).toBe(true);
@@ -74,6 +75,12 @@ describe("authorization policies", () => {
     expect(canReadAsset(regularUser, invoice)).toBe(false);
     expect(canReadAsset(manager, invoice)).toBe(true);
     expect(canReadAsset(superAdmin, invoice)).toBe(true);
+
+    const paymentProof = { uploaderUserId: regularUser.userId, type: "OTHER" as const, isPublic: false };
+    expect(canReadAsset(regularUser, paymentProof)).toBe(true);
+    expect(canReadAsset(otherUser, paymentProof)).toBe(false);
+    expect(canReadAsset(manager, paymentProof)).toBe(true);
+    expect(canReadAsset(superAdmin, paymentProof)).toBe(true);
 
     const avatar = { uploaderUserId: regularUser.userId, type: "AVATAR" as const, isPublic: true };
     expect(canReadAsset(otherUser, avatar)).toBe(true);
