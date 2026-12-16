@@ -181,6 +181,23 @@ describe("profile and account administration", () => {
       .auth(token(userId), { type: "bearer" })
       .send({ phone: "invalid-phone" })
       .expect(400);
+    await request(app())
+      .patch("/api/v1/me")
+      .auth(token(userId), { type: "bearer" })
+      .send({
+        avatarFileId: "file-uuid-123",
+        avatarUrl: "https://cdn.example.test/avatar.png",
+      })
+      .expect(200);
+    expect(store.updateProfile).toHaveBeenCalledWith(userId, {
+      avatarFileId: "file-uuid-123",
+      avatarUrl: "https://cdn.example.test/avatar.png",
+    });
+    await request(app())
+      .patch("/api/v1/me")
+      .auth(token(userId), { type: "bearer" })
+      .send({ avatarUrl: "javascript:alert(1)" })
+      .expect(400);
   });
   it("validates filters and pagination for administrators", async () => {
     await request(app())

@@ -143,6 +143,8 @@ export class CenterAdapter {
       "description",
       "facilities",
       "googleMapUrl",
+      "latitude",
+      "longitude",
       "totalCourts",
       "slotGranularity",
       "isActive",
@@ -159,6 +161,8 @@ export class CenterAdapter {
     if (!fields.googleMapUrl) delete fields.googleMapUrl;
     if (!create && data.googleMapUrl !== undefined && !data.googleMapUrl)
       fields.googleMapUrl = null;
+    if (!create && data.latitude === null) fields.latitude = null;
+    if (!create && data.longitude === null) fields.longitude = null;
     if (!create && data.logoFileId === null) fields.logoFileId = null;
     return fields;
   }

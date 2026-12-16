@@ -115,6 +115,14 @@ const CenterModal = ({
         setFormData({
           ...center,
           slotGranularity: center.slotGranularity === 30 ? 30 : 60,
+          latitude:
+            center.latitude !== null && center.latitude !== undefined
+              ? String(center.latitude)
+              : "",
+          longitude:
+            center.longitude !== null && center.longitude !== undefined
+              ? String(center.longitude)
+              : "",
           pricing: center.pricing || defaultPricing,
           facilitiesString: center.facilities
             ? center.facilities.join(", ")
@@ -131,6 +139,8 @@ const CenterModal = ({
           totalCourts: 0,
           slotGranularity: 60,
           googleMapUrl: "",
+          latitude: "",
+          longitude: "",
           isActive: false, // Onboarding Bước 1: Khởi tạo cơ sở ở trạng thái DRAFT
           centerManagerId: "",
           facilitiesString: "",
@@ -197,10 +207,20 @@ const CenterModal = ({
 
   // 6. Submit Logic
   const sanitizeData = (data, isCreation = false) => {
+    const parseCoord = (raw) => {
+      if (raw === "" || raw === null || raw === undefined) {
+        return isCreation ? undefined : null;
+      }
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? parsed : undefined;
+    };
+
     const submit = {
       ...data,
       totalCourts: parseInt(data.totalCourts || 0),
       slotGranularity: Number(data.slotGranularity) === 30 ? 30 : 60,
+      latitude: parseCoord(data.latitude),
+      longitude: parseCoord(data.longitude),
       facilities: data.facilitiesString
         ? data.facilitiesString
             .split(",")
@@ -560,6 +580,71 @@ const CenterModal = ({
                     borderRadius: "4px",
                   }}
                 />
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "10px",
+                    marginTop: "10px",
+                  }}
+                >
+                  <div>
+                    <label
+                      style={{
+                        fontWeight: "600",
+                        fontSize: "0.85rem",
+                        display: "block",
+                        marginBottom: "4px",
+                      }}
+                    >
+                      Vĩ độ (Latitude - GPS)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="-90"
+                      max="90"
+                      name="latitude"
+                      value={formData.latitude ?? ""}
+                      onChange={handleChange}
+                      placeholder="VD: 21.0315"
+                      style={{
+                        width: "100%",
+                        padding: "8px",
+                        border: "1px solid #ddd",
+                        borderRadius: "4px",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      style={{
+                        fontWeight: "600",
+                        fontSize: "0.85rem",
+                        display: "block",
+                        marginBottom: "4px",
+                      }}
+                    >
+                      Kinh độ (Longitude - GPS)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="-180"
+                      max="180"
+                      name="longitude"
+                      value={formData.longitude ?? ""}
+                      onChange={handleChange}
+                      placeholder="VD: 105.7832"
+                      style={{
+                        width: "100%",
+                        padding: "8px",
+                        border: "1px solid #ddd",
+                        borderRadius: "4px",
+                      }}
+                    />
+                  </div>
+                </div>
                 {formData.googleMapUrl && (
                   <div
                     style={{

@@ -163,6 +163,8 @@ model Center {
   description String @default("")
   facilities String[]
   googleMapUrl String?
+  latitude Float?
+  longitude Float?
   logoFileId String?
   imageFileIds String[] @default([])
   isActive Boolean @default(true)

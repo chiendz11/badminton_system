@@ -81,6 +81,8 @@ export function centerView(center: any) {
     description: center.description,
     facilities: center.facilities,
     googleMapUrl: center.googleMapUrl,
+    latitude: center.latitude ?? null,
+    longitude: center.longitude ?? null,
     isActive: center.isActive,
     centerManagerId: center.managerId,
     slotGranularity: center.slotGranularity === 30 ? 30 : 60,

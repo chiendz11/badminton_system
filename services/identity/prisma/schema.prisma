@@ -37,10 +37,12 @@ model User {
 }
 
 model Profile {
-  userId String  @id @db.Uuid
-  name   String  @db.VarChar(150)
-  phone  String? @db.VarChar(32)
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String  @id @db.Uuid
+  name         String  @db.VarChar(150)
+  phone        String? @db.VarChar(32)
+  avatarFileId String? @db.VarChar(128)
+  avatarUrl    String? @db.VarChar(1024)
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model EmailVerificationToken {

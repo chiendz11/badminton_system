@@ -13,32 +13,18 @@ const CENTER_SUMMARY_FRAGMENT = `
     centerId
     name
     address
+    description
+    facilities
+    googleMapUrl
+    latitude
+    longitude
     logoUrl
     imageUrlList # 💡 THÊM: Cần lấy danh sách ảnh để chọn làm ảnh bìa (cover)
     totalCourts
     slotGranularity
+    bookingCount
     isActive
     centerManagerId
-  }
-`;
-
-// Fragment cho thông tin chi tiết (dùng trong modal)
-const CENTER_DETAIL_FRAGMENT = `
-  fragment CenterDetail on Center {
-    ...CenterSummary
-    phone
-    description
-    googleMapUrl
-    facilities
-    bookingCount
-
-    courts {
-       courtId
-       name
-       type
-       isActive
-    }
-
     pricing {
       weekday {
         startTime
@@ -50,6 +36,19 @@ const CENTER_DETAIL_FRAGMENT = `
         endTime
         price
       }
+    }
+  }
+`;
+
+// Fragment cho thông tin chi tiết (dùng trong modal)
+const CENTER_DETAIL_FRAGMENT = `
+  fragment CenterDetail on Center {
+    ...CenterSummary
+    courts {
+       courtId
+       name
+       type
+       isActive
     }
   }
   ${CENTER_SUMMARY_FRAGMENT}

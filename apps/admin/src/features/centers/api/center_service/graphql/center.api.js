@@ -16,6 +16,8 @@ const CREATE_CENTER_MUTATION = `
     $slotGranularity: Int,
     $facilities: [String],
     $googleMapUrl: String,
+    $latitude: Float,
+    $longitude: Float,
     $logoFileId: String,
     $imageFileIds: [String],
     $pricing: PricingInput,
@@ -30,6 +32,8 @@ const CREATE_CENTER_MUTATION = `
       slotGranularity: $slotGranularity,
       facilities: $facilities,
       googleMapUrl: $googleMapUrl,
+      latitude: $latitude,
+      longitude: $longitude,
       logoFileId: $logoFileId,
       imageFileIds: $imageFileIds,
       pricing: $pricing,
@@ -77,6 +81,8 @@ export const updateCenterGQL = async (centerId, data) => {
     slotGranularity: data.slotGranularity,
     facilities: data.facilities,
     googleMapUrl: data.googleMapUrl,
+    latitude: data.latitude,
+    longitude: data.longitude,
     isActive: data.isActive,
     pricing: data.pricing,
     centerManagerId: data.centerManagerId,
@@ -113,6 +119,8 @@ const CENTER_SUMMARY_FRAGMENT = `
     centerManagerId
     totalCourts
     slotGranularity
+    latitude
+    longitude
 
     # Media
     logoUrl

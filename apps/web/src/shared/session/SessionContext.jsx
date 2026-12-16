@@ -21,8 +21,12 @@ export const SessionContext = createContext(null);
 function normalizeProfile(profile) {
   if (!profile) return null;
 
+  const avatarUrl = profile.avatarUrl || profile.avatar_url || null;
   return {
     ...profile,
+    avatarFileId: profile.avatarFileId ?? null,
+    avatarUrl,
+    avatar_url: avatarUrl,
     _id: profile._id || profile.userId,
     userId: profile.userId || profile._id,
   };

@@ -16,7 +16,7 @@ export interface AuthUser {
   isVerified: boolean;
   authVersion: number;
   mustChangePassword?: boolean;
-  profile: { name: string } | null;
+  profile: { name: string; avatarFileId?: string | null; avatarUrl?: string | null } | null;
   staffAssignment?: { centerId: string; active: boolean } | null;
 }
 type SessionUser = Pick<
@@ -64,6 +64,8 @@ const publicUser = (user: SessionUser) => ({
   email: user.email,
   role: user.role,
   name: user.profile?.name || user.email,
+  avatarFileId: user.profile?.avatarFileId ?? null,
+  avatarUrl: user.profile?.avatarUrl ?? null,
   mustChangePassword: Boolean(user.mustChangePassword),
   ...(user.staffAssignment?.active
     ? { staffCenterId: user.staffAssignment.centerId }

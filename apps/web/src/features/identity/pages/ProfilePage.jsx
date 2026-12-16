@@ -1,7 +1,11 @@
 import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
-import { getProfile, updateProfile } from "../api/profile.js";
+import { getProfile, updateProfile, uploadAvatar } from "../api/profile.js";
+
+const ALLOWED_AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const DEFAULT_AVATAR_URL = "/default-avatar.svg";
 
 export default function ProfilePage() {
   const {
@@ -13,6 +17,7 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const userId = user?.userId;
   useEffect(() => {
     if (!userId) return;
@@ -51,6 +56,80 @@ export default function ProfilePage() {
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleAvatarChange(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || uploadingAvatar) return;
+
+    if (file.type && !ALLOWED_AVATAR_TYPES.has(file.type)) {
+      setError("Chỉ hỗ trợ ảnh định dạng PNG, JPG hoặc WEBP.");
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      setError("Kích thước ảnh đại diện tối đa 5MB.");
+      return;
+    }
+
+    setUploadingAvatar(true);
+    setError("");
+    setMessage("");
+    try {
+      const uploaded = await uploadAvatar(file);
+      const next = await updateProfile({
+        avatarFileId: uploaded.fileId,
+        avatarUrl: uploaded.url,
+      });
+      setProfile(next);
+      if (setUser) {
+        setUser({
+          ...user,
+          avatarFileId: next.avatarFileId ?? uploaded.fileId,
+          avatarUrl: next.avatarUrl ?? uploaded.url,
+          avatar_url: next.avatarUrl ?? uploaded.url,
+        });
+      }
+      setMessage("Đã cập nhật ảnh đại diện.");
+    } catch (failure) {
+      setError(
+        failure.response?.data?.message ||
+          failure.message ||
+          "Không tải lên được ảnh đại diện. Vui lòng thử lại.",
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    if (uploadingAvatar || !profile?.avatarUrl) return;
+    setUploadingAvatar(true);
+    setError("");
+    setMessage("");
+    try {
+      const next = await updateProfile({
+        avatarFileId: null,
+        avatarUrl: null,
+      });
+      setProfile(next);
+      if (setUser) {
+        setUser({
+          ...user,
+          avatarFileId: null,
+          avatarUrl: null,
+          avatar_url: null,
+        });
+      }
+      setMessage("Đã gỡ ảnh đại diện.");
+    } catch (failure) {
+      setError(
+        failure.response?.data?.message ||
+          "Không gỡ được ảnh đại diện. Vui lòng thử lại.",
+      );
+    } finally {
+      setUploadingAvatar(false);
     }
   }
 
@@ -106,6 +185,46 @@ export default function ProfilePage() {
         {!profile && !error && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ…</p>}
         {profile && (
           <form onSubmit={save} className="grid gap-5">
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <img
+                src={profile.avatarUrl || DEFAULT_AVATAR_URL}
+                alt={`Ảnh đại diện của ${profile.name}`}
+                className="h-20 w-20 rounded-full border-2 border-emerald-600 object-cover bg-white"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = DEFAULT_AVATAR_URL;
+                }}
+              />
+              <div className="flex-1 min-w-[200px] space-y-2">
+                <p className="text-sm font-semibold text-slate-900">Ảnh đại diện</p>
+                <p className="text-xs text-slate-500">
+                  PNG, JPG hoặc WEBP, dung lượng tối đa 5MB.
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-emerald-600 bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">
+                    {uploadingAvatar ? "Đang tải ảnh…" : "Đổi ảnh đại diện"}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      aria-label="Đổi ảnh đại diện"
+                      className="sr-only"
+                      disabled={uploadingAvatar}
+                      onChange={handleAvatarChange}
+                    />
+                  </label>
+                  {profile.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      disabled={uploadingAvatar}
+                      className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      Gỡ ảnh
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
               Email — <span className="font-semibold text-slate-900">{profile.email}</span>
             </div>

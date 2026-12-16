@@ -14,6 +14,8 @@ export interface DirectoryUser {
   email: string;
   name: string;
   phone: string | null;
+  avatarFileId?: string | null;
+  avatarUrl?: string | null;
   role: UserRole;
   isActive: boolean;
   isVerified: boolean;
@@ -83,7 +85,12 @@ export interface ManagementStore {
   profile(id: string): Promise<DirectoryUser | null>;
   updateProfile(
     id: string,
-    patch: { name?: string; phone?: string | null },
+    patch: {
+      name?: string;
+      phone?: string | null;
+      avatarFileId?: string | null;
+      avatarUrl?: string | null;
+    },
   ): Promise<DirectoryUser>;
   list(filter: UserFilter): Promise<{ users: DirectoryUser[]; total: number }>;
   /** Keyset page ordered by id ascending; may return up to `limit` rows. */
@@ -215,7 +222,7 @@ export function managementRouter(
   router.patch("/api/v1/me", userAccess, async (req, res) => {
     const body = req.body;
     if (
-      !validBody(body, ["name", "phone"]) ||
+      !validBody(body, ["name", "phone", "avatarFileId", "avatarUrl"]) ||
       (body.name !== undefined &&
         (typeof body.name !== "string" ||
           !body.name.trim() ||
@@ -224,17 +231,40 @@ export function managementRouter(
         body.phone !== null &&
         (typeof body.phone !== "string" ||
           body.phone.length > 32 ||
-          !/^\+?[0-9 ()-]{3,32}$/.test(body.phone)))
+          !/^\+?[0-9 ()-]{3,32}$/.test(body.phone))) ||
+      (body.avatarFileId !== undefined &&
+        body.avatarFileId !== null &&
+        (typeof body.avatarFileId !== "string" ||
+          !body.avatarFileId.trim() ||
+          body.avatarFileId.trim().length > 128)) ||
+      (body.avatarUrl !== undefined &&
+        body.avatarUrl !== null &&
+        (typeof body.avatarUrl !== "string" ||
+          !body.avatarUrl.trim() ||
+          body.avatarUrl.trim().length > 1024 ||
+          !/^https?:\/\/\S+$/i.test(body.avatarUrl.trim())))
     ) {
-      res
-        .status(400)
-        .json({ message: "Chỉ được cập nhật họ tên và số điện thoại hợp lệ" });
+      res.status(400).json({
+        message: "Chỉ được cập nhật họ tên, số điện thoại và ảnh đại diện hợp lệ",
+      });
       return;
     }
     res.json({
       profile: await store.updateProfile(res.locals.actor.id, {
         ...(body.name !== undefined ? { name: body.name.trim() } : {}),
         ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.avatarFileId !== undefined
+          ? {
+              avatarFileId:
+                body.avatarFileId === null ? null : body.avatarFileId.trim(),
+            }
+          : {}),
+        ...(body.avatarUrl !== undefined
+          ? {
+              avatarUrl:
+                body.avatarUrl === null ? null : body.avatarUrl.trim(),
+            }
+          : {}),
       }),
     });
   });

@@ -282,7 +282,7 @@ const Header = () => {
                         className="flex items-center border border-white text-white rounded-md px-3 py-1 hover:bg-white hover:bg-opacity-20 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <img
-                          src={getAvatarImagePath(user?.avatar_url)}
+                          src={getAvatarImagePath(user?.avatarUrl || user?.avatar_url)}
                           alt="Avatar"
                           className="w-8 h-8 rounded object-cover mr-2"
                           style={{
@@ -291,7 +291,7 @@ const Header = () => {
                           }}
                           onError={(e) => {
                             e.target.onerror = null;
-                            e.target.src = "/images/user_avatar.png";
+                            e.target.src = DEFAULT_AVATAR_URL;
                           }}
                         />
                         <span className="text-base font-medium max-w-[150px] truncate">
