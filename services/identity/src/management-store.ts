@@ -13,7 +13,7 @@ const selectUser = {
   mustChangePassword: true,
   version: true,
   authVersion: true,
-  profile: { select: { name: true, phone: true } },
+  profile: { select: { name: true, phone: true, avatarFileId: true, avatarUrl: true } },
   staffAssignment: { select: { centerId: true, active: true } },
   centerAssignments: {
     where: { active: true },
@@ -42,6 +42,8 @@ function publicUser(
     authVersion: user.authVersion,
     name: user.profile?.name ?? user.email,
     phone: user.profile?.phone ?? null,
+    avatarFileId: user.profile?.avatarFileId ?? null,
+    avatarUrl: user.profile?.avatarUrl ?? null,
     mustChangePassword: Boolean(user.mustChangePassword),
     staffCenterId: user.staffAssignment?.active
       ? user.staffAssignment.centerId
@@ -180,6 +182,8 @@ export function createManagementStore(
             userId: id,
             name: patch.name ?? user.email,
             phone: patch.phone,
+            avatarFileId: patch.avatarFileId,
+            avatarUrl: patch.avatarUrl,
           },
           update: patch,
         });

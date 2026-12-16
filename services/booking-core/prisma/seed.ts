@@ -12,6 +12,9 @@ interface SeedCenterInput {
   managerId: string;
   description: string;
   facilities: string[];
+  googleMapUrl: string;
+  latitude: number;
+  longitude: number;
   slotGranularity: 30 | 60;
   logoFileId: string;
   imageFileIds: string[];
@@ -87,6 +90,9 @@ const DEMO_CENTERS: SeedCenterInput[] = [
     description:
       "Cụm sân thảm tiêu chuẩn trong nhà, trần cao thoáng mát, ánh sáng chống chói ngay trung tâm Cầu Giấy.",
     facilities: ["Bãi đỗ xe", "Phòng thay đồ", "Nước uống", "Sân thảm", "Wifi miễn phí"],
+    googleMapUrl: "https://maps.google.com/maps?q=21.0315,105.7832&t=&z=15&ie=UTF8&iwloc=&output=embed",
+    latitude: 21.0315,
+    longitude: 105.7832,
     slotGranularity: 60,
     logoFileId: "/images/partners/yonex.jpg",
     imageFileIds: ["/images/center1.jpg", "/images/center1-1.jpg", "/images/center1-2.jpg"],
@@ -112,6 +118,9 @@ const DEMO_CENTERS: SeedCenterInput[] = [
     description:
       "6 sân thảm Yonex mới 100%, hỗ trợ đặt linh hoạt theo bước nhảy 30 phút, có quầy POS nước và đan vợt.",
     facilities: ["Bãi đỗ ô tô", "Quầy POS & Nước", "Căng vợt lấy ngay", "Điều hòa", "Sân thảm Yonex"],
+    googleMapUrl: "https://maps.google.com/maps?q=21.0056,105.8027&t=&z=15&ie=UTF8&iwloc=&output=embed",
+    latitude: 21.0056,
+    longitude: 105.8027,
     slotGranularity: 30,
     logoFileId: "/images/partners/victor.png",
     imageFileIds: [
@@ -142,6 +151,9 @@ const DEMO_CENTERS: SeedCenterInput[] = [
     description:
       "Nhà thi đấu trần cao 12m chuẩn tổ chức giải phong trào, khán đài rộng, 5 sân thảm đạt chuẩn thi đấu.",
     facilities: ["Khán đài giải đấu", "Bãi đỗ xe rộng", "Tắm nóng lạnh", "Cho thuê vợt", "Sân thảm"],
+    googleMapUrl: "https://maps.google.com/maps?q=20.9675,105.8342&t=&z=15&ie=UTF8&iwloc=&output=embed",
+    latitude: 20.9675,
+    longitude: 105.8342,
     slotGranularity: 60,
     logoFileId: "/images/partners/lining.png",
     imageFileIds: [
@@ -172,6 +184,9 @@ const DEMO_CENTERS: SeedCenterInput[] = [
     description:
       "Không gian thể thao cao cấp ven Hồ Tây, thảm chống trượt 5mm, khu vực nghỉ chờ và đồ uống thể thao.",
     facilities: ["Khu VIP lounge", "Tủ đồ cá nhân", "Nước điện giải", "Wifi tốc độ cao", "Sân thảm 5mm"],
+    googleMapUrl: "https://maps.google.com/maps?q=21.0619,105.8266&t=&z=15&ie=UTF8&iwloc=&output=embed",
+    latitude: 21.0619,
+    longitude: 105.8266,
     slotGranularity: 60,
     logoFileId: "/images/partners/yonex.jpg",
     imageFileIds: ["/images/center4.webp", "/images/center4-1.jpg", "/images/center4-2.jpg"],
@@ -205,7 +220,14 @@ async function seed() {
   for (const item of DEMO_CENTERS) {
     const existing = await prisma.center.findUnique({
       where: { id: item.id },
-      select: { id: true, imageFileIds: true, logoFileId: true },
+      select: {
+        id: true,
+        imageFileIds: true,
+        logoFileId: true,
+        latitude: true,
+        longitude: true,
+        googleMapUrl: true,
+      },
     });
 
     await prisma.center.upsert({
@@ -213,6 +235,9 @@ async function seed() {
       update: {
         ...(existing && existing.imageFileIds.length === 0 ? { imageFileIds: item.imageFileIds } : {}),
         ...(existing && !existing.logoFileId ? { logoFileId: item.logoFileId } : {}),
+        ...(existing && existing.latitude == null ? { latitude: item.latitude } : {}),
+        ...(existing && existing.longitude == null ? { longitude: item.longitude } : {}),
+        ...(existing && !existing.googleMapUrl ? { googleMapUrl: item.googleMapUrl } : {}),
         slotGranularity: item.slotGranularity,
       },
       create: {
@@ -223,6 +248,9 @@ async function seed() {
         managerId: item.managerId,
         description: item.description,
         facilities: item.facilities,
+        googleMapUrl: item.googleMapUrl,
+        latitude: item.latitude,
+        longitude: item.longitude,
         slotGranularity: item.slotGranularity,
         logoFileId: item.logoFileId,
         imageFileIds: item.imageFileIds,

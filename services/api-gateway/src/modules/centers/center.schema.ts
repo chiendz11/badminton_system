@@ -21,6 +21,8 @@ export const centerTypeDefs = `
         slotGranularity: Int
         facilities: [String]
         googleMapUrl: String
+        latitude: Float
+        longitude: Float
         isActive: Boolean
 
         logoFileId: String
@@ -58,6 +60,8 @@ export const centerTypeDefs = `
         phone: String
         description: String
         googleMapUrl: String
+        latitude: Float
+        longitude: Float
         totalCourts: Int
         slotGranularity: Int
         facilities: [String]
@@ -96,6 +100,8 @@ export const centerTypeDefs = `
             logoFileId: String,
             imageFileIds: [String],
             googleMapUrl: String,
+            latitude: Float,
+            longitude: Float,
 
             pricing: PricingInput, # 🟢 Input lúc tạo
             centerManagerId: String

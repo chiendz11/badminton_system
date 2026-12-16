@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   ValidateIf,
   IsString,
@@ -68,6 +69,16 @@ export class CenterDto {
   @IsUrl({ protocols: ["https"], require_protocol: true })
   @MaxLength(2000)
   googleMapUrl?: string;
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
   @IsOptional() @IsString() @MaxLength(128) logoFileId?: string;
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
@@ -127,6 +138,16 @@ export class UpdateCenterDto {
   @IsUrl({ protocols: ["https"], require_protocol: true })
   @MaxLength(2000)
   googleMapUrl?: string;
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
   @IsOptional() @IsString() @MaxLength(128) logoFileId?: string;
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()

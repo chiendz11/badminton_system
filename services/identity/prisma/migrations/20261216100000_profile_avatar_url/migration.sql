@@ -1,0 +1,2 @@
+ALTER TABLE "Profile" ADD COLUMN "avatarFileId" VARCHAR(128);
+ALTER TABLE "Profile" ADD COLUMN "avatarUrl" VARCHAR(1024);

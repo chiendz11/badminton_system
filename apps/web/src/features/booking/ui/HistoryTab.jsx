@@ -15,6 +15,7 @@ import {
   BookingReviewModal,
   DisputeReportModal,
 } from "../../trust/components/ReviewAndDisputeModals";
+import CheckInTicketModal from "./CheckInTicketModal.jsx";
 
 // Badge for the owner's latest pass post on a booking (booking view `passPost`).
 const PASS_BADGE = {
@@ -65,6 +66,7 @@ const HistoryTab = ({
   // Modal State
   const [reviewTarget, setReviewTarget] = useState(null);
   const [disputeTarget, setDisputeTarget] = useState(null);
+  const [ticketTarget, setTicketTarget] = useState(null);
 
   // Polling Ref to manage interval
   const pollingIntervalRef = useRef(null);
@@ -605,6 +607,21 @@ const HistoryTab = ({
                             </button>
                           )}
 
+                          {booking.paymentStatus === "PAID" &&
+                            ["confirmed", "checked_in"].includes(
+                              (booking.status || "").toLowerCase(),
+                            ) && (
+                            <button
+                              type="button"
+                              className="action-btn-text pay-btn"
+                              title="Mở vé QR check-in tại quầy"
+                              data-testid={`qr-ticket-button-${booking.bookingId}`}
+                              onClick={() => setTicketTarget(booking)}
+                            >
+                              <AppIcon className="qrcode" /> Vé QR Check-in
+                            </button>
+                          )}
+
                           {(() => {
                             const statusLower = (booking.status || "").toLowerCase();
                             const endMs = Date.parse(booking.endsAt || booking.startsAt || "");
@@ -789,6 +806,13 @@ const HistoryTab = ({
           centerId={disputeTarget.centerId}
           centerName={disputeTarget.centerName || "Cụm sân"}
           onClose={() => setDisputeTarget(null)}
+        />
+      )}
+
+      {ticketTarget && (
+        <CheckInTicketModal
+          booking={ticketTarget}
+          onClose={() => setTicketTarget(null)}
         />
       )}
     </div>
