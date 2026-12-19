@@ -183,6 +183,10 @@ describe("legacy adapters", () => {
     const adapter = new CenterAdapter(core, { url: "http://storage:3000", transport });
     const res = await adapter.centers({ headers: {} } as any);
     expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith(
+      "http://storage:3000/api/v1/files/public-urls",
+      expect.objectContaining({ method: "POST" }),
+    );
     expect(res[0].logoUrl).toBe("/images/partners/yonex.jpg");
     expect(res[0].imageUrlList).toEqual(["/images/center1.jpg", "/images/center1-1.jpg"]);
     expect(res[1].logoUrl).toBe("https://s3.badminton.local/logo.png");
@@ -197,5 +201,126 @@ describe("legacy adapters", () => {
     const degraded = await failingAdapter.centers({ headers: {} } as any);
     expect(degraded[0].imageUrlList).toEqual(["/images/center1.jpg", "/images/center1-1.jpg"]);
     expect(degraded[1].imageUrlList).toEqual([]);
+  });
+
+  it("hydrates active and locked managers for super_admin only and fails open", async () => {
+    const mgrActive = "f1f58c68-d261-43c7-8e95-845000866411";
+    const mgrLocked = "f1f58c68-d261-43c7-8e95-845000866412";
+    const core = {
+      call: vi.fn(async () => ({
+        total: 2,
+        items: [
+          {
+            id: center,
+            name: "Active Manager Center",
+            address: "18 Duy Tân",
+            phone: "0901234567",
+            description: "",
+            facilities: [],
+            googleMapUrl: null,
+            isActive: true,
+            managerId: mgrActive,
+            slotGranularity: 60,
+            courts: [],
+            pricing: [],
+          },
+          {
+            id: "11111111-1111-4111-8111-111111111112",
+            name: "Locked Manager Center",
+            address: "85 Lê Văn Lương",
+            phone: "0901234568",
+            description: "",
+            facilities: [],
+            googleMapUrl: null,
+            isActive: true,
+            managerId: mgrLocked,
+            slotGranularity: 60,
+            courts: [],
+            pricing: [],
+          },
+        ],
+      })),
+    } as any;
+
+    const identityTransport = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        total: 2,
+        users: [
+          {
+            userId: mgrActive,
+            name: "Chủ Sân Cầu Giấy",
+            email: "manager@badminton.local",
+            isActive: true,
+          },
+          {
+            userId: mgrLocked,
+            name: "Chủ Sân Đã Khóa",
+            email: "locked@badminton.local",
+            isActive: false,
+          },
+        ],
+      }),
+    })) as any;
+
+    const adapter = new CenterAdapter(core, undefined, {
+      url: "http://identity:8084",
+      transport: identityTransport,
+    });
+
+    // 1. super_admin hydrates both active and locked managers
+    const adminRes = await adapter.centers({
+      actor: { userId: "admin-1", role: "super_admin" },
+      headers: { authorization: "Bearer admin-token" },
+    } as any);
+    expect(identityTransport).toHaveBeenCalledTimes(1);
+    expect(identityTransport).toHaveBeenCalledWith(
+      "http://identity:8084/api/v1/users?role=center_manager&limit=100&offset=0",
+      expect.objectContaining({
+        method: "GET",
+        headers: expect.objectContaining({ Authorization: "Bearer admin-token" }),
+      }),
+    );
+    expect(adminRes[0].manager).toEqual({
+      userId: mgrActive,
+      name: "Chủ Sân Cầu Giấy",
+      email: "manager@badminton.local",
+      isActive: true,
+    });
+    expect(adminRes[1].manager).toEqual({
+      userId: mgrLocked,
+      name: "Chủ Sân Đã Khóa",
+      email: "locked@badminton.local",
+      isActive: false,
+    });
+
+    // 2. Anonymous / regular user skips identity lookup and keeps manager: null
+    identityTransport.mockClear();
+    const anonRes = await adapter.centers({ headers: {} } as any);
+    expect(identityTransport).not.toHaveBeenCalled();
+    expect(anonRes[0].manager).toBeNull();
+    expect(anonRes[1].manager).toBeNull();
+
+    const userRes = await adapter.centers({
+      actor: { userId: "user-1", role: "user" },
+      headers: { authorization: "Bearer user-token" },
+    } as any);
+    expect(identityTransport).not.toHaveBeenCalled();
+    expect(userRes[0].manager).toBeNull();
+
+    // 3. Identity failure fails open
+    const failingIdentity = new CenterAdapter(core, undefined, {
+      url: "http://identity:8084",
+      transport: vi.fn(async () => {
+        throw new Error("identity unreachable");
+      }) as any,
+    });
+    const degraded = await failingIdentity.centers({
+      actor: { userId: "admin-1", role: "super_admin" },
+      headers: { authorization: "Bearer admin-token" },
+    } as any);
+    expect(degraded).toHaveLength(2);
+    expect(degraded[0].manager).toBeNull();
+    expect(degraded[1].manager).toBeNull();
   });
 });

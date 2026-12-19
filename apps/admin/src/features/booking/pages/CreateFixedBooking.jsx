@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 
 // 👇 API
@@ -6,8 +6,10 @@ import {
   getAvailableCourts,
   createFixedBookings,
 } from "../api/booking_service/rest/booking.api.js";
-import { bookingCustomers } from "../../../shared/session/booking-directory.js";
+import { listUsers } from "../../identity/api/users.js";
 import { getAllCentersGQL } from "../../centers/api/center_service/graphql/center.api.js";
+import { SessionContext } from "../../../shared/session/SessionContext.jsx";
+import { ROLES } from "../../../shared/constants/roles.js";
 
 // Icons & UI
 import {
@@ -26,6 +28,7 @@ import "react-datepicker/dist/react-datepicker.css";
 
 const CreateFixedBooking = () => {
   const navigate = useNavigate();
+  const { admin } = useContext(SessionContext);
 
   // ... (Giữ nguyên các State cũ) ...
   const [centers, setCenters] = useState([]);
@@ -98,10 +101,19 @@ const CreateFixedBooking = () => {
       try {
         const [centersData, usersRes] = await Promise.all([
           getAllCentersGQL(),
-          Promise.resolve({ data: bookingCustomers() }),
+          admin?.role === ROLES.SUPER_ADMIN
+            ? listUsers({ role: "user", isActive: "true", limit: 100 }).catch(
+                () => ({ users: [] }),
+              )
+            : Promise.resolve({ users: [] }),
         ]);
         setCenters(centersData || []);
-        setAllUsers(usersRes.data || []);
+        const normalizedUsers = (usersRes?.users || []).map((u) => ({
+          ...u,
+          name: u.name || u.email || u.userId,
+          phone_number: u.phone_number || u.phone || "",
+        }));
+        setAllUsers(normalizedUsers);
       } catch (error) {
         console.error("Init Error:", error);
         setResultModal({
@@ -114,7 +126,7 @@ const CreateFixedBooking = () => {
       }
     };
     initData();
-  }, []);
+  }, [admin?.role]);
 
   // ... (Giữ nguyên logic Search User và check available courts) ...
   const filteredUsers = useMemo(() => {

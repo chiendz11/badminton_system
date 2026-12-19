@@ -52,6 +52,13 @@ export const centerTypeDefs = `
         isActive: Boolean
     }
 
+    type CenterManager {
+        userId: String!
+        name: String!
+        email: String
+        isActive: Boolean!
+    }
+
     type Center  {
         id: ID!
         centerId: String!
@@ -75,6 +82,7 @@ export const centerTypeDefs = `
         bookingCount: Int
         isActive: Boolean
         centerManagerId: String
+        manager: CenterManager
 
         # 🟢 2 Field quan trọng frontend cần
         pricing: Pricing
