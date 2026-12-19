@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BookingAssistant from "../../src/features/assistant/pages/BookingAssistant";
 import { SessionProvider } from "../../src/shared/session/SessionContext.jsx";
@@ -38,13 +38,23 @@ const response = {
   slot_minutes: 60,
   plan_version: 1,
 };
+function CheckoutRouteSpy() {
+  const location = useLocation();
+  return <div data-testid="checkout-route-spy">{location.pathname}</div>;
+}
 function mount() {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={["/booking-assistant"]}>
       <SessionProvider
         session={{ profile: { userId: "customer", name: "Khách" } }}
       >
-        <BookingAssistant />
+        <Routes>
+          <Route path="/booking-assistant" element={<BookingAssistant />} />
+          <Route
+            path="/payments/checkout/:bookingId"
+            element={<CheckoutRouteSpy />}
+          />
+        </Routes>
       </SessionProvider>
     </MemoryRouter>,
   );
@@ -114,7 +124,7 @@ describe("assistant booking consent", () => {
       screen.queryByRole("button", { name: "Xác nhận đặt sân" }),
     ).not.toBeInTheDocument();
   });
-  it("shows separate selection and final confirmation, sending only the server nonce", async () => {
+  it("shows separate selection and final confirmation, sending only the server nonce and routing unpaid bookings to checkout", async () => {
     vi.mocked(sendMessage)
       .mockResolvedValueOnce(response)
       .mockResolvedValueOnce({
@@ -128,7 +138,12 @@ describe("assistant booking consent", () => {
         ...response,
         action: "BOOKED",
         options: [],
-        booking: { id: "booking-1", status: "CONFIRMED", totalPrice: 160000 },
+        booking: {
+          id: "booking-1",
+          status: "CONFIRMED",
+          paymentStatus: "UNPAID",
+          totalPrice: 160000,
+        },
       });
     mount();
     fireEvent.change(screen.getByLabelText("Yêu cầu đặt sân"), {
@@ -150,7 +165,41 @@ describe("assistant booking consent", () => {
       action: "confirm",
       confirmation_id: "nonce-1",
     });
-    expect(await screen.findByText(/booking-1/)).toBeInTheDocument();
+    expect(await screen.findByTestId("checkout-route-spy")).toHaveTextContent(
+      "/payments/checkout/booking-1",
+    );
+  });
+
+  it("shows a pending-payment card with a pay-now button when restoring an unpaid booking", async () => {
+    localStorage.setItem("booking-assistant:customer", "conversation-1");
+    vi.mocked(getConversation).mockResolvedValue({
+      conversation_id: "conversation-1",
+      pending_turn: null,
+      messages: [
+        { role: "assistant", text: "Đang chờ thanh toán", response },
+      ],
+      state: {
+        options: [],
+        selected_option_id: null,
+        confirmation_id: null,
+        booking: {
+          id: "booking-unpaid-1",
+          status: "CONFIRMED",
+          paymentStatus: "UNPAID",
+          totalPrice: 160000,
+        },
+        pending_booking: null,
+        next_action: "BOOKED",
+      },
+    });
+    mount();
+    expect(
+      await screen.findByRole("heading", { name: "Đơn đang chờ thanh toán" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("assistant-pay-now-button"));
+    expect(await screen.findByTestId("checkout-route-spy")).toHaveTextContent(
+      "/payments/checkout/booking-unpaid-1",
+    );
   });
   it("recovers a pending request after reload with its original client message key", async () => {
     localStorage.setItem("booking-assistant:customer", "conversation-1");
@@ -272,5 +321,8 @@ it("shows the cancelled receipt after restoring a conversation", async () => {
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("heading", { name: "Booking đã xác nhận" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Đơn đang chờ thanh toán" }),
   ).not.toBeInTheDocument();
 });

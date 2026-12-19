@@ -445,6 +445,11 @@ const HistoryTab = ({
                             Đã thanh toán
                           </span>
                         )}
+                        {booking.status === "confirmed" && booking.paymentStatus === "UNPAID" && (
+                          <span className="status-badge status-pending">
+                            Chờ thanh toán
+                          </span>
+                        )}
                         {booking.passPost && PASS_BADGE[booking.passPost.status] && (
                           <span
                             className={`status-badge ${PASS_BADGE[booking.passPost.status].className}`}

@@ -567,7 +567,11 @@ class Workflow:
                 confirmation_expires_at=None,
             )
             await self.persist_intent(state)
-            reply, action = "Đặt sân thành công! Mã booking: " + booking["id"], "booked"
+            reply, action = (
+                f"Đã tạo đơn giữ chỗ (chờ thanh toán)! Mã booking: {booking['id']}. "
+                "Vui lòng chuyển khoản VietQR và tải ảnh bill để chủ sân duyệt đơn.",
+                "booked",
+            )
             metrics.labels("create_booking", "confirmed").inc()
         except CoreError as error:
             if error.status in {400, 404, 409, 410}:

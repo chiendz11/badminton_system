@@ -30,7 +30,12 @@ export interface ChatResponse {
   selected_option_id: string | null;
   confirmation_id: string | null;
   requires_confirmation: boolean;
-  booking: { id: string; status: string; totalPrice: number } | null;
+  booking: {
+    id: string;
+    status: string;
+    paymentStatus?: string;
+    totalPrice: number;
+  } | null;
   provider: string;
   slot_minutes: number;
   plan_version: number;

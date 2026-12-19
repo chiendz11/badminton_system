@@ -5,6 +5,8 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import {
   Plus,
   Send,
@@ -32,6 +34,7 @@ import {
 } from "../api/chat";
 
 export default function AssistantDrawer() {
+  const navigate = useNavigate();
   const { isChatOpen, closeChat, goToLogin } = useChat();
   const { user } = (useContext(SessionContext) as unknown as {
     user: { userId?: string; name?: string } | null;
@@ -148,6 +151,19 @@ export default function AssistantDrawer() {
         setResult(data);
         uncertain.current = null;
         setText("");
+        if (
+          (request.action === "confirm" || request.action === "retry") &&
+          data.action === "BOOKED" &&
+          data.booking?.id &&
+          data.booking.status !== "CANCELLED" &&
+          data.booking.paymentStatus !== "PAID"
+        ) {
+          toast.success(
+            "Đã tạo đơn giữ chỗ! Vui lòng thanh toán và tải ảnh bill.",
+          );
+          closeChat();
+          navigate(`/payments/checkout/${data.booking.id}`);
+        }
       } catch (e: unknown) {
         const message = e as {
           response?: { data?: { message?: string; detail?: string } };
@@ -163,7 +179,7 @@ export default function AssistantDrawer() {
         setBusy(false);
       }
     },
-    [busy, id, owner],
+    [busy, id, owner, closeChat, navigate],
   );
 
   const reset = async () => {
@@ -696,21 +712,54 @@ export default function AssistantDrawer() {
                 </section>
               )}
 
-              {/* Booking Success / Cancelled Status */}
-              {result?.booking && (
-                <section className="pl-9 p-3.5 rounded-xl bg-emerald-900/30 border border-emerald-500/40 text-xs space-y-1">
-                  <h4 className="font-bold text-emerald-400">
-                    {result.booking.status === "CANCELLED"
-                      ? "Booking đã hủy"
-                      : "Booking đã xác nhận thành công!"}
-                  </h4>
-                  <p className="text-slate-300">Mã booking: {result.booking.id}</p>
-                  <p className="text-amber-300 font-semibold">
-                    Tổng giá: {result.booking.totalPrice.toLocaleString("vi-VN")}{" "}
-                    đ
-                  </p>
-                </section>
-              )}
+              {/* Booking Pending Payment / Paid / Cancelled Status */}
+              {result?.booking && (() => {
+                const isCancelled = result.booking.status === "CANCELLED";
+                const isPaid = result.booking.paymentStatus === "PAID";
+                const cardClass = isCancelled
+                  ? "pl-9 p-3.5 rounded-xl bg-slate-900/60 border border-slate-600/50 text-xs space-y-1.5"
+                  : isPaid
+                    ? "pl-9 p-3.5 rounded-xl bg-emerald-900/30 border border-emerald-500/40 text-xs space-y-1.5"
+                    : "pl-9 p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/50 text-xs space-y-2";
+                const headingClass = isCancelled
+                  ? "font-bold text-slate-300"
+                  : isPaid
+                    ? "font-bold text-emerald-400"
+                    : "font-bold text-amber-300";
+                const headingText = isCancelled
+                  ? "Booking đã hủy"
+                  : isPaid
+                    ? "Booking đã thanh toán"
+                    : "Đơn đang chờ thanh toán";
+                return (
+                  <section className={cardClass}>
+                    <h4 className={headingClass}>{headingText}</h4>
+                    <p className="text-slate-300">Mã booking: {result.booking.id}</p>
+                    <p className="text-amber-300 font-semibold">
+                      Tổng giá: {result.booking.totalPrice.toLocaleString("vi-VN")}{" "}
+                      đ
+                    </p>
+                    {!isCancelled && !isPaid && (
+                      <>
+                        <p className="text-slate-300 leading-relaxed">
+                          Vui lòng quét mã VietQR và tải ảnh bill chuyển khoản để hoàn tất.
+                        </p>
+                        <button
+                          type="button"
+                          data-testid="assistant-pay-now-button"
+                          onClick={() => {
+                            closeChat();
+                            navigate(`/payments/checkout/${result.booking!.id}`);
+                          }}
+                          className="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
+                        >
+                          Thanh toán &amp; Tải ảnh bill →
+                        </button>
+                      </>
+                    )}
+                  </section>
+                );
+              })()}
 
               <div ref={messagesEndRef} />
             </div>
