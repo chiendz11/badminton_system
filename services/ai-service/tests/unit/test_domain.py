@@ -140,3 +140,42 @@ async def test_offline_saturday_does_not_match_tuesday_or_price_from_time():
     values = {change.field: change.value for change in parsed.changes}
     assert values["date"] == "2030-01-12"
     assert "max_total_price_vnd" not in values
+
+
+def test_same_constraints_search_after_booking_clears_old_booking():
+    old = initial_state()
+    old["constraints"].update(
+        date="2030-01-08", preferred_start=1140, duration_minutes=120, area="Cầu Giấy"
+    )
+    old["booking"] = {
+        "id": "b-1",
+        "status": "CONFIRMED",
+        "paymentStatus": "UNPAID",
+    }
+    updated, changed = merge_state(
+        old,
+        ParsedMessage(intent="search", changes=[]),
+        "Tìm sân trống tối mai 19h",
+    )
+    assert changed is True
+    assert updated["booking"] is None
+    assert updated["version"] == old["version"] + 1
+
+
+def test_confirm_after_booking_keeps_existing_booking_idempotent():
+    old = initial_state()
+    old["constraints"].update(
+        date="2030-01-08", preferred_start=1140, duration_minutes=120, area="Cầu Giấy"
+    )
+    old["booking"] = {
+        "id": "b-1",
+        "status": "CONFIRMED",
+        "paymentStatus": "UNPAID",
+    }
+    updated, changed = merge_state(
+        old,
+        ParsedMessage(intent="confirm", changes=[]),
+        "Xác nhận đặt sân",
+    )
+    assert changed is False
+    assert updated["booking"]["id"] == "b-1"

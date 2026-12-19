@@ -202,9 +202,12 @@ class Workflow:
                 )
                 reply = "Đã bỏ lựa chọn. Mình chưa tạo booking mới."
             elif state.get("booking") and not run["changed"]:
-                status = (
-                    "đã hủy" if state["booking"].get("status") == "CANCELLED" else "đã xác nhận"
-                )
+                if state["booking"].get("status") == "CANCELLED":
+                    status = "đã hủy"
+                elif state["booking"].get("paymentStatus") == "PAID":
+                    status = "đã thanh toán"
+                else:
+                    status = "đang chờ thanh toán"
                 reply = f"Booking {status}: " + state["booking"]["id"]
             elif parsed.intent in {"accept_proposal", "reject_proposal"}:
                 action = "resolve"
