@@ -1,7 +1,10 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import { AssistancePanel } from "../components/AssistancePanel";
 import Header from "../../../shared/ui/Header.jsx";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
+import { useChat } from "../context/ChatContext.jsx";
 import {
   createConversation,
   getConversation,
@@ -14,6 +17,8 @@ import {
 } from "../api/chat";
 
 export default function BookingAssistant() {
+  const navigate = useNavigate();
+  const { goToLogin } = useChat();
   const { user } = useContext(SessionContext) as unknown as {
     user: { userId?: string } | null;
   };
@@ -106,6 +111,18 @@ export default function BookingAssistant() {
         setResult(data);
         uncertain.current = null;
         setText("");
+        if (
+          (request.action === "confirm" || request.action === "retry") &&
+          data.action === "BOOKED" &&
+          data.booking?.id &&
+          data.booking.status !== "CANCELLED" &&
+          data.booking.paymentStatus !== "PAID"
+        ) {
+          toast.success(
+            "Đã tạo đơn giữ chỗ! Vui lòng thanh toán và tải ảnh bill.",
+          );
+          navigate(`/payments/checkout/${data.booking.id}`);
+        }
       } catch (e: unknown) {
         const message = e as {
           response?: { data?: { message?: string; detail?: string } };
@@ -121,7 +138,7 @@ export default function BookingAssistant() {
         setBusy(false);
       }
     },
-    [busy, id, owner],
+    [busy, id, owner, navigate],
   );
   async function reset() {
     if (
@@ -310,9 +327,19 @@ export default function BookingAssistant() {
           tâm hoặc hỏi hướng dẫn.
         </p>
         {!owner && (
-          <p role="alert" className="bg-yellow-100 p-4 rounded">
-            Cần session người dùng do host/Identity cung cấp để chat và đặt sân.
-          </p>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          >
+            <span>Vui lòng đăng nhập để chat và đặt sân cùng Trợ lý AI.</span>
+            <button
+              type="button"
+              onClick={goToLogin}
+              className="rounded-lg bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+            >
+              Đăng nhập
+            </button>
+          </div>
         )}
         {result?.provider === "fake" && (
           <p className="bg-amber-100 p-3 rounded">
@@ -379,6 +406,7 @@ export default function BookingAssistant() {
             data={result.assistance}
             disabled={busy || !!uncertain.current}
             post={post}
+            onPayNow={(bookingId) => navigate(`/payments/checkout/${bookingId}`)}
           />
         )}
         <div className="grid md:grid-cols-2 gap-4">
@@ -441,20 +469,45 @@ export default function BookingAssistant() {
             Kiểm tra lại kết quả đặt
           </button>
         )}
-        {result?.booking && (
-          <section className="bg-green-100 p-5 rounded-lg">
-            <h2 className="font-bold">
-              {result.booking.status === "CANCELLED"
-                ? "Booking đã hủy"
-                : "Booking đã xác nhận"}
-            </h2>
-            <p>Mã: {result.booking.id}</p>
-            <p>
-              Tổng giá Core: {result.booking.totalPrice.toLocaleString("vi-VN")}{" "}
-              đ
-            </p>
-          </section>
-        )}
+        {result?.booking && (() => {
+          const isCancelled = result.booking.status === "CANCELLED";
+          const isPaid = result.booking.paymentStatus === "PAID";
+          const cardClass = isCancelled
+            ? "bg-slate-100 border border-slate-300 p-5 rounded-lg space-y-2"
+            : isPaid
+              ? "bg-green-100 border border-green-300 p-5 rounded-lg space-y-2"
+              : "bg-amber-50 border border-amber-300 p-5 rounded-lg space-y-2";
+          const headingText = isCancelled
+            ? "Booking đã hủy"
+            : isPaid
+              ? "Booking đã thanh toán"
+              : "Đơn đang chờ thanh toán";
+          return (
+            <section className={cardClass}>
+              <h2 className="font-bold">{headingText}</h2>
+              <p>Mã: {result.booking.id}</p>
+              <p>
+                Tổng giá Core: {result.booking.totalPrice.toLocaleString("vi-VN")}{" "}
+                đ
+              </p>
+              {!isCancelled && !isPaid && (
+                <>
+                  <p className="text-sm text-amber-900">
+                    Vui lòng chuyển khoản VietQR và tải ảnh bill để chủ sân duyệt đơn.
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="assistant-pay-now-button"
+                    onClick={() => navigate(`/payments/checkout/${result.booking!.id}`)}
+                    className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                  >
+                    Thanh toán &amp; Tải ảnh bill →
+                  </button>
+                </>
+              )}
+            </section>
+          );
+        })()}
         {id && (
           <details className="border rounded p-4">
             <summary

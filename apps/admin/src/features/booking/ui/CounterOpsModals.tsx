@@ -903,7 +903,11 @@ export function BookingActionControls({
     bookingStatus: string;
     paymentStatus?: string;
     bookDate?: string;
-    courtBookingDetails?: Array<{ courtId: string; timeslots: number[] }>;
+    courtBookingDetails?: Array<{
+      courtId: string;
+      courtName?: string;
+      timeslots: number[];
+    }>;
   };
   userRole?: string;
   onUpdated?: () => void;

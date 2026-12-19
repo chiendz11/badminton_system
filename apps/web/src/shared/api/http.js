@@ -10,6 +10,13 @@ axiosInstance.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   if (import.meta.env.VITE_CLIENT_ID)
     config.headers["x-client-id"] = import.meta.env.VITE_CLIENT_ID;
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    if (typeof config.headers?.delete === "function") {
+      config.headers.delete("Content-Type");
+    }
+    delete config.headers["Content-Type"];
+    delete config.headers["content-type"];
+  }
   return config;
 });
 export default axiosInstance;

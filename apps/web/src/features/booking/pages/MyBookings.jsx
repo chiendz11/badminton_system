@@ -9,8 +9,7 @@ import ModalConfirmation from "../ui/ModalConfirmation.jsx";
 import StatsTab from "../ui/StatusTab.jsx"; // Đảm bảo file này tồn tại (tên là StatusTab.jsx hoặc StatsTab.jsx)
 import HistoryTab from "../ui/HistoryTab.jsx";
 import CreatePassModal from "../../pass/ui/CreatePassModal.jsx";
-import VietQrManualModal from "../../payments/ui/VietQrManualModal";
-import { resumeCheckout, startCheckout } from "../../payments/ui/startCheckout.js";
+import { resumeCheckout } from "../../payments/ui/startCheckout.js";
 import { cancelPassPost } from "../../pass/api/passPosts.js";
 
 // API V2 Imports (Theo cấu trúc thư mục mới)
@@ -93,7 +92,6 @@ const MyBookings = () => {
   const [showActionModal, setShowActionModal] = useState(false);
   const [actionConfig, setActionConfig] = useState(null);
   const [passBooking, setPassBooking] = useState(null);
-  const [vietQrBooking, setVietQrBooking] = useState(null);
   const [payingBookingId, setPayingBookingId] = useState(null);
   const [payError, setPayError] = useState("");
   const [notice, setNotice] = useState("");
@@ -225,15 +223,10 @@ const MyBookings = () => {
     }
   };
 
-  const handlePay = async (booking) => {
+  const handlePay = (booking) => {
     setPayError("");
     setPayingBookingId(booking.bookingId);
-    const error = await startCheckout(booking.bookingId);
-    // On success the browser is already leaving for PayOS.
-    if (error) {
-      setPayError(error);
-      setPayingBookingId(null);
-    }
+    navigate(`/payments/checkout/${booking.bookingId}`);
   };
 
   // Re-open the PayOS link that is still pending instead of creating a new one.
@@ -347,7 +340,6 @@ const MyBookings = () => {
               promptAction={promptAction}
               onPay={handlePay}
               onResumePay={handleResumePay}
-              onManualVietQr={(booking) => setVietQrBooking(booking)}
               payingBookingId={payingBookingId}
               getStatusClass={getStatusClass}
               getStatusText={getStatusText}
@@ -357,20 +349,6 @@ const MyBookings = () => {
       </div>
 
       <Footer />
-
-      {vietQrBooking && (
-        <VietQrManualModal
-          bookingId={vietQrBooking.bookingId}
-          onClose={() => setVietQrBooking(null)}
-          onSubmitted={() => {
-            setVietQrBooking(null);
-            setNotice(
-              "Đã gửi ảnh bill chuyển khoản! Đơn hàng đang chờ chủ sân xác nhận.",
-            );
-            setRefreshHistoryTrigger((prev) => prev + 1);
-          }}
-        />
-      )}
 
       {passBooking && (
         <CreatePassModal

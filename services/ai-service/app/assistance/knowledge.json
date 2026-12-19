@@ -12,9 +12,9 @@
     "source_paths": ["services/booking-core/src/modules/bookings/bookings-query.service.ts", "docs/week-4/BRD.md"]
   },
   {
-    "id": "slot-duration", "version": "2026-10-28", "title": "Độ dài slot và giờ bắt đầu",
+    "id": "slot-duration", "version": "2026-12-20", "title": "Độ dài slot và giờ bắt đầu",
     "phrases": ["một slot", "mỗi slot", "slot dài", "bao nhiêu phút", "nửa tiếng", "90 phút", "một tiếng rưỡi", "quy định giờ"],
-    "answer": "Mỗi slot dài 60 phút và giờ bắt đầu theo giờ tròn. Chơi hai tiếng cần hai slot liên tiếp trên cùng sân. Yêu cầu 18:30 hoặc 90 phút cần sửa lại; chatbot không tự làm tròn giờ hoặc thời lượng.",
+    "answer": "Trên trang đặt sân trực tuyến, từng trung tâm có thể cấu hình slot 30 phút hoặc 60 phút. Riêng tính năng tìm & đặt nhanh qua Trợ lý AI hiện dùng khung giờ chuẩn 60 phút bắt đầu theo giờ tròn (chơi hai tiếng cần hai slot liên tiếp trên cùng sân).",
     "source_paths": ["services/ai-service/app/domain.py", "services/booking-core/src/common/domain/booking-quote.ts"]
   },
   {
@@ -24,10 +24,10 @@
     "source_paths": ["services/ai-service/app/workflow.py", "docs/services/ai/UPGRADE.md"]
   },
   {
-    "id": "payment-refund", "version": "2026-10-28", "title": "Giá booking, thanh toán và hoàn tiền",
-    "phrases": ["đã thanh toán", "hoàn tiền", "phí hủy", "miễn phí hủy", "tiền đã trả", "thu tiền"],
-    "answer": "Phiên bản hiện tại chưa tích hợp thanh toán hoặc hoàn tiền. Booking CONFIRMED và tổng giá booking không chứng minh tiền đã được thu. Chatbot không thể xác nhận bạn đã thanh toán, hứa hoàn tiền hoặc tự đặt chính sách phí hủy.",
-    "source_paths": ["docs/week-4/BRD.md#52-ngoài-phạm-vi", "docs/week-5/architecture/SKELETON_MAPPING.md"]
+    "id": "payment-refund", "version": "2026-12-20", "title": "Thanh toán VietQR, PayOS và hoàn tiền",
+    "phrases": ["đã thanh toán", "hoàn tiền", "phí hủy", "miễn phí hủy", "tiền đã trả", "thu tiền", "vietqr", "payos", "thanh toán vietqr", "quét mã vietqr", "thanh toán payos", "cổng payos", "cách thanh toán", "hướng dẫn thanh toán", "chuyển khoản", "tải ảnh bill", "bill chuyển khoản", "duyệt bill", "thanh toán như thế nào"],
+    "answer": "Hệ thống hỗ trợ thanh toán chuyển khoản VietQR kèm tải ảnh bill để chủ sân đối soát và duyệt đơn (và cổng thanh toán PayOS nếu trung tâm đã cấu hình). Khi tạo đơn từ Trợ lý AI hoặc trang đặt sân, đơn luôn ở trạng thái chờ thanh toán cho tới khi chủ sân duyệt bill hoặc cổng thanh toán xác nhận. Lưu ý: phiên bản hiện tại chưa tích hợp hoàn tiền tự động; chatbot không thể tự xác nhận đã nhận tiền hoặc hứa hoàn tiền.",
+    "source_paths": ["apps/web/src/features/payments/pages/BookingPayment.tsx", "services/booking-core/src/modules/bookings/bookings-command.service.ts", "docs/week-4/BRD.md#52-ngoài-phạm-vi"]
   },
   {
     "id": "uncertain-result", "version": "2026-10-28", "title": "Mất phản hồi khi đặt hoặc hủy",
@@ -64,5 +64,11 @@
     "phrases": ["đến muộn", "đi trễ", "trễ giờ", "muộn giờ", "có bị mất sân không", "bù giờ không", "quá giờ"],
     "answer": "Đối với các booking đã thanh toán (CONFIRMED), sân sẽ được giữ trọn vẹn cho bạn trong suốt khung giờ đã đặt, tuy nhiên hệ thống và trung tâm không hỗ trợ bù giờ cho thời gian bạn đến muộn. Đối với các đơn giữ chỗ chờ thanh toán tại quầy, nếu quá 15 phút tính từ đầu giờ slot mà khách chưa đến làm thủ tục, sân sẽ được tự động giải phóng để nhượng lại cho khách vãng lai.",
     "source_paths": ["services/booking-core/src/modules/bookings/bookings-command.service.ts", "docs/week-4/BRD.md"]
+  },
+  {
+    "id": "qr-checkin", "version": "2026-12-20", "title": "Vé QR Check-in tại quầy lễ tân",
+    "phrases": ["vé qr", "check in", "check-in", "quét qr", "quét mã qr", "mã qr", "vé check in", "vào sân", "nhận sân", "xuất trình vé"],
+    "answer": "Sau khi đơn đặt sân được thanh toán hoặc chủ sân duyệt bill (PAID), hệ thống tự động cấp Vé QR Check-in trong mục Lịch sử đặt sân (có thể mở trực tiếp hoặc tải ảnh PNG về máy). Khi đến sân, nhân viên quầy lễ tân quét mã QR bằng webcam, tải ảnh QR hoặc máy quét USB để xác nhận check-in nhanh chóng và chống quét trùng vé.",
+    "source_paths": ["apps/web/src/features/booking/pages/MyBookings.jsx", "apps/admin/src/features/booking/ui/QrCheckInModal.tsx"]
   }
 ]

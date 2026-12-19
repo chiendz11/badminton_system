@@ -240,7 +240,7 @@ const DashboardAdmin = () => {
           type="button"
           onClick={openChat}
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-emerald-400 p-0.5 shadow-md hover:scale-105 active:scale-95 transition-all text-white text-sm font-semibold"
-          title="Mở Trợ lý AI (Amazon Q style)"
+          title="Mở Trợ lý AI Quản trị"
           aria-label="Trợ lý AI ĐẶT SÂN 247"
         >
           <div className="w-full h-full bg-slate-950 px-3 py-1.5 rounded-[10px] flex items-center gap-2">

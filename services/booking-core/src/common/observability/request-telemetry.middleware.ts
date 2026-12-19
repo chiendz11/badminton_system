@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
+import { exportOtlpSpan, startTraceContext } from "@badminton/observability";
 import { Telemetry } from "./telemetry";
 export function createRequestTelemetryMiddleware(telemetry: Telemetry) {
   return (
@@ -12,14 +13,19 @@ export function createRequestTelemetryMiddleware(telemetry: Telemetry) {
       typeof requested === "string" && /^[a-zA-Z0-9_-]{8,64}$/.test(requested)
         ? requested
         : randomUUID();
+    const trace = startTraceContext(req.headers["traceparent"]);
     req.requestId = requestId;
     res.setHeader("X-Request-Id", requestId);
+    res.setHeader("traceparent", trace.traceparent);
     const began = process.hrtime.bigint();
+    const startTimeNs = BigInt(Date.now()) * 1_000_000n;
     res.on("finish", () => {
       const route =
         typeof req.route?.path === "string" ? req.route.path : "<unmatched>";
       if (route === "/metrics") return;
-      const elapsed = Number(process.hrtime.bigint() - began) / 1e9;
+      const elapsedNs = process.hrtime.bigint() - began;
+      const elapsed = Number(elapsedNs) / 1e9;
+      const endTimeNs = startTimeNs + (elapsedNs > 0n ? elapsedNs : 0n);
       const labels = {
         method: [
           "GET",
@@ -40,6 +46,8 @@ export function createRequestTelemetryMiddleware(telemetry: Telemetry) {
       telemetry.logger.info(
         {
           requestId,
+          traceId: trace.traceId,
+          spanId: trace.spanId,
           actorId: req.actor?.userId,
           method: labels.method,
           route,
@@ -48,6 +56,17 @@ export function createRequestTelemetryMiddleware(telemetry: Telemetry) {
         },
         "http.request",
       );
+      exportOtlpSpan({
+        serviceName: "booking-core",
+        name: `${labels.method} ${route}`,
+        traceContext: trace,
+        startTimeNs,
+        endTimeNs,
+        httpMethod: labels.method,
+        httpRoute: route,
+        httpStatusCode: res.statusCode,
+        requestId,
+      });
     });
     telemetry.context.run({ requestId }, next);
   };

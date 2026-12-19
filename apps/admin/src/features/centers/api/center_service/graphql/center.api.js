@@ -117,6 +117,12 @@ const CENTER_SUMMARY_FRAGMENT = `
     phone
     isActive
     centerManagerId
+    manager {
+      userId
+      name
+      email
+      isActive
+    }
     totalCourts
     slotGranularity
     latitude

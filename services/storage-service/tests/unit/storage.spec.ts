@@ -76,11 +76,15 @@ describe("authorization policies", () => {
     expect(canReadAsset(manager, invoice)).toBe(true);
     expect(canReadAsset(superAdmin, invoice)).toBe(true);
 
-    const paymentProof = { uploaderUserId: regularUser.userId, type: "OTHER" as const, isPublic: false };
+    const paymentProof = { uploaderUserId: regularUser.userId, type: "PAYMENT_PROOF" as const, isPublic: false };
+    expect(canUploadAsset(regularUser, "PAYMENT_PROOF")).toBe(true);
     expect(canReadAsset(regularUser, paymentProof)).toBe(true);
     expect(canReadAsset(otherUser, paymentProof)).toBe(false);
     expect(canReadAsset(manager, paymentProof)).toBe(true);
     expect(canReadAsset(superAdmin, paymentProof)).toBe(true);
+    expect(() =>
+      validateUploadedFile({ buffer: PDF, mimetype: "application/pdf" }, "PAYMENT_PROOF", 1024 * 1024),
+    ).toThrow("chỉ chấp nhận hình ảnh");
 
     const avatar = { uploaderUserId: regularUser.userId, type: "AVATAR" as const, isPublic: true };
     expect(canReadAsset(otherUser, avatar)).toBe(true);
@@ -276,5 +280,95 @@ describe("FilesService state transitions & reconciliation", () => {
     expect(res.items).toHaveLength(1);
     expect(res.items[0].id).toBe(publicId);
     expect(res.items[0].url).toBe("https://s3.badminton.local/court-image/mgr-1/a.jpg");
+  });
+
+  it("supports direct-to-S3 presignUpload and completeUpload with magic-byte validation", async () => {
+    const docs = new Map<string, Record<string, unknown>>();
+    const model = {
+      findOne: vi.fn((q: Record<string, unknown>) => ({
+        lean: () => ({
+          exec: async () =>
+            Array.from(docs.values()).find((d) =>
+              q._id
+                ? d._id === q._id
+                : d.uploaderUserId === q.uploaderUserId &&
+                  d.idempotencyKey === q.idempotencyKey,
+            ) ?? null,
+        }),
+      })),
+      create: vi.fn(async (doc: Record<string, unknown>) => {
+        docs.set(String(doc._id), { ...doc });
+        return doc;
+      }),
+      findOneAndUpdate: vi.fn((q: Record<string, unknown>, u: { $set: Record<string, unknown> }) => ({
+        lean: () => ({
+          exec: async () => {
+            const cur = docs.get(String(q._id));
+            if (!cur) return null;
+            const next = { ...cur, ...u.$set };
+            docs.set(String(q._id), next);
+            return next;
+          },
+        }),
+      })),
+      updateOne: vi.fn(async (q: Record<string, unknown>, u: { $set: Record<string, unknown> }) => {
+        const cur = docs.get(String(q._id));
+        if (cur) docs.set(String(q._id), { ...cur, ...u.$set });
+      }),
+    };
+    const provider = {
+      name: "s3",
+      upload: vi.fn(),
+      createPresignedUpload: vi.fn(async () => ({
+        uploadUrl: "https://s3.badminton.local/signed-put",
+        headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store" },
+        expiresInSeconds: 300,
+      })),
+      inspectObject: vi.fn(async () => ({
+        exists: true,
+        contentLength: PNG.length,
+        headBytes: PNG,
+      })),
+      resolveUrl: vi.fn(async () => "https://s3.badminton.local/signed-get"),
+      delete: vi.fn(async () => undefined),
+      isReady: vi.fn(async () => true),
+    };
+    const svc = new FilesService(
+      model as never,
+      provider,
+      loadStorageConfig({ STORAGE_PROVIDER: "memory" }),
+      new Telemetry(),
+    );
+
+    const presign = await svc.presignUpload(regularUser, "presign-key-1234", {
+      type: "PAYMENT_PROOF",
+      mimeType: "image/png",
+      sizeBytes: PNG.length,
+    });
+    expect(presign.method).toBe("PUT");
+    expect(presign.uploadUrl).toBe("https://s3.badminton.local/signed-put");
+    expect(docs.get(presign.fileId)?.objectKey).toMatch(/^payment_proof\/user-1\/.+\.png$/);
+
+    const completed = await svc.completeUpload(regularUser, presign.fileId);
+    expect(completed.status).toBe("READY");
+    expect(completed.type).toBe("PAYMENT_PROOF");
+    expect(completed.url).toBe("https://s3.badminton.local/signed-get");
+
+    // Negative: spoofed HTML claiming image/png -> deleted and marked FAILED
+    const spoofPresign = await svc.presignUpload(regularUser, "presign-spoof-1234", {
+      type: "PAYMENT_PROOF",
+      mimeType: "image/png",
+      sizeBytes: 32,
+    });
+    provider.inspectObject.mockResolvedValueOnce({
+      exists: true,
+      contentLength: 32,
+      headBytes: Buffer.from("<html>not a png</html>"),
+    });
+    await expect(svc.completeUpload(regularUser, spoofPresign.fileId)).rejects.toThrow(
+      "Định dạng tệp không hợp lệ",
+    );
+    expect(provider.delete).toHaveBeenCalledTimes(1);
+    expect(docs.get(spoofPresign.fileId)?.status).toBe("FAILED");
   });
 });

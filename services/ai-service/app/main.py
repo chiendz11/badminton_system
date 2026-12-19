@@ -1,5 +1,6 @@
 import hmac
 import re
+import secrets
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
 from uuid import UUID, uuid4
@@ -93,6 +94,20 @@ def create_app(service=None, config=None):
         request.state.request_id = (
             candidate if re.fullmatch(r"[A-Za-z0-9_-]{8,64}", candidate) else str(uuid4())
         )
+        tp = request.headers.get("traceparent", "").strip()
+        tp_match = re.fullmatch(
+            r"([0-9a-fA-F]{2})-([0-9a-fA-F]{32})-([0-9a-fA-F]{16})-([0-9a-fA-F]{2})",
+            tp,
+        )
+        trace_id = (
+            tp_match.group(2).lower()
+            if tp_match and tp_match.group(1).lower() != "ff" and tp_match.group(2) != "0" * 32
+            else secrets.token_hex(16)
+        )
+        span_id = secrets.token_hex(8)
+        trace_flag = tp_match.group(4).lower() if tp_match else "01"
+        traceparent = f"00-{trace_id}-{span_id}-{trace_flag}"
+        request.state.trace_id = trace_id
         started = time.monotonic()
         # Bound JSON before parsing, including bodies that omit Content-Length.
         if request.method == "POST":
@@ -124,9 +139,12 @@ def create_app(service=None, config=None):
             requests.labels(request.method, route, str(response.status_code)).inc()
             latency.labels(route).observe(time.monotonic() - started)
         response.headers["X-Request-Id"] = request.state.request_id
+        response.headers["traceparent"] = traceparent
         log(
             "http.completed",
             requestId=request.state.request_id,
+            traceId=trace_id,
+            spanId=span_id,
             method=request.method,
             route=route,
             status=response.status_code,

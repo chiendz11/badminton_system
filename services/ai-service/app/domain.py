@@ -55,10 +55,15 @@ def merge_state(old: dict, parsed: ParsedMessage, text: str):
     ]
     updated = Constraints.model_validate(values).model_dump()
     changed = updated != state["constraints"]
+    restarting_after_booking = bool(
+        parsed.intent == "search"
+        and state.get("booking")
+        and not state.get("pending_booking")
+    )
     if changed and state.get("pending_booking"):
         raise ValueError("Cần kiểm tra lần đặt chưa rõ kết quả trước khi đổi yêu cầu")
     state["constraints"] = updated
-    if changed:
+    if changed or restarting_after_booking:
         state.update(
             version=state["version"] + 1,
             options=[],
@@ -70,7 +75,7 @@ def merge_state(old: dict, parsed: ParsedMessage, text: str):
             search_result=None,
             rejected_proposal_keys=[],
         )
-    return state, changed
+    return state, changed or restarting_after_booking
 
 
 def clarification(c: Constraints, now: datetime):

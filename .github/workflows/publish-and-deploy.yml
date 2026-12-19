@@ -169,3 +169,14 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Scan published container image with Trivy
+        if: steps.check_select.outputs.should_build == 'true'
+        run: |
+          docker run --rm \
+            aquasec/trivy:0.58.2 image \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --format table \
+            --exit-code 0 \
+            "ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:sha-${{ github.sha }}"
+

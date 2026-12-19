@@ -150,6 +150,43 @@ export async function rejectBookingPayment(bookingId: string, reason: string) {
   return data;
 }
 
+export interface BookingLookupView {
+  id: string;
+  centerId: string;
+  centerName: string;
+  slotGranularity?: number;
+  userId?: string;
+  userName: string;
+  date: string;
+  startsAt?: string;
+  endsAt?: string;
+  status: string;
+  type?: string;
+  channel?: string;
+  paymentStatus: string;
+  guestPhone?: string;
+  checkInNote?: string;
+  checkedInAt?: string;
+  noShowAt?: string;
+  billImageFileId?: string;
+  totalPrice: number;
+  selections: Array<{
+    courtId: string;
+    courtName?: string;
+    slots: number[];
+    price?: number;
+  }>;
+}
+
+export async function getBookingById(
+  bookingId: string,
+): Promise<BookingLookupView> {
+  const { data } = await axiosInstance.get<BookingLookupView>(
+    `/api/booking/bookings/${encodeURIComponent(bookingId)}`,
+  );
+  return data;
+}
+
 export async function checkInBooking(bookingId: string, note?: string) {
   const { data } = await axiosInstance.post(
     `/api/booking/bookings/${encodeURIComponent(bookingId)}/check-in`,

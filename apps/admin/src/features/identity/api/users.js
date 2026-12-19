@@ -20,6 +20,21 @@ export async function listManagers() {
   } while (users.length < total);
   return users;
 }
+export async function listAllManagers() {
+  const users = [];
+  let total;
+  do {
+    const page = await listUsers({
+      role: "center_manager",
+      offset: users.length,
+      limit: 100,
+    });
+    users.push(...page.users);
+    total = page.total;
+    if (page.users.length === 0) break;
+  } while (users.length < total);
+  return users;
+}
 export async function changeStatus(userId, isActive, reason) {
   const { data } = await http.patch(
     `/api/identity/users/${encodeURIComponent(userId)}/status`,

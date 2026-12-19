@@ -28,13 +28,63 @@ export async function fetchManualPaymentInfo(
   return data;
 }
 
+interface PresignResponse {
+  fileId: string;
+  uploadUrl?: string;
+  method?: string;
+  headers?: Record<string, string>;
+  alreadyReady?: boolean;
+  file?: { id?: string };
+}
+
 export async function uploadPaymentBillImage(
   file: File,
   centerId?: string,
 ): Promise<string> {
+  const mimeType = file.type || "image/png";
+  const idempotencyKey = newIdempotencyKey();
+
+  try {
+    const { data: presign } = await http.post<PresignResponse>(
+      "/api/storage/files/presign",
+      {
+        type: "PAYMENT_PROOF",
+        mimeType,
+        sizeBytes: file.size,
+        ...(centerId ? { centerId } : {}),
+      },
+      { headers: { "Idempotency-Key": idempotencyKey } },
+    );
+
+    if (presign?.alreadyReady && presign.fileId) {
+      return presign.fileId;
+    }
+    if (!presign?.fileId || !presign?.uploadUrl) {
+      throw new Error("Không nhận được đường dẫn tải ảnh trực tiếp lên S3");
+    }
+
+    const putRes = await fetch(presign.uploadUrl, {
+      method: presign.method || "PUT",
+      headers: presign.headers || { "Content-Type": mimeType },
+      body: file,
+    });
+    if (!putRes.ok) {
+      throw new Error(`Tải ảnh bill trực tiếp lên S3 thất bại (HTTP ${putRes.status})`);
+    }
+
+    const { data: completed } = await http.post<{ id?: string; fileId?: string }>(
+      `/api/storage/files/${encodeURIComponent(presign.fileId)}/complete`,
+    );
+    return completed?.id || completed?.fileId || presign.fileId;
+  } catch (err) {
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    if (status !== 501) throw err;
+  }
+
+  // Fallback for storage providers without direct presigned PUT (e.g. in-memory test backend).
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("type", "OTHER");
+  formData.append("type", "PAYMENT_PROOF");
   if (centerId) formData.append("centerId", centerId);
 
   const { data } = await http.post<{ fileId?: string; id?: string }>(
@@ -42,7 +92,7 @@ export async function uploadPaymentBillImage(
     formData,
     {
       headers: {
-        "Idempotency-Key": newIdempotencyKey(),
+        "Idempotency-Key": idempotencyKey,
       },
     },
   );

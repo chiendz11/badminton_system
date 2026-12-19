@@ -4,7 +4,7 @@ import { getCenterInfoByIdGQL } from "../api/center_service/grahql/center.api.js
 import CenterReviews from "../../content/ui/CenterReviews.jsx";
 import AppIcon from "../../../shared/ui/AppIcon.tsx";
 
-const CenterDetailModal = ({ center, isOpen, onClose }) => {
+const CenterDetailModal = ({ center, isOpen, onClose, onBookCenter }) => {
   const modalRef = useRef(null);
 
   // State to hold the full details. Initialize with props (which is likely summary data)
@@ -241,7 +241,20 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
           <button className="close-btn" onClick={onClose}>
             Đóng
           </button>
-          {
+          {onBookCenter ? (
+            <button
+              type="button"
+              className="book-modal-btn"
+              data-testid="modal-book-now-button"
+              onClick={() => {
+                onClose?.();
+                onBookCenter(center._id);
+              }}
+            >
+              <span>Đặt Sân Ngay</span>
+              <AppIcon className="arrow-right" />
+            </button>
+          ) : (
             <a
               href={`/booking?centerId=${center._id}`}
               className="book-modal-btn"
@@ -249,7 +262,7 @@ const CenterDetailModal = ({ center, isOpen, onClose }) => {
               <span>Đặt Sân Ngay</span>
               <AppIcon className="arrow-right" />
             </a>
-          }
+          )}
         </div>
       </div>
     </div>

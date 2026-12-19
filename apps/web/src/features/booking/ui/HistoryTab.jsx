@@ -445,6 +445,11 @@ const HistoryTab = ({
                             Đã thanh toán
                           </span>
                         )}
+                        {booking.status === "confirmed" && booking.paymentStatus === "UNPAID" && (
+                          <span className="status-badge status-pending">
+                            Chờ thanh toán
+                          </span>
+                        )}
                         {booking.passPost && PASS_BADGE[booking.passPost.status] && (
                           <span
                             className={`status-badge ${PASS_BADGE[booking.passPost.status].className}`}
@@ -582,7 +587,7 @@ const HistoryTab = ({
                             onPay && (
                             <button
                               className="action-btn-text pay-btn"
-                              title="Thanh toán qua PayOS"
+                              title="Thanh toán đơn đặt sân"
                               disabled={payingBookingId === booking.bookingId}
                               onClick={() => onPay(booking)}
                             >
@@ -590,20 +595,6 @@ const HistoryTab = ({
                               {payingBookingId === booking.bookingId
                                 ? "Đang chuyển..."
                                 : "Thanh toán"}
-                            </button>
-                          )}
-
-                          {booking.status === "confirmed" &&
-                            booking.paymentStatus === "UNPAID" &&
-                            Date.parse(booking.startsAt) > Date.now() &&
-                            onManualVietQr && (
-                            <button
-                              type="button"
-                              className="action-btn-text pay-btn"
-                              title="Chuyển khoản VietQR trực tiếp tới chủ sân"
-                              onClick={() => onManualVietQr(booking)}
-                            >
-                              <AppIcon className="qrcode" /> Chuyển khoản VietQR
                             </button>
                           )}
 

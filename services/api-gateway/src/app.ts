@@ -122,11 +122,19 @@ export function createApp(
   app.post(
     "/graphql",
     graphqlMiddleware(
-      new CenterAdapter(core, {
-        url: config.storageUrl || "http://localhost:3007",
-        timeoutMs: Math.min(config.storageTimeout || 5000, 5000),
-        transport,
-      }),
+      new CenterAdapter(
+        core,
+        {
+          url: config.storageUrl || "http://localhost:3007",
+          timeoutMs: Math.min(config.storageTimeout || 5000, 5000),
+          transport,
+        },
+        {
+          url: config.identityUrl,
+          timeoutMs: 5000,
+          transport,
+        },
+      ),
     ),
   );
 

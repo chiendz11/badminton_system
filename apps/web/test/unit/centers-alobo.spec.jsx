@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Centers from "../../src/features/centers/pages/Centers.jsx";
 import { SessionContext } from "../../src/shared/session/SessionContext.jsx";
@@ -10,6 +10,7 @@ import {
   haversineKm,
 } from "../../src/features/centers/utils/geo.js";
 import * as centerApi from "../../src/features/centers/api/center_service/grahql/center.api.js";
+import * as userApi from "../../src/features/booking/api/booking_service/rest/user.api.js";
 
 vi.mock("../../src/shared/ui/Header.jsx", () => ({
   default: () => <header data-testid="mock-header" />,
@@ -22,9 +23,15 @@ vi.mock("../../src/features/centers/ui/CentersMapView.jsx", () => ({
     <div data-testid="centers-map-view">Map ({centers.length})</div>
   ),
 }));
+vi.mock("../../src/features/content/ui/CenterReviews.jsx", () => ({
+  default: () => <div data-testid="mock-center-reviews" />,
+}));
 vi.mock("../../src/features/centers/api/center_service/grahql/center.api.js", () => ({
   getAllCentersGQL: vi.fn(),
   getCenterInfoByIdGQL: vi.fn(),
+}));
+vi.mock("../../src/features/booking/api/booking_service/rest/user.api.js", () => ({
+  checkMyExistsPendingBooking: vi.fn(),
 }));
 
 const MOCK_CENTERS = [
@@ -116,11 +123,24 @@ describe("Centers discovery Alobo features", () => {
     centerApi.getAllCentersGQL.mockResolvedValue(MOCK_CENTERS);
   });
 
-  function renderCenters() {
+  function BookingRouteSpy() {
+    const location = useLocation();
+    return (
+      <div data-testid="booking-route-spy">
+        {location.pathname}
+        {location.search}
+      </div>
+    );
+  }
+
+  function renderCenters(sessionValue = { user: null, loading: false }) {
     return render(
-      <MemoryRouter>
-        <SessionContext.Provider value={{ user: null, loading: false }}>
-          <Centers />
+      <MemoryRouter initialEntries={["/centers"]}>
+        <SessionContext.Provider value={sessionValue}>
+          <Routes>
+            <Route path="/centers" element={<Centers />} />
+            <Route path="/booking" element={<BookingRouteSpy />} />
+          </Routes>
         </SessionContext.Provider>
       </MemoryRouter>,
     );
@@ -185,5 +205,38 @@ describe("Centers discovery Alobo features", () => {
 
     const cards = screen.getAllByTestId(/^center-card-/);
     expect(cards[0].getAttribute("data-testid")).toBe("center-card-c-hoang-mai");
+  });
+
+  it("lets guests click book now on a card without calling pending-booking check", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    renderCenters({ user: null, loading: false });
+    await screen.findByTestId("book-now-button-c-cau-giay");
+
+    fireEvent.click(screen.getByTestId("book-now-button-c-cau-giay"));
+
+    expect(await screen.findByTestId("booking-route-spy")).toHaveTextContent(
+      "/booking?centerId=c-cau-giay",
+    );
+    expect(userApi.checkMyExistsPendingBooking).not.toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
+
+  it("uses the same guest booking flow from the center detail modal", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    centerApi.getCenterInfoByIdGQL.mockResolvedValue(MOCK_CENTERS[0]);
+    renderCenters({ user: null, loading: false });
+    await screen.findByTestId("center-details-button-c-cau-giay");
+
+    fireEvent.click(screen.getByTestId("center-details-button-c-cau-giay"));
+    const modalBookBtn = await screen.findByTestId("modal-book-now-button");
+    fireEvent.click(modalBookBtn);
+
+    expect(await screen.findByTestId("booking-route-spy")).toHaveTextContent(
+      "/booking?centerId=c-cau-giay",
+    );
+    expect(userApi.checkMyExistsPendingBooking).not.toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
   });
 });

@@ -8,6 +8,7 @@ export const ASSET_TYPES = [
   "CENTER_LOGO",
   "COURT_IMAGE",
   "PRODUCT_IMAGE",
+  "PAYMENT_PROOF",
   "INVOICE",
   "OTHER",
 ] as const;

@@ -2,13 +2,17 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { StorageConfig } from "../../config";
 import type {
+  InspectedObject,
   ObjectStorageProvider,
+  PresignedUploadInput,
+  PresignedUploadResult,
   UploadObjectInput,
   UploadObjectResult,
 } from "../storage-provider.interface";
@@ -33,6 +37,8 @@ export class S3StorageProvider implements ObjectStorageProvider {
       client ??
       new S3Client({
         region: s3Config.region,
+        requestChecksumCalculation: "WHEN_REQUIRED",
+        responseChecksumValidation: "WHEN_REQUIRED",
         ...(s3Config.endpoint
           ? { endpoint: s3Config.endpoint, forcePathStyle: s3Config.forcePathStyle }
           : {}),
@@ -44,6 +50,8 @@ export class S3StorageProvider implements ObjectStorageProvider {
             region: s3Config.region,
             endpoint: s3Config.presignEndpoint,
             forcePathStyle: s3Config.forcePathStyle,
+            requestChecksumCalculation: "WHEN_REQUIRED",
+            responseChecksumValidation: "WHEN_REQUIRED",
           })
         : this.client);
     this.presigner = presigner ?? getSignedUrl;
@@ -64,6 +72,69 @@ export class S3StorageProvider implements ObjectStorageProvider {
         ? `${this.s3Config.publicBaseUrl}/${input.objectKey}`
         : undefined;
     return { objectKey: input.objectKey, publicUrl };
+  }
+
+  async createPresignedUpload(
+    input: PresignedUploadInput,
+  ): Promise<PresignedUploadResult> {
+    const cacheControl = input.isPublic
+      ? "public, max-age=31536000, immutable"
+      : "private, no-store";
+    const uploadUrl = await this.presigner(
+      this.presignClient,
+      new PutObjectCommand({
+        Bucket: this.s3Config.bucket,
+        Key: input.objectKey,
+        ContentType: input.mimeType,
+        CacheControl: cacheControl,
+      }),
+      { expiresIn: this.s3Config.presignTtlSeconds },
+    );
+    return {
+      uploadUrl,
+      headers: {
+        "Content-Type": input.mimeType,
+        "Cache-Control": cacheControl,
+      },
+      expiresInSeconds: this.s3Config.presignTtlSeconds,
+    };
+  }
+
+  async inspectObject(objectKey: string): Promise<InspectedObject> {
+    let contentLength: number | undefined;
+    try {
+      const head = await this.client.send(
+        new HeadObjectCommand({
+          Bucket: this.s3Config.bucket,
+          Key: objectKey,
+        }),
+      );
+      contentLength = head.ContentLength;
+    } catch (error) {
+      const meta = error as {
+        name?: string;
+        $metadata?: { httpStatusCode?: number };
+      };
+      if (meta?.name === "NotFound" || meta?.$metadata?.httpStatusCode === 404) {
+        return { exists: false };
+      }
+      throw error;
+    }
+
+    const rangeRes = await this.client.send(
+      new GetObjectCommand({
+        Bucket: this.s3Config.bucket,
+        Key: objectKey,
+        Range: "bytes=0-15",
+      }),
+    );
+    let headBytes: Buffer | undefined;
+    if (rangeRes.Body && typeof (rangeRes.Body as { transformToByteArray?: () => Promise<Uint8Array> }).transformToByteArray === "function") {
+      headBytes = Buffer.from(
+        await (rangeRes.Body as { transformToByteArray: () => Promise<Uint8Array> }).transformToByteArray(),
+      );
+    }
+    return { exists: true, contentLength, headBytes };
   }
 
   async resolveUrl(

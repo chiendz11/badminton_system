@@ -12,10 +12,17 @@ export interface CenterStorageResolverConfig {
   transport?: typeof fetch;
 }
 
+export interface CenterIdentityResolverConfig {
+  url?: string;
+  timeoutMs?: number;
+  transport?: typeof fetch;
+}
+
 export class CenterAdapter {
   constructor(
     private readonly core: BookingCoreClient,
     private readonly storage?: CenterStorageResolverConfig,
+    private readonly identity?: CenterIdentityResolverConfig,
   ) {}
   async centers(req: Request) {
     const items: any[] = [];
@@ -30,12 +37,14 @@ export class CenterAdapter {
       total = result.total;
       page++;
     } while (items.length < total);
-    return this.hydrateImages(items.map(centerView));
+    const views = await this.hydrateImages(items.map(centerView));
+    return this.hydrateManagers(req, views);
   }
   async center(req: Request, value: string) {
-    const [view] = await this.hydrateImages([
+    const views = await this.hydrateImages([
       centerView(await this.core.call(req, "/api/v1/centers/" + id(value))),
     ]);
+    const [view] = await this.hydrateManagers(req, views);
     return view;
   }
   requireManager(req: Request) {
@@ -47,14 +56,15 @@ export class CenterAdapter {
     this.requireManager(req);
     const fields = this.fields(data, true);
     if (!fields.managerId) fields.managerId = req.actor!.userId;
-    const [view] = await this.hydrateImages([
+    const views = await this.hydrateImages([
       centerView(await this.core.call(req, "/api/v1/centers", "POST", fields)),
     ]);
+    const [view] = await this.hydrateManagers(req, views);
     return view;
   }
   async update(req: Request, centerId: string, data: any) {
     this.requireManager(req);
-    const [view] = await this.hydrateImages([
+    const views = await this.hydrateImages([
       centerView(
         await this.core.call(
           req,
@@ -64,6 +74,7 @@ export class CenterAdapter {
         ),
       ),
     ]);
+    const [view] = await this.hydrateManagers(req, views);
     return view;
   }
   async remove(req: Request, centerId: string) {
@@ -72,6 +83,72 @@ export class CenterAdapter {
       isActive: false,
     });
     return true;
+  }
+  /** Hydrates manager summary for super_admin queries using caller's bearer token (fail-open). */
+  private async hydrateManagers(req: Request, views: any[]) {
+    for (const view of views) view.manager = null;
+    if (!views.length) return views;
+    if (req.actor?.role !== "super_admin") return views;
+    const authHeader = req.get?.("authorization") ?? req.headers?.authorization;
+    const authorization = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+    if (!authorization || !this.identity?.url) return views;
+    const hasManagerIds = views.some(
+      (view) => typeof view.centerManagerId === "string" && view.centerManagerId.trim(),
+    );
+    if (!hasManagerIds) return views;
+
+    const transport = this.identity.transport ?? fetch;
+    const base = this.identity.url.replace(/\/+$/, "");
+    const managerById = new Map<
+      string,
+      { userId: string; name: string; email: string | null; isActive: boolean }
+    >();
+    try {
+      let offset = 0;
+      let total = Infinity;
+      const limit = 100;
+      while (offset < total) {
+        const response = await transport(
+          `${base}/api/v1/users?role=center_manager&limit=${limit}&offset=${offset}`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: authorization,
+              Accept: "application/json",
+              "Cache-Control": "no-store",
+            },
+            signal: AbortSignal.timeout(this.identity.timeoutMs ?? 5000),
+            redirect: "error",
+          },
+        );
+        if (!response.ok) break;
+        const payload: any = await response.json();
+        const users: any[] = Array.isArray(payload?.users) ? payload.users : [];
+        if (users.length === 0) break;
+        for (const user of users) {
+          if (!user?.userId) continue;
+          const userId = String(user.userId);
+          managerById.set(userId.toLowerCase(), {
+            userId,
+            name: String(user.name || user.email || userId),
+            email: typeof user.email === "string" ? user.email : null,
+            isActive: Boolean(user.isActive),
+          });
+        }
+        offset += users.length;
+        total = typeof payload?.total === "number" ? payload.total : offset;
+      }
+    } catch {
+      // Fail open: /graphql centers must still load even if identity-service is temporarily down.
+      return views;
+    }
+
+    for (const view of views) {
+      if (typeof view.centerManagerId !== "string") continue;
+      const manager = managerById.get(view.centerManagerId.trim().toLowerCase());
+      view.manager = manager ?? null;
+    }
+    return views;
   }
   /** Hydrates logoUrl and imageUrlList from direct paths/URLs and public storage UUIDs (fail-open). */
   private async hydrateImages(views: any[]) {
@@ -97,7 +174,7 @@ export class CenterAdapter {
       for (let i = 0; i < allIds.length; i += 100) {
         const batch = allIds.slice(i, i + 100);
         try {
-          const response = await transport(`${base}/files/public-urls`, {
+          const response = await transport(`${base}/api/v1/files/public-urls`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ fileIds: batch }),

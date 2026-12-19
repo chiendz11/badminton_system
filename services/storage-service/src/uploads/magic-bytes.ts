@@ -12,7 +12,37 @@ const IMAGE_ONLY_TYPES: ReadonlySet<AssetType> = new Set([
   "CENTER_LOGO",
   "COURT_IMAGE",
   "PRODUCT_IMAGE",
+  "PAYMENT_PROOF",
 ]);
+
+const ALLOWED_MIME_MAP: Readonly<Record<string, DetectedBinary>> = {
+  "image/jpeg": { mimeType: "image/jpeg", extension: "jpg", resourceType: "image" },
+  "image/png": { mimeType: "image/png", extension: "png", resourceType: "image" },
+  "image/gif": { mimeType: "image/gif", extension: "gif", resourceType: "image" },
+  "image/webp": { mimeType: "image/webp", extension: "webp", resourceType: "image" },
+  "application/pdf": { mimeType: "application/pdf", extension: "pdf", resourceType: "raw" },
+};
+
+export function resolveAllowedMime(
+  rawMimeType: string,
+  assetType: AssetType,
+): DetectedBinary {
+  const normalized = rawMimeType?.split(";")[0]?.trim().toLowerCase() ?? "";
+  const entry = ALLOWED_MIME_MAP[normalized];
+  if (!entry) {
+    throw new BadRequestException(
+      "Định dạng tệp không hợp lệ (chỉ chấp nhận JPEG, PNG, WebP, GIF hoặc PDF)",
+    );
+  }
+  if (entry.mimeType === "application/pdf" && IMAGE_ONLY_TYPES.has(assetType)) {
+    throw new BadRequestException(`Loại tệp ${assetType} chỉ chấp nhận hình ảnh`);
+  }
+  return entry;
+}
+
+export function isImageOnlyAssetType(assetType: AssetType): boolean {
+  return IMAGE_ONLY_TYPES.has(assetType);
+}
 
 /** Inspects file magic bytes so spoofed MIME types or HTML/script payloads are rejected. */
 export function detectMagicBytes(buffer: Buffer): DetectedBinary | null {

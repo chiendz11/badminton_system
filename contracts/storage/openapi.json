@@ -12,6 +12,55 @@
     }
   ],
   "paths": {
+    "/files/presign": {
+      "post": {
+        "operationId": "presignUpload",
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Create direct-to-S3 presigned PUT upload URL",
+        "description": "Authenticated uploader requests a short-lived presigned PUT URL for direct S3 upload; client must call POST /files/{fileId}/complete after uploading.",
+        "x-gateway-path": "/api/storage/files/presign",
+        "x-implementation-status": "implemented",
+        "x-delivery-status": "implemented",
+        "responses": {
+          "201": {
+            "description": "Presigned upload session created or replayed"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          }
+        }
+      }
+    },
+    "/files/{fileId}/complete": {
+      "post": {
+        "operationId": "completeUpload",
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Verify and finalize direct-to-S3 upload",
+        "description": "Checks S3 HeadObject + magic bytes on the uploaded object, promotes PENDING -> READY, or deletes and marks FAILED on validation error.",
+        "x-gateway-path": "/api/storage/files/{fileId}/complete",
+        "x-implementation-status": "implemented",
+        "x-delivery-status": "implemented",
+        "responses": {
+          "200": {
+            "description": "Upload verified and marked READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMetadata"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          }
+        }
+      }
+    },
     "/files": {
       "post": {
         "operationId": "uploadFile",
@@ -464,6 +513,7 @@
               "CENTER_LOGO",
               "COURT_IMAGE",
               "PRODUCT_IMAGE",
+              "PAYMENT_PROOF",
               "INVOICE",
               "OTHER"
             ]
@@ -516,6 +566,7 @@
               "CENTER_LOGO",
               "COURT_IMAGE",
               "PRODUCT_IMAGE",
+              "PAYMENT_PROOF",
               "INVOICE",
               "OTHER"
             ]

@@ -186,6 +186,19 @@ const Centers = () => {
   }, []);
 
   const goToBooking = useCallback(async (centerId) => {
+    const navigateToBooking = () => {
+      const bookingData = { centerId, date: today };
+      localStorage.setItem("bookingData", JSON.stringify(bookingData));
+      navigate(`/booking?centerId=${centerId}`);
+    };
+
+    // Khách chưa đăng nhập vẫn được vào xem bảng giờ trống & bảng giá (chuẩn Alobo).
+    // Chỉ kiểm tra spam và đơn giữ chỗ khi đã đăng nhập.
+    if (!user) {
+      navigateToBooking();
+      return;
+    }
+
     // ============================================================
     // 🛑 2. CHECK SPAM (SIMPLE VERSION)
     // ============================================================
@@ -201,8 +214,6 @@ const Centers = () => {
     // ============================================================
 
     try {
-      // Logic kiểm tra Pending cũ của bạn
-      // (Lưu ý: đoạn này bạn đang hardcode true, nhớ sửa lại call API thật nhé)
       const checkResult = await checkMyExistsPendingBooking(centerId);
 
       if (checkResult && checkResult.exists) {
@@ -217,11 +228,13 @@ const Centers = () => {
         if (centerInfo) {
           localStorage.setItem("centerName", centerInfo.name);
         }
-        const bookingData = { centerId, date: today };
-        localStorage.setItem("bookingData", JSON.stringify(bookingData));
-        navigate("/booking");
+        navigateToBooking();
       }
     } catch (error) {
+      if (error?.response?.status === 401) {
+        navigateToBooking();
+        return;
+      }
       alert("Lỗi kiểm tra booking pending: " + error.message);
     }
   }, [user, today, navigate]);
@@ -874,6 +887,7 @@ const Centers = () => {
             center={selectedCenter}
             isOpen={modalOpen}
             onClose={closeModal}
+            onBookCenter={goToBooking}
             data-testid="center-detail-modal"
           />
         )}

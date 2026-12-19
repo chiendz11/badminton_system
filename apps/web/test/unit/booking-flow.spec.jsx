@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import Booking from "../../src/features/booking/pages/Booking.jsx";
 import { SessionProvider } from "../../src/shared/session/SessionContext.jsx";
@@ -29,6 +29,16 @@ beforeEach(() => {
   localStorage.clear();
   vi.setSystemTime(new Date("2030-01-07T00:00:00+07:00"));
   vi.spyOn(window, "alert").mockImplementation(() => {});
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+  }
   getCenterInfoByIdGQL.mockResolvedValue(center);
   getPendingMapping.mockResolvedValue({});
 });
@@ -36,13 +46,20 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+function PaymentRouteSpy() {
+  const location = useLocation();
+  return <div data-testid="payment-route-spy">{location.pathname}</div>;
+}
 async function select() {
   render(
     <MemoryRouter initialEntries={["/booking?centerId=center-1"]}>
       <SessionProvider
         session={{ profile: { userId: "customer-1", name: "Khách" } }}
       >
-        <Booking />
+        <Routes>
+          <Route path="/booking" element={<Booking />} />
+          <Route path="/payments/checkout/:bookingId" element={<PaymentRouteSpy />} />
+        </Routes>
       </SessionProvider>
     </MemoryRouter>,
   );
@@ -55,7 +72,7 @@ async function select() {
   );
 }
 describe("upstream booking flow", () => {
-  it("confirms hourly slots using the original payload and stays on the original grid", async () => {
+  it("confirms hourly slots using the original payload and redirects to checkout", async () => {
     confirmBookingToDB.mockResolvedValue({
       booking: { _id: "booking-1", bookingStatus: "confirmed" },
     });
@@ -71,12 +88,9 @@ describe("upstream booking flow", () => {
         expect.any(String),
       ),
     );
-    await waitFor(() =>
-      expect(window.alert).toHaveBeenCalledWith(
-        "Đặt sân thành công! Mã đơn: booking-1",
-      ),
+    expect(await screen.findByTestId("payment-route-spy")).toHaveTextContent(
+      "/payments/checkout/booking-1",
     );
-    expect(screen.getByTestId("booking-page")).toBeInTheDocument();
     expect(localStorage.getItem("bookingId")).toBeNull();
   });
   it("reports a competing hold and clears the conflicting slot rather than showing a successful booking", async () => {
@@ -96,5 +110,27 @@ describe("upstream booking flow", () => {
     expect(
       screen.queryByTestId("confirm-booking-button"),
     ).not.toBeInTheDocument();
+  });
+  it("lets guests preview slots and opens LoginModal when confirming", async () => {
+    render(
+      <MemoryRouter initialEntries={["/booking?centerId=center-1"]}>
+        <SessionProvider session={null}>
+          <Booking />
+        </SessionProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Sân gốc");
+    expect(screen.getByTestId("booking-guest-banner")).toBeInTheDocument();
+    await waitFor(() => expect(getPendingMapping).toHaveBeenCalled());
+
+    fireEvent.click(screen.getAllByTitle("trống")[0].parentElement);
+    const confirmBtn = screen.getByTestId("confirm-booking-button");
+    expect(confirmBtn).toHaveTextContent("Đăng nhập để đặt sân");
+
+    fireEvent.click(confirmBtn);
+    expect(confirmBookingToDB).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Đăng nhập" })).toHaveAttribute(
+      "open",
+    );
   });
 });

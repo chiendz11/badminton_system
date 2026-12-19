@@ -159,6 +159,25 @@ jobs:
     with:
       component_name: ${{ matrix.name }}
       component_path: ${{ matrix.path }}
+  security-scan:
+    name: Trivy Security Scan (Vuln/Secret/Misconfig)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Scan repository filesystem with Trivy
+        run: |
+          docker run --rm \
+            -v "${PWD}:/repo:ro" -w /repo \
+            aquasec/trivy:0.58.2 fs \
+            --scanners vuln,secret,misconfig \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --format table \
+            --exit-code 0 \
+            .
   ci-success:
     name: CI / required
     if: always()
@@ -169,6 +188,7 @@ jobs:
       - python
       - web
       - contract
+      - security-scan
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -177,7 +197,7 @@ jobs:
           python3 - <<'PYTHON'
           import json, os
           needs = json.loads(os.environ['RESULTS'])
-          for job in ['configuration', 'detect-changes']:
+          for job in ['configuration', 'detect-changes', 'security-scan']:
               if needs[job]['result'] != 'success':
                   raise SystemExit(f"{job}: {needs[job]['result']}")
           outputs = needs['detect-changes']['outputs']

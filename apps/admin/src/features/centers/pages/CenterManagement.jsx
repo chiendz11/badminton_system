@@ -6,7 +6,7 @@ import {
   getCenterInfoByIdGQL,
   deleteCenterGQL,
 } from "../api/center_service/graphql/center.api.js";
-import { centerManagers as hostCenterManagers } from "../../../shared/session/booking-directory.js";
+import { listAllManagers } from "../../identity/api/users.js";
 import LoadingSpinner from "../../../shared/ui/LoadingSpinner.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
 import {
@@ -30,9 +30,16 @@ const CenterManagement = () => {
   const [isCreating, setIsCreating] = useState(false);
 
   // Helper: Lấy tên và trạng thái Manager
-  const getManagerStatus = (managerId) => {
+  const getManagerStatus = (center) => {
+    const managerId = center?.centerManagerId;
     if (!managerId)
       return { name: "Chưa phân công", isActive: true, isAssigned: false };
+    if (center?.manager)
+      return {
+        name: center.manager.name || center.manager.email || managerId,
+        isActive: Boolean(center.manager.isActive),
+        isAssigned: true,
+      };
     const manager = centerManagers.find((m) => m.userId === managerId);
     if (!manager)
       return {
@@ -40,18 +47,26 @@ const CenterManagement = () => {
         isActive: false,
         isAssigned: true,
       };
-    return { name: manager.name, isActive: manager.isActive, isAssigned: true };
+    return {
+      name: manager.name || manager.email || managerId,
+      isActive: Boolean(manager.isActive),
+      isAssigned: true,
+    };
   };
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const usersRes = { success: true, data: hostCenterManagers() };
-      if (usersRes.success && Array.isArray(usersRes.data))
-        setCenterManagers(usersRes.data);
-      else setCenterManagers([]);
-
-      const data = await getAllCentersGQL();
+      const [data, managers] = await Promise.all([
+        getAllCentersGQL(),
+        admin?.role === ROLES.SUPER_ADMIN
+          ? listAllManagers().catch((err) => {
+              console.warn("Could not load manager list:", err);
+              return [];
+            })
+          : Promise.resolve([]),
+      ]);
+      setCenterManagers(Array.isArray(managers) ? managers : []);
       setCenters(
         data.map((c) => ({
           ...c,
@@ -67,7 +82,7 @@ const CenterManagement = () => {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [admin?.role]);
 
   const myCenters = useMemo(() => {
     if (!admin || !centers.length) return [];
@@ -203,7 +218,7 @@ const CenterManagement = () => {
         }}
       >
         {myCenters.map((c) => {
-          const managerStatus = getManagerStatus(c.centerManagerId);
+          const managerStatus = getManagerStatus(c);
 
           return (
             <div

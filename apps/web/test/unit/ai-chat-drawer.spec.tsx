@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../src/app/App.jsx";
 import { SessionProvider } from "../../src/shared/session/SessionContext.jsx";
@@ -6,12 +6,18 @@ import {
   createConversation,
   sendMessage,
 } from "../../src/features/assistant/api/chat";
+import { login } from "../../src/shared/api/auth.js";
 
 vi.mock("../../src/features/assistant/api/chat", () => ({
   createConversation: vi.fn(),
   getConversation: vi.fn(),
   sendMessage: vi.fn(),
   getTrace: vi.fn(),
+}));
+vi.mock("../../src/shared/api/auth.js", () => ({
+  login: vi.fn(),
+  logout: vi.fn(),
+  refreshSession: vi.fn(),
 }));
 
 const mockAiResponse = {
@@ -50,11 +56,31 @@ describe("AI Chat Drawer & Auth Guard Flow", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function showModal() {
+        this.open = true;
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function close() {
+        this.open = false;
+      };
+    }
     vi.mocked(createConversation).mockResolvedValue({
       conversation_id: "conv-123",
       provider: "real",
     });
     vi.mocked(sendMessage).mockResolvedValue(mockAiResponse);
+    vi.mocked(login).mockResolvedValue({
+      accessToken: "real-jwt",
+      expiresIn: 900,
+      profile: {
+        userId: "customer-1",
+        name: "Nguyễn Văn A",
+        email: "customer@badminton.local",
+        role: "user",
+      },
+    });
   });
 
   it("shows login requirement popup with 'Đi đăng nhập' and 'Hủy' when not logged in", async () => {
@@ -81,7 +107,7 @@ describe("AI Chat Drawer & Auth Guard Flow", () => {
     });
   });
 
-  it("navigates from 'Đi đăng nhập' to login form, logs in and launches chat drawer", async () => {
+  it("navigates from 'Đi đăng nhập' to real login modal, logs in and launches chat drawer", async () => {
     renderApp(null);
 
     // Click chat icon
@@ -92,16 +118,25 @@ describe("AI Chat Drawer & Auth Guard Flow", () => {
     // Click 'Đi đăng nhập'
     fireEvent.click(screen.getByRole("button", { name: "Đi đăng nhập" }));
 
-    // Login modal appears
-    expect(await screen.findByRole("heading", { name: "Đăng nhập ĐẶT SÂN 247" })).toBeInTheDocument();
-
-    // Click quick login with demo account
-    const quickLoginBtn = screen.getByRole("button", {
-      name: /Đăng nhập nhanh với tài khoản Demo/i,
+    // Real LoginModal dialog appears
+    const dialog = await screen.findByRole("dialog", { name: "Đăng nhập" });
+    expect(dialog).toHaveAttribute("open");
+    fireEvent.change(within(dialog).getByLabelText("Email"), {
+      target: { value: "customer@badminton.local" },
     });
-    fireEvent.click(quickLoginBtn);
+    fireEvent.change(within(dialog).getByLabelText("Mật khẩu"), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Đăng nhập" }));
 
-    // After login, the Amazon Q style drawer opens automatically
+    await waitFor(() => {
+      expect(login).toHaveBeenCalledWith({
+        email: "customer@badminton.local",
+        password: "Password123!",
+      });
+    });
+
+    // After login, the drawer opens automatically
     expect(await screen.findByLabelText("Khung chat trợ lý AI")).toBeInTheDocument();
     expect(
       screen.getByText("Tôi có thể giúp gì cho bạn hôm nay?"),
@@ -111,11 +146,11 @@ describe("AI Chat Drawer & Auth Guard Flow", () => {
     expect(screen.getByText("Chính sách hủy sân & bảng giá")).toBeInTheDocument();
   });
 
-  it("opens Amazon Q style chat drawer directly when already logged in and sends suggestion prompt", async () => {
+  it("opens chat drawer directly when already logged in and sends suggestion prompt", async () => {
     renderApp({ userId: "customer-1", name: "Nguyễn Văn A" });
 
     // Click chat icon in header
-    const headerAiBtn = await screen.findByTitle("Mở Trợ lý AI ĐẶT SÂN 247 (Amazon Q style)");
+    const headerAiBtn = await screen.findByTitle("Mở Trợ lý AI ĐẶT SÂN 247");
     fireEvent.click(headerAiBtn);
 
     // Chat drawer opens without asking for login
