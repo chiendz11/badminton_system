@@ -15,9 +15,12 @@ import {
   RefreshCw as ArrowPathIcon,
   Clock as ClockIcon,
   CalendarDays as CalendarDaysIcon, // 🟢 Icon dành riêng cho đơn tháng
+  ExternalLink as ExternalLinkIcon,
+  Image as ImageIcon,
 } from "lucide-react";
 
 // 👇 IMPORT API
+import http from "../../../shared/api/http.js";
 import { getAllBookingsForAdmin } from "../api/booking_service/rest/booking.api.js";
 import { getAllCentersGQL } from "../../centers/api/center_service/graphql/center.api.js";
 
@@ -51,6 +54,51 @@ const AdminBillList = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedBill, setSelectedBill] = useState(null);
   const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [billProofUrl, setBillProofUrl] = useState("");
+  const [billProofLoading, setBillProofLoading] = useState(false);
+  const [billProofError, setBillProofError] = useState("");
+
+  useEffect(() => {
+    const ref = selectedBill?.billImageFileId;
+    if (!isModalOpen || !ref) {
+      setBillProofUrl("");
+      setBillProofLoading(false);
+      setBillProofError("");
+      return;
+    }
+    if (/^(https?:\/\/|\/)/i.test(ref)) {
+      setBillProofUrl(ref);
+      setBillProofLoading(false);
+      setBillProofError("");
+      return;
+    }
+    let active = true;
+    setBillProofUrl("");
+    setBillProofLoading(true);
+    setBillProofError("");
+    http
+      .get(`/api/storage/files/${encodeURIComponent(ref)}`)
+      .then(({ data }) => {
+        if (!active) return;
+        if (data?.url) {
+          setBillProofUrl(data.url);
+        } else {
+          setBillProofError("Không lấy được đường dẫn ảnh bill.");
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setBillProofError(
+          err?.response?.data?.message || "Không tải được ảnh bill chuyển khoản.",
+        );
+      })
+      .finally(() => {
+        if (active) setBillProofLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isModalOpen, selectedBill?.billImageFileId]);
 
   const isSuperAdmin = admin?.role === ROLES.SUPER_ADMIN;
   const isManagerOrSuper =
@@ -672,6 +720,51 @@ const AdminBillList = () => {
                     <span className="italic text-gray-700">
                       {selectedBill.note}
                     </span>
+                  </div>
+                )}
+
+                {(selectedBill.billImageFileId ||
+                  selectedBill.bookingStatus === "waiting_approval") && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-emerald-800 font-semibold text-xs uppercase flex items-center gap-1.5">
+                        <ImageIcon className="h-4 w-4" />
+                        Ảnh bill chuyển khoản
+                      </span>
+                      {billProofUrl && (
+                        <a
+                          href={billProofUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline"
+                        >
+                          Mở ảnh gốc
+                          <ExternalLinkIcon className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                    {billProofLoading ? (
+                      <p className="text-xs text-gray-500 py-4 text-center">
+                        Đang tải ảnh bill bảo mật từ S3…
+                      </p>
+                    ) : billProofUrl ? (
+                      <a
+                        href={billProofUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block overflow-hidden rounded-lg border border-gray-200 bg-white"
+                      >
+                        <img
+                          src={billProofUrl}
+                          alt="Ảnh bill chuyển khoản VietQR"
+                          className="max-h-64 w-full object-contain"
+                        />
+                      </a>
+                    ) : (
+                      <p className="text-xs text-amber-700 italic">
+                        {billProofError || "Chưa có ảnh bill đính kèm cho đơn này."}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
