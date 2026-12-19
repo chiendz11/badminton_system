@@ -70,6 +70,11 @@ describe("Unified BookingPayment page", () => {
         };
       }
       if (config.url === "/api/storage/files") {
+        const contentType =
+          typeof config.headers?.get === "function"
+            ? config.headers.get("Content-Type")
+            : config.headers?.["Content-Type"];
+        expect(String(contentType ?? "")).not.toContain("application/json");
         return {
           status: 201,
           statusText: "Created",

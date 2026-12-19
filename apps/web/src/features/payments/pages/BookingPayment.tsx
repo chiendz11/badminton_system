@@ -162,7 +162,7 @@ export default function BookingPayment() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Header />
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 py-8">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-4 pt-24 pb-10">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
             <Link
