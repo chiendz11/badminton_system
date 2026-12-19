@@ -14,6 +14,8 @@ import BookingTable from "../ui/bookingTable.jsx";
 import PricingTable from "../ui/PricingTable.jsx";
 import ModalConfirmation from "../ui/ModalConfirmation.jsx";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
+import LoginModal from "../../../shared/ui/LoginModal.jsx";
+import { login } from "../../../shared/api/auth.js";
 
 // Import API
 import { getCenterInfoByIdGQL } from "../../centers/api/center_service/grahql/center.api.js";
@@ -187,7 +189,7 @@ function applyDisplayLogic(
 const BookingSchedule = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user } = useContext(SessionContext);
+  const { user, updateSession } = useContext(SessionContext) || {};
   const userId = user?._id;
   const userPoints = user?.points || 0;
   const name = user?.name || "Người dùng";
@@ -225,9 +227,17 @@ const BookingSchedule = () => {
 
   const [showModal, setShowModal] = useState(false);
   const [showPricingModal, setShowPricingModal] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [initialMappingLoaded, setInitialMappingLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleLogin = async (credentials) => {
+    const session = await login(credentials);
+    if (updateSession) {
+      updateSession(session);
+    }
+  };
 
   const datePickerRef = useRef(null);
   const bookingRequestKey = useRef(null);
@@ -405,6 +415,19 @@ const BookingSchedule = () => {
       alert("Vui lòng chọn ít nhất 1 khung giờ.");
       return;
     }
+    if (!user) {
+      toast("Vui lòng đăng nhập để đặt sân và giữ chỗ.");
+      setShowLoginModal(true);
+      return;
+    }
+    if (user?.isSpamming) {
+      alert(
+        `🚫 TÀI KHOẢN TẠM KHÓA!\n\n` +
+          `Bạn đang bị chặn đặt sân do vi phạm chính sách "Giữ chỗ không thanh toán" nhiều lần.\n` +
+          `Vui lòng thử lại sau 30 phút.`,
+      );
+      return;
+    }
     setShowModal(true);
   };
 
@@ -521,6 +544,9 @@ const BookingSchedule = () => {
             error.response.data?.message ||
               "Bạn thao tác giữ chỗ quá nhanh. Vui lòng thử lại sau ít phút.",
           );
+        } else if (error.response && error.response.status === 401) {
+          toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+          setShowLoginModal(true);
         } else {
           alert(
             "Lỗi hệ thống: " +
@@ -591,6 +617,28 @@ const BookingSchedule = () => {
         <h1>Đặt sân</h1>
         <div></div>
       </div>
+
+      {!user && (
+        <div
+          data-testid="booking-guest-banner"
+          className="mx-auto mb-4 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <p className="m-0 flex items-center gap-2">
+            <AppIcon className="info-circle" />
+            <span>
+              Bạn đang xem lịch trống ở chế độ khách. Đăng nhập để đặt sân và giữ chỗ.
+            </span>
+          </p>
+          <button
+            type="button"
+            data-testid="booking-guest-login-button"
+            onClick={() => setShowLoginModal(true)}
+            className="rounded-lg bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+          >
+            Đăng nhập
+          </button>
+        </div>
+      )}
 
       {centerInfo && (
         <div className="center-info-bar" data-testid="center-info-bar">
@@ -778,7 +826,7 @@ const BookingSchedule = () => {
               </span>
             ) : (
               <>
-                <span>Tiếp tục</span>
+                <span>{user ? "Tiếp tục" : "Đăng nhập để đặt sân"}</span>
                 <AppIcon className="arrow-right" />
               </>
             )}
@@ -814,6 +862,12 @@ const BookingSchedule = () => {
           data-testid="pricing-table-modal"
         />
       )}
+
+      <LoginModal
+        isOpen={showLoginModal}
+        onClose={() => setShowLoginModal(false)}
+        onSubmit={handleLogin}
+      />
     </div>
   );
 };
