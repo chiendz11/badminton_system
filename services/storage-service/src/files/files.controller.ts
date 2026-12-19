@@ -17,13 +17,36 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import { AuthGuard } from "../common/auth/auth.guard";
 import { CurrentActor } from "../common/auth/current-actor.decorator";
-import { BulkFilesRequestDto, UploadFileBodyDto } from "./files.dto";
+import {
+  BulkFilesRequestDto,
+  PresignUploadBodyDto,
+  UploadFileBodyDto,
+} from "./files.dto";
 import { FilesService, type UploadedMulterFile } from "./files.service";
 
 @Controller("files")
 @UseGuards(AuthGuard)
 export class FilesController {
   constructor(@Inject(FilesService) private readonly files: FilesService) {}
+
+  @Post("presign")
+  @HttpCode(201)
+  presignUpload(
+    @CurrentActor() actor: Actor,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() body: PresignUploadBodyDto,
+  ) {
+    return this.files.presignUpload(actor, idempotencyKey, body);
+  }
+
+  @Post(":fileId/complete")
+  @HttpCode(200)
+  completeUpload(
+    @CurrentActor() actor: Actor,
+    @Param("fileId") fileId: string,
+  ) {
+    return this.files.completeUpload(actor, fileId);
+  }
 
   @Post()
   @HttpCode(201)

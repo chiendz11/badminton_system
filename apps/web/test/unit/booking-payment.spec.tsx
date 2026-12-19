@@ -37,6 +37,8 @@ function renderCheckout() {
 describe("Unified BookingPayment page", () => {
   it("renders center VietQR in VIETQR_MANUAL mode, uploads bill, and shows WAITING_APPROVAL", async () => {
     const calls: string[] = [];
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("URL", {
       ...URL,
       createObjectURL: vi.fn(() => "blob:preview"),
@@ -69,18 +71,29 @@ describe("Unified BookingPayment page", () => {
           },
         };
       }
-      if (config.url === "/api/storage/files") {
-        const contentType =
-          typeof config.headers?.get === "function"
-            ? config.headers.get("Content-Type")
-            : config.headers?.["Content-Type"];
-        expect(String(contentType ?? "")).not.toContain("application/json");
+      if (config.url === "/api/storage/files/presign") {
+        const body = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
+        expect(body.type).toBe("PAYMENT_PROOF");
         return {
           status: 201,
           statusText: "Created",
           headers: {},
           config,
-          data: { id: "bill-uuid-1" },
+          data: {
+            fileId: "bill-uuid-1",
+            uploadUrl: "https://s3.badminton.local/signed-put",
+            method: "PUT",
+            headers: { "Content-Type": "image/png" },
+          },
+        };
+      }
+      if (config.url === "/api/storage/files/bill-uuid-1/complete") {
+        return {
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+          data: { id: "bill-uuid-1", status: "READY", type: "PAYMENT_PROOF" },
         };
       }
       if (config.url?.endsWith("/manual-payment-proof")) {
@@ -113,9 +126,14 @@ describe("Unified BookingPayment page", () => {
     await waitFor(() => {
       expect(screen.getByText(/Đã gửi ảnh bill — Đang chờ chủ sân duyệt/i)).toBeInTheDocument();
     });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://s3.badminton.local/signed-put",
+      expect.objectContaining({ method: "PUT", body: file }),
+    );
     expect(calls).toEqual([
       `GET /api/booking/bookings/${bookingId}/manual-payment-info`,
-      "POST /api/storage/files",
+      "POST /api/storage/files/presign",
+      "POST /api/storage/files/bill-uuid-1/complete",
       `POST /api/booking/bookings/${bookingId}/manual-payment-proof`,
     ]);
   });

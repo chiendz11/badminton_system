@@ -8,6 +8,18 @@ const requireActor = authorize(["user", "staff", "center_manager", "super_admin"
 const routes: readonly ProxyRoute[] = [
   {
     method: "POST",
+    path: "/files/presign",
+    upstream: () => "/api/v1/files/presign",
+    auth: "required",
+  },
+  {
+    method: "POST",
+    path: "/files/:fileId/complete",
+    upstream: (p) => `/api/v1/files/${p.fileId}/complete`,
+    auth: "required",
+  },
+  {
+    method: "POST",
     path: "/files/bulk-urls",
     upstream: () => "/api/v1/files/bulk-urls",
     auth: "required",

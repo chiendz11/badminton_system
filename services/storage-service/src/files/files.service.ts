@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  NotImplementedException,
   OnApplicationBootstrap,
   OnApplicationShutdown,
   ServiceUnavailableException,
@@ -31,8 +32,13 @@ import {
   STORAGE_PROVIDER_TOKEN,
   type ObjectStorageProvider,
 } from "../providers/storage-provider.interface";
-import { validateUploadedFile } from "../uploads/magic-bytes";
-import type { UploadFileBodyDto } from "./files.dto";
+import {
+  detectMagicBytes,
+  isImageOnlyAssetType,
+  resolveAllowedMime,
+  validateUploadedFile,
+} from "../uploads/magic-bytes";
+import type { PresignUploadBodyDto, UploadFileBodyDto } from "./files.dto";
 
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,6 +52,16 @@ export interface FileMetadataView {
   sizeBytes: number;
   status: "PENDING" | "READY" | "FAILED";
   url?: string;
+}
+
+export interface PresignUploadView {
+  fileId: string;
+  uploadUrl?: string;
+  method?: "PUT";
+  headers?: Record<string, string>;
+  expiresInSeconds?: number;
+  alreadyReady?: boolean;
+  file?: FileMetadataView;
 }
 
 export interface UploadedMulterFile {
@@ -263,6 +279,221 @@ export class FilesService implements OnApplicationBootstrap, OnApplicationShutdo
         "Không thể tải tệp lên kho lưu trữ, vui lòng thử lại",
       );
     }
+  }
+
+  async presignUpload(
+    actor: Actor,
+    rawIdempotencyKey: string | undefined,
+    dto: PresignUploadBodyDto,
+  ): Promise<PresignUploadView> {
+    const idempotencyKey = this.assertIdempotencyKey(rawIdempotencyKey);
+    if (!canUploadAsset(actor, dto.type)) {
+      throw new ForbiddenException("Bạn không có quyền tải lên loại tài nguyên này");
+    }
+    if (dto.sizeBytes > this.config.maxFileSizeBytes) {
+      throw new BadRequestException(
+        `Dung lượng tệp vượt quá giới hạn ${Math.floor(this.config.maxFileSizeBytes / (1024 * 1024))}MB`,
+      );
+    }
+    const allowed = resolveAllowedMime(dto.mimeType, dto.type);
+    if (!this.provider.createPresignedUpload) {
+      throw new NotImplementedException(
+        "Nhà cung cấp lưu trữ hiện tại không hỗ trợ Presigned PUT trực tiếp",
+      );
+    }
+
+    const requestHash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          presign: true,
+          type: dto.type,
+          centerId: dto.centerId?.toLowerCase() ?? null,
+          mimeType: allowed.mimeType,
+          sizeBytes: dto.sizeBytes,
+        }),
+      )
+      .digest("hex");
+
+    const existing = await this.assets
+      .findOne({ uploaderUserId: actor.userId, idempotencyKey })
+      .lean<FileAsset>()
+      .exec();
+    if (existing) {
+      if (existing.requestHash !== requestHash) {
+        throw new ConflictException(
+          "Idempotency-Key đã được sử dụng cho nội dung tải lên khác",
+        );
+      }
+      if (existing.deletedAt || existing.deletePendingAt) {
+        throw new ConflictException("Tệp gắn với Idempotency-Key này đã bị xóa");
+      }
+      if (existing.status === "READY") {
+        return {
+          fileId: existing._id,
+          alreadyReady: true,
+          file: await this.toView(existing),
+        };
+      }
+      if (existing.status === "PENDING") {
+        const signed = await this.provider.createPresignedUpload({
+          objectKey: existing.objectKey,
+          mimeType: existing.mimeType,
+          isPublic: existing.isPublic,
+        });
+        return {
+          fileId: existing._id,
+          uploadUrl: signed.uploadUrl,
+          method: "PUT",
+          headers: signed.headers,
+          expiresInSeconds: signed.expiresInSeconds,
+        };
+      }
+      throw new ServiceUnavailableException(
+        "Lần tải lên trước thất bại, vui lòng thử lại với Idempotency-Key mới",
+      );
+    }
+
+    const fileId = randomUUID();
+    const isPublic = isPublicAssetType(dto.type);
+    const objectKey = `${dto.type.toLowerCase()}/${actor.userId}/${fileId}.${allowed.extension}`;
+
+    try {
+      await this.assets.create({
+        _id: fileId,
+        uploaderUserId: actor.userId,
+        centerId: dto.centerId?.toLowerCase(),
+        type: dto.type,
+        mimeType: allowed.mimeType,
+        sizeBytes: dto.sizeBytes,
+        status: "PENDING",
+        provider: this.provider.name,
+        objectKey,
+        isPublic,
+        idempotencyKey,
+        requestHash,
+      });
+    } catch (error) {
+      if ((error as { code?: number })?.code === 11000) {
+        throw new ConflictException("Yêu cầu tải lên trùng Idempotency-Key đang được xử lý");
+      }
+      throw error;
+    }
+
+    const signed = await this.provider.createPresignedUpload({
+      objectKey,
+      mimeType: allowed.mimeType,
+      isPublic,
+    });
+    return {
+      fileId,
+      uploadUrl: signed.uploadUrl,
+      method: "PUT",
+      headers: signed.headers,
+      expiresInSeconds: signed.expiresInSeconds,
+    };
+  }
+
+  async completeUpload(actor: Actor, rawFileId: string): Promise<FileMetadataView> {
+    const fileId = this.assertUuid(rawFileId, "fileId");
+    const asset = await this.assets
+      .findOne({ _id: fileId, deletedAt: { $exists: false } })
+      .lean<FileAsset>()
+      .exec();
+    if (!asset) {
+      throw new NotFoundException("Không tìm thấy tệp");
+    }
+    if (actor.role !== "super_admin" && asset.uploaderUserId !== actor.userId) {
+      throw new ForbiddenException("Bạn không có quyền xác nhận tệp này");
+    }
+    if (asset.status === "READY") {
+      return this.toView(asset);
+    }
+    if (asset.status !== "PENDING") {
+      throw new ConflictException("Phiên tải lên này đã kết thúc hoặc thất bại");
+    }
+    if (!this.provider.inspectObject) {
+      throw new NotImplementedException(
+        "Nhà cung cấp lưu trữ hiện tại không hỗ trợ xác minh tệp trực tiếp",
+      );
+    }
+
+    const inspected = await this.provider.inspectObject(asset.objectKey);
+    if (!inspected.exists) {
+      throw new BadRequestException(
+        "Chưa tìm thấy tệp trên kho lưu trữ S3, vui lòng tải tệp lên trước khi xác nhận",
+      );
+    }
+
+    const failAndCleanup = async (reason: string): Promise<never> => {
+      await this.provider
+        .delete(asset.objectKey, { mimeType: asset.mimeType, isPublic: asset.isPublic })
+        .catch(() => undefined);
+      await this.assets
+        .updateOne(
+          { _id: fileId, status: "PENDING" },
+          { $set: { status: "FAILED", errorReason: reason.slice(0, 500) } },
+        )
+        .catch(() => undefined);
+      this.telemetry.metrics.uploadsTotal.inc({
+        provider: this.provider.name,
+        type: asset.type,
+        outcome: "failed",
+      });
+      throw new BadRequestException(reason);
+    };
+
+    const actualSize = inspected.contentLength ?? 0;
+    if (actualSize <= 0 || actualSize > this.config.maxFileSizeBytes) {
+      return failAndCleanup(
+        `Dung lượng tệp không hợp lệ hoặc vượt quá giới hạn ${Math.floor(this.config.maxFileSizeBytes / (1024 * 1024))}MB`,
+      );
+    }
+
+    const detected = inspected.headBytes ? detectMagicBytes(inspected.headBytes) : null;
+    if (!detected) {
+      return failAndCleanup(
+        "Định dạng tệp không hợp lệ (chỉ chấp nhận JPEG, PNG, WebP, GIF hoặc PDF)",
+      );
+    }
+    if (detected.mimeType === "application/pdf" && isImageOnlyAssetType(asset.type)) {
+      return failAndCleanup(`Loại tệp ${asset.type} chỉ chấp nhận hình ảnh`);
+    }
+    if (detected.mimeType !== asset.mimeType) {
+      return failAndCleanup("MIME type khai báo không khớp với nội dung tệp thực tế");
+    }
+
+    const publicUrl =
+      asset.isPublic && this.config.s3.publicBaseUrl
+        ? `${this.config.s3.publicBaseUrl}/${asset.objectKey}`
+        : undefined;
+    const updated = await this.assets
+      .findOneAndUpdate(
+        { _id: fileId, status: "PENDING" },
+        {
+          $set: {
+            status: "READY",
+            sizeBytes: actualSize,
+            ...(publicUrl ? { publicUrl } : {}),
+          },
+        },
+        { new: true },
+      )
+      .lean<FileAsset>()
+      .exec();
+
+    this.telemetry.metrics.uploadsTotal.inc({
+      provider: this.provider.name,
+      type: asset.type,
+      outcome: "ready",
+    });
+    return this.toView(
+      updated ?? {
+        ...asset,
+        status: "READY",
+        sizeBytes: actualSize,
+        ...(publicUrl ? { publicUrl } : {}),
+      },
+    );
   }
 
   async getById(actor: Actor, rawFileId: string): Promise<FileMetadataView> {
