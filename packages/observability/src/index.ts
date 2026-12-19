@@ -90,3 +90,11 @@ export function createMetrics() {
     databaseUp,
   };
 }
+
+export {
+  exportOtlpSpan,
+  parseTraceparent,
+  startTraceContext,
+  type OtlpSpanInput,
+  type TraceContext,
+} from "./tracing";
