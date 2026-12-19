@@ -17,6 +17,7 @@ import {
   CalendarDays as CalendarDaysIcon, // 🟢 Icon dành riêng cho đơn tháng
   ExternalLink as ExternalLinkIcon,
   Image as ImageIcon,
+  QrCode as QrCodeIcon,
 } from "lucide-react";
 
 // 👇 IMPORT API
@@ -29,6 +30,7 @@ import { SessionContext } from "../../../shared/session/SessionContext.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
 import { BookingActionControls } from "../ui/CounterOpsModals";
 import ReconciliationModal from "../ui/ReconciliationModal";
+import QrCheckInModal from "../ui/QrCheckInModal";
 
 const AdminBillList = () => {
   const navigate = useNavigate();
@@ -54,6 +56,7 @@ const AdminBillList = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedBill, setSelectedBill] = useState(null);
   const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
   const [billProofUrl, setBillProofUrl] = useState("");
   const [billProofLoading, setBillProofLoading] = useState(false);
   const [billProofError, setBillProofError] = useState("");
@@ -288,15 +291,25 @@ const AdminBillList = () => {
                 </p>
               </div>
             </div>
-            {isManagerOrSuper && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setReconcileOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-900 text-xs font-bold hover:bg-amber-300 shadow-xs cursor-pointer"
+                onClick={() => setQrScannerOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-emerald-800 text-xs font-bold hover:bg-emerald-50 shadow-xs cursor-pointer"
               >
-                Đối soát CK muộn
+                <QrCodeIcon className="h-4 w-4" />
+                <span>Quét QR Check-in</span>
               </button>
-            )}
+              {isManagerOrSuper && (
+                <button
+                  type="button"
+                  onClick={() => setReconcileOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-900 text-xs font-bold hover:bg-amber-300 shadow-xs cursor-pointer"
+                >
+                  Đối soát CK muộn
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -796,6 +809,12 @@ const AdminBillList = () => {
         onClose={() => setReconcileOpen(false)}
         centerId={selectedCenterId || undefined}
         onReconciled={() => void fetchBillsData()}
+      />
+
+      <QrCheckInModal
+        open={qrScannerOpen}
+        onClose={() => setQrScannerOpen(false)}
+        onCheckedIn={() => void fetchBillsData()}
       />
     </div>
   );
