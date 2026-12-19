@@ -41,6 +41,9 @@ const Notifications = lazy(
 const PaymentResult = lazy(
   () => import("../features/payments/pages/PaymentResult.jsx"),
 );
+const BookingPayment = lazy(
+  () => import("../features/payments/pages/BookingPayment.tsx"),
+);
 const BookingAssistant = lazy(
   () => import("../features/assistant/pages/BookingAssistant.tsx"),
 );
@@ -110,6 +113,10 @@ export default function App() {
             <Route path="/messages" element={<Messages />} />
             <Route path="/messages/:conversationId" element={<Messages />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route
+              path="/payments/checkout/:bookingId"
+              element={<BookingPayment />}
+            />
             <Route
               path="/payments/return"
               element={<PaymentResult variant="return" />}

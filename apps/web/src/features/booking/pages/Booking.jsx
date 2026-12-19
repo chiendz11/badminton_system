@@ -7,6 +7,7 @@ import React, {
   useMemo,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import toast from "react-hot-toast";
 import DatePicker from "../ui/datepicker.jsx";
 import Legend from "../ui/legend.jsx";
 import BookingTable from "../ui/bookingTable.jsx";
@@ -473,8 +474,9 @@ const BookingSchedule = () => {
         if (booking && booking._id) {
           bookingRequestKey.current = null;
           setSelectedSlots([]);
-          await fetchBookingStatus();
-          alert(`Đặt sân thành công! Mã đơn: ${booking._id}`);
+          toast.success("Đặt sân thành công! Vui lòng hoàn tất thanh toán.");
+          navigate(`/payments/checkout/${booking._id}`);
+          return;
         }
       } catch (error) {
         console.error("Lỗi khi xác nhận booking:", error);
