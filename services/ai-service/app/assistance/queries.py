@@ -57,6 +57,19 @@ def checked_page(data):
     return data["items"], data["total"]
 
 
+def _slot_step_minutes(row: dict) -> int:
+    if row.get("slotGranularity") == 30:
+        return 30
+    for item in row.get("selections", []):
+        if any(m % 60 != 0 for m in item.get("slots", [])):
+            return 30
+    return 60
+
+
+def _fmt_minute(m: int) -> str:
+    return f"{m // 60:02}:{m % 60:02}"
+
+
 def owned_booking(row, actor):
     # A manager may read other people's bookings through Core. Personal AI never may.
     if not isinstance(row, dict) or row.get("userId") != actor.user_id:
@@ -69,9 +82,9 @@ def owned_booking(row, actor):
         assert isinstance(row["centerName"], str) and len(row["centerName"]) <= 200
         assert 1 <= len(row["selections"]) <= 100
         for item in row["selections"]:
-            assert 1 <= len(item["slots"]) <= 24
+            assert 1 <= len(item["slots"]) <= 48
             assert len(set(item["slots"])) == len(item["slots"])
-            assert all(type(m) is int and 0 <= m < 1440 and m % 60 == 0 for m in item["slots"])
+            assert all(type(m) is int and 0 <= m < 1440 and m % 30 == 0 for m in item["slots"])
             assert isinstance(item.get("courtName", item.get("courtId")), str)
     except (KeyError, ValueError, TypeError, AssertionError):
         raise CoreError(502, "Dữ liệu booking chưa được kiểm chứng") from None
@@ -80,22 +93,30 @@ def owned_booking(row, actor):
 
 def booking_card(row, actor, now):
     row = owned_booking(row, actor)
+    step = _slot_step_minutes(row)
     first = min(m for s in row["selections"] for m in s["slots"])
     starts = datetime.fromisoformat(row["date"] + "T00:00:00+07:00") + timedelta(minutes=first)
     slots = [
         f"{s.get('courtName', s.get('courtId'))}: "
-        + ", ".join(f"{m // 60:02}:00–{m // 60 + 1:02}:00" for m in sorted(s["slots"]))
+        + ", ".join(f"{_fmt_minute(m)}–{_fmt_minute(m + step)}" for m in sorted(s["slots"]))
         for s in row["selections"]
     ]
+    raw_payment = row.get("paymentStatus")
+    payment_status = raw_payment if raw_payment in {"UNPAID", "PENDING_REVIEW", "PAID"} else None
     return BookingCard(
         choice_id=str(uuid4()),
         booking_id=row["id"],
         center_name=row["centerName"],
         date=row["date"],
         status=row["status"],
+        payment_status=payment_status,
         total_price_vnd=row["totalPrice"],
         slots=slots,
-        cancellable=row["status"] == "CONFIRMED" and starts > now,
+        cancellable=(
+            row["status"] == "CONFIRMED"
+            and starts > now
+            and payment_status not in {"PAID", "PENDING_REVIEW"}
+        ),
     )
 
 
@@ -125,12 +146,20 @@ async def statistics(core, actor, query, now):
     if len({row["id"] for row in rows}) != len(rows):
         raise CoreError(502, "Các trang booking bị lặp; vui lòng thử lại")
     confirmed = [row for row in rows if row["status"] == "CONFIRMED"]
+    total_minutes = sum(
+        len(s["slots"]) * _slot_step_minutes(row)
+        for row in confirmed
+        for s in row["selections"]
+    )
+    booked_court_hours: int | float = (
+        total_minutes // 60 if total_minutes % 60 == 0 else round(total_minutes / 60, 1)
+    )
     counts = Counter(row["centerName"] for row in confirmed)
     return (
         PersonalStats(
             confirmed=len(confirmed),
             cancelled=len(rows) - len(confirmed),
-            booked_court_hours=sum(len(s["slots"]) for row in confirmed for s in row["selections"]),
+            booked_court_hours=booked_court_hours,
             confirmed_booking_value_vnd=sum(row["totalPrice"] for row in confirmed),
             centers=[{"name": name, "bookings": count} for name, count in counts.most_common(5)],
         ),

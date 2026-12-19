@@ -146,7 +146,7 @@ const Header = () => {
             <button
               onClick={openChat}
               className="flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-emerald-400 p-0.5 shadow-md hover:scale-105 active:scale-95 transition-transform flex-shrink-0"
-              title="Mở Trợ lý AI ĐẶT SÂN 247 (Amazon Q style)"
+              title="Mở Trợ lý AI ĐẶT SÂN 247"
               aria-label="Trợ lý AI ĐẶT SÂN 247"
             >
               <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">

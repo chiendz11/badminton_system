@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { AssistancePanel } from "../components/AssistancePanel";
 import Header from "../../../shared/ui/Header.jsx";
 import { SessionContext } from "../../../shared/session/SessionContext.jsx";
+import { useChat } from "../context/ChatContext.jsx";
 import {
   createConversation,
   getConversation,
@@ -17,6 +18,7 @@ import {
 
 export default function BookingAssistant() {
   const navigate = useNavigate();
+  const { goToLogin } = useChat();
   const { user } = useContext(SessionContext) as unknown as {
     user: { userId?: string } | null;
   };
@@ -325,9 +327,19 @@ export default function BookingAssistant() {
           tâm hoặc hỏi hướng dẫn.
         </p>
         {!owner && (
-          <p role="alert" className="bg-yellow-100 p-4 rounded">
-            Cần session người dùng do host/Identity cung cấp để chat và đặt sân.
-          </p>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          >
+            <span>Vui lòng đăng nhập để chat và đặt sân cùng Trợ lý AI.</span>
+            <button
+              type="button"
+              onClick={goToLogin}
+              className="rounded-lg bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+            >
+              Đăng nhập
+            </button>
+          </div>
         )}
         {result?.provider === "fake" && (
           <p className="bg-amber-100 p-3 rounded">
@@ -394,6 +406,7 @@ export default function BookingAssistant() {
             data={result.assistance}
             disabled={busy || !!uncertain.current}
             post={post}
+            onPayNow={(bookingId) => navigate(`/payments/checkout/${bookingId}`)}
           />
         )}
         <div className="grid md:grid-cols-2 gap-4">

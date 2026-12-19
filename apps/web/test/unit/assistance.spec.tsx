@@ -144,4 +144,21 @@ describe("self-service assistance", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Tổng giá trị booking:/)).toBeInTheDocument();
   });
+  it("shows Chờ thanh toán and pay-now CTA for unpaid confirmed bookings", () => {
+    const onPayNow = vi.fn();
+    render(
+      <AssistancePanel
+        disabled={false}
+        post={vi.fn()}
+        onPayNow={onPayNow}
+        data={{
+          ...base,
+          bookings: [{ ...booking, payment_status: "UNPAID" }],
+        }}
+      />,
+    );
+    expect(screen.getByText("Trạng thái: Chờ thanh toán")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("assistance-pay-now-button"));
+    expect(onPayNow).toHaveBeenCalledWith("existing-booking");
+  });
 });

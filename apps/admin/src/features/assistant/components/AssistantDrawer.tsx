@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Plus,
   Send,
@@ -32,7 +33,8 @@ import {
 } from "../api/chat";
 
 export default function AssistantDrawer() {
-  const { isChatOpen, closeChat, goToLogin } = useChat();
+  const navigate = useNavigate();
+  const { isChatOpen, closeChat } = useChat();
   const { user } = (useContext(SessionContext) as unknown as {
     user: { userId?: string; name?: string } | null;
   }) || { user: null };
@@ -244,10 +246,12 @@ export default function AssistantDrawer() {
             </div>
             <div>
               <span className="font-semibold text-sm tracking-wide text-slate-100 flex items-center gap-1.5">
-                Trợ lý AI ĐẶT SÂN 247
+                Trợ lý AI Quản trị
               </span>
               <span className="text-[10px] text-emerald-400 block font-mono">
-                {result?.provider === "fake" ? "Chế độ Offline" : "Online"}
+                {result?.provider === "fake"
+                  ? "Chế độ Offline"
+                  : "Hỗ trợ tra cứu & vận hành"}
               </span>
             </div>
           </div>
@@ -295,7 +299,10 @@ export default function AssistantDrawer() {
               <span>Cần đăng nhập để sử dụng đầy đủ trợ lý AI.</span>
             </div>
             <button
-              onClick={goToLogin}
+              onClick={() => {
+                closeChat();
+                navigate("/login");
+              }}
               className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded-lg text-xs"
             >
               Đăng nhập
@@ -332,11 +339,11 @@ export default function AssistantDrawer() {
               </div>
 
               <h2 className="text-xl font-bold text-white mb-1">
-                Tôi có thể giúp gì cho bạn hôm nay?
+                Tôi có thể hỗ trợ vận hành gì?
               </h2>
               <p className="text-xs text-slate-400 mb-6 max-w-xs">
-                Mô tả điều bạn muốn làm với ĐẶT SÂN 247 e.g., 'Tìm sân tối mai gần
-                Cầu Giấy'.
+                Tra cứu lịch trống cho khách gọi điện, so sánh bảng giá cụm sân
+                hoặc kiểm tra nhanh chính sách vận hành.
               </p>
 
               {/* Main Input Box styled like the Amazon Q screenshot */}
@@ -344,12 +351,12 @@ export default function AssistantDrawer() {
                 <textarea
                   ref={textareaRef}
                   id="assistant-input-empty"
-                  aria-label="Yêu cầu đặt sân"
+                  aria-label="Yêu cầu tra cứu vận hành"
                   rows={3}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Mô tả điều bạn muốn làm với ĐẶT SÂN 247 e.g., 'Tìm sân tối mai lúc 19:00, chơi 2 tiếng, dưới 250k gần Cầu Giấy'..."
+                  placeholder="VD: 'So sánh bảng giá và số sân các trung tâm Cầu Giấy, Tây Hồ' hoặc 'Tối mai 19:00 chơi 2 tiếng còn sân nào trống?'..."
                   className="w-full bg-transparent text-sm text-slate-100 placeholder-slate-400 resize-none outline-none"
                   maxLength={2000}
                   disabled={busy || !owner || !!uncertain.current}
@@ -371,45 +378,20 @@ export default function AssistantDrawer() {
                 </div>
               </div>
 
-              {/* Suggestion Cards styled exactly like the AWS cards with tags */}
+              {/* Suggestion Cards tailored for Admin/Ops */}
               <div className="w-full space-y-3 text-left">
                 {/* Card 1 */}
                 <button
                   onClick={() =>
                     sendSuggestion(
-                      "Tối mai khoảng 19:00, chơi 2 tiếng, dưới 250 nghìn, gần Cầu Giấy",
+                      "So sánh bảng giá và số sân các trung tâm Cầu Giấy, Thanh Xuân, Hoàng Mai, Tây Hồ",
                     )
                   }
                   className="w-full p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-600 transition-all text-left flex flex-col gap-1.5 group"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="font-semibold text-slate-100 text-xs group-hover:text-emerald-400 transition-colors">
-                      Tìm sân cầu lông trống tối nay
-                    </span>
-                    <Search
-                      size={14}
-                      className="text-slate-400 group-hover:text-emerald-400"
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-400 line-clamp-2">
-                    Tìm sân trống quanh khu vực Cầu Giấy từ 19:00 đến 21:00 với
-                    mức giá ưu đãi.
-                  </p>
-                  <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] text-slate-300 font-medium">
-                    Đặt sân
-                  </span>
-                </button>
-
-                {/* Card 2 */}
-                <button
-                  onClick={() =>
-                    sendSuggestion("Xem danh sách lịch đặt sân của tôi")
-                  }
-                  className="w-full p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-600 transition-all text-left flex flex-col gap-1.5 group"
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span className="font-semibold text-slate-100 text-xs group-hover:text-emerald-400 transition-colors">
-                      Tra cứu lịch đặt sân của tôi
+                      So sánh bảng giá &amp; số sân các cụm sân
                     </span>
                     <Calendar
                       size={14}
@@ -417,11 +399,38 @@ export default function AssistantDrawer() {
                     />
                   </div>
                   <p className="text-[11px] text-slate-400 line-clamp-2">
-                    Xem danh sách các booking đã xác nhận, chi tiết giờ chơi và mã
-                    đặt sân.
+                    Đối chiếu nhanh giờ mở cửa, số sân hoạt động và khung giá
+                    giữa các chi nhánh.
                   </p>
                   <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] text-slate-300 font-medium">
-                    Lịch cá nhân
+                    Vận hành
+                  </span>
+                </button>
+
+                {/* Card 2 */}
+                <button
+                  onClick={() =>
+                    sendSuggestion(
+                      "Tối mai lúc 19:00, chơi 2 tiếng gần Cầu Giấy còn sân nào trống?",
+                    )
+                  }
+                  className="w-full p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-600 transition-all text-left flex flex-col gap-1.5 group"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="font-semibold text-slate-100 text-xs group-hover:text-emerald-400 transition-colors">
+                      Kiểm tra nhanh lịch sân trống cho khách gọi điện
+                    </span>
+                    <Search
+                      size={14}
+                      className="text-slate-400 group-hover:text-emerald-400"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-400 line-clamp-2">
+                    Tra cứu slot trống và giá tạm tính, sau đó mở thẳng Lịch sân
+                    để tạo đơn tại quầy.
+                  </p>
+                  <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] text-slate-300 font-medium">
+                    Lịch sân
                   </span>
                 </button>
 
@@ -429,14 +438,14 @@ export default function AssistantDrawer() {
                 <button
                   onClick={() =>
                     sendSuggestion(
-                      "Chính sách hủy sân và giá thuê sân các khung giờ",
+                      "Quy định hủy booking, Chợ Pass và chính sách chống giữ chỗ ảo",
                     )
                   }
                   className="w-full p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-600 transition-all text-left flex flex-col gap-1.5 group"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="font-semibold text-slate-100 text-xs group-hover:text-emerald-400 transition-colors">
-                      Chính sách hủy sân & bảng giá
+                      Tra cứu quy định vận hành &amp; Chợ Pass
                     </span>
                     <HelpCircle
                       size={14}
@@ -444,11 +453,11 @@ export default function AssistantDrawer() {
                     />
                   </div>
                   <p className="text-[11px] text-slate-400 line-clamp-2">
-                    Quy định hoàn tiền khi hủy lịch và mức giá giờ vàng các sân
-                    tiêu chuẩn.
+                    Xem nhanh chính sách hủy đơn, sang nhượng vé và xử lý giữ
+                    chỗ ảo để tư vấn khách.
                   </p>
                   <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] text-slate-300 font-medium">
-                    Hỏi đáp
+                    Quy định
                   </span>
                 </button>
               </div>
@@ -561,23 +570,15 @@ export default function AssistantDrawer() {
                         </p>
                       )}
                       <button
-                        disabled={
-                          busy ||
-                          !!uncertain.current ||
-                          ["RETRY_BOOKING", "RETRY_CANCELLATION"].includes(
-                            result?.action || "",
-                          )
-                        }
-                        className="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs disabled:opacity-40 transition-colors"
-                        onClick={() =>
-                          post({
-                            text: "Chọn phương án",
-                            action: "select",
-                            option_id: option.option_id,
-                          })
-                        }
+                        type="button"
+                        data-testid="admin-open-schedule-button"
+                        className="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs transition-colors cursor-pointer"
+                        onClick={() => {
+                          closeChat();
+                          navigate("/center-status");
+                        }}
                       >
-                        Chọn sân
+                        Mở Lịch sân / Tạo đơn quầy →
                       </button>
                     </article>
                   ))}
@@ -659,58 +660,36 @@ export default function AssistantDrawer() {
                 </section>
               )}
 
-              {/* Booking Confirmation Card */}
-              {result?.requires_confirmation && selected && (
-                <section className="pl-9 p-4 rounded-xl bg-emerald-950/50 border border-emerald-500/60 space-y-2.5">
-                  <h3 className="font-bold text-emerald-300 text-sm">
-                    Xác nhận đặt sân
-                  </h3>
-                  <p className="text-xs text-slate-200">
-                    {selected.court_name} · {selected.center_name}
-                  </p>
-                  <p className="text-xs text-slate-300">
-                    {new Date(selected.start).toLocaleString("vi-VN", {
-                      timeZone: "Asia/Ho_Chi_Minh",
-                    })}{" "}
-                    –{" "}
-                    {new Date(selected.end).toLocaleTimeString("vi-VN", {
-                      timeZone: "Asia/Ho_Chi_Minh",
-                    })}
-                  </p>
-                  <p className="text-xs font-bold text-amber-300">
-                    Tổng: {selected.total_price_vnd.toLocaleString("vi-VN")} đ
-                  </p>
-                  <button
-                    disabled={busy || !!uncertain.current}
-                    onClick={() =>
-                      post({
-                        text: "Xác nhận đặt sân",
-                        action: "confirm",
-                        confirmation_id: result.confirmation_id!,
-                      })
-                    }
-                    className="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-md shadow-emerald-600/30 transition-all"
-                  >
-                    Xác nhận đặt sân
-                  </button>
-                </section>
-              )}
-
-              {/* Booking Success / Cancelled Status */}
-              {result?.booking && (
-                <section className="pl-9 p-3.5 rounded-xl bg-emerald-900/30 border border-emerald-500/40 text-xs space-y-1">
-                  <h4 className="font-bold text-emerald-400">
-                    {result.booking.status === "CANCELLED"
-                      ? "Booking đã hủy"
-                      : "Booking đã xác nhận thành công!"}
-                  </h4>
-                  <p className="text-slate-300">Mã booking: {result.booking.id}</p>
-                  <p className="text-amber-300 font-semibold">
-                    Tổng giá: {result.booking.totalPrice.toLocaleString("vi-VN")}{" "}
-                    đ
-                  </p>
-                </section>
-              )}
+              {/* Booking Status */}
+              {result?.booking && (() => {
+                const isCancelled = result.booking.status === "CANCELLED";
+                const isPaid = result.booking.paymentStatus === "PAID";
+                const cardClass = isCancelled
+                  ? "pl-9 p-3.5 rounded-xl bg-slate-900/60 border border-slate-600/50 text-xs space-y-1.5"
+                  : isPaid
+                    ? "pl-9 p-3.5 rounded-xl bg-emerald-900/30 border border-emerald-500/40 text-xs space-y-1.5"
+                    : "pl-9 p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/50 text-xs space-y-1.5";
+                const headingClass = isCancelled
+                  ? "font-bold text-slate-300"
+                  : isPaid
+                    ? "font-bold text-emerald-400"
+                    : "font-bold text-amber-300";
+                const headingText = isCancelled
+                  ? "Booking đã hủy"
+                  : isPaid
+                    ? "Booking đã thanh toán"
+                    : "Đơn đang chờ thanh toán";
+                return (
+                  <section className={cardClass}>
+                    <h4 className={headingClass}>{headingText}</h4>
+                    <p className="text-slate-300">Mã booking: {result.booking.id}</p>
+                    <p className="text-amber-300 font-semibold">
+                      Tổng giá: {result.booking.totalPrice.toLocaleString("vi-VN")}{" "}
+                      đ
+                    </p>
+                  </section>
+                );
+              })()}
 
               <div ref={messagesEndRef} />
             </div>

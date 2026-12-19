@@ -123,6 +123,7 @@ export interface BookingCard {
   center_name: string;
   date: string;
   status: "CONFIRMED" | "CANCELLED";
+  payment_status?: "UNPAID" | "PENDING_REVIEW" | "PAID" | null;
   total_price_vnd: number;
   slots: string[];
   cancellable: boolean;

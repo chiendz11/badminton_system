@@ -65,3 +65,42 @@ def test_faq_sources_exist_and_abstains_from_unmatched_policies():
     assert sources and "chưa tích hợp" in answer
     answer, sources = retrieve("quy định giải đấu thế giới")
     assert not sources and "chưa có tài liệu" in answer
+
+
+def test_faq_covers_vietqr_payment_and_qr_checkin():
+    pay_answer, pay_sources = retrieve("thanh toán VietQR như thế nào?")
+    assert pay_sources and "VietQR" in pay_answer
+    qr_answer, qr_sources = retrieve("hướng dẫn check-in mã QR tại sân")
+    assert qr_sources and "QR Check-in" in qr_answer
+
+
+def test_booking_card_supports_30m_slots_and_payment_status():
+    from app.assistance.queries import booking_card
+    from app.auth import Actor
+
+    actor = Actor("user-1", "user", "Khách", 0)
+    unpaid_row = {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "userId": "user-1",
+        "centerName": "Sân Victory",
+        "date": "2030-01-11",
+        "status": "CONFIRMED",
+        "paymentStatus": "UNPAID",
+        "slotGranularity": 30,
+        "totalPrice": 120000,
+        "selections": [{"courtId": "c1", "courtName": "Sân 1", "slots": [1170, 1200]}],
+    }
+    unpaid_card = booking_card(unpaid_row, actor, NOW)
+    assert unpaid_card.slots == ["Sân 1: 19:30–20:00, 20:00–20:30"]
+    assert unpaid_card.payment_status == "UNPAID"
+    assert unpaid_card.cancellable is True
+
+    paid_row = {**unpaid_row, "paymentStatus": "PAID"}
+    paid_card = booking_card(paid_row, actor, NOW)
+    assert paid_card.payment_status == "PAID"
+    assert paid_card.cancellable is False
+
+    review_row = {**unpaid_row, "paymentStatus": "PENDING_REVIEW"}
+    review_card = booking_card(review_row, actor, NOW)
+    assert review_card.payment_status == "PENDING_REVIEW"
+    assert review_card.cancellable is False

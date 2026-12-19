@@ -532,6 +532,10 @@ export default function AssistantDrawer() {
                     data={result.assistance}
                     disabled={busy || !!uncertain.current}
                     post={post}
+                    onPayNow={(bookingId) => {
+                      closeChat();
+                      navigate(`/payments/checkout/${bookingId}`);
+                    }}
                   />
                 </div>
               )}

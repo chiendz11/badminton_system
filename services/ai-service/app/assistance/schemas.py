@@ -44,6 +44,7 @@ class BookingCard(Model):
     center_name: str
     date: str
     status: Literal["CONFIRMED", "CANCELLED"]
+    payment_status: Literal["UNPAID", "PENDING_REVIEW", "PAID"] | None = None
     total_price_vnd: int
     slots: list[str]
     cancellable: bool
@@ -76,7 +77,7 @@ class CenterCard(Model):
 class PersonalStats(Model):
     confirmed: int
     cancelled: int
-    booked_court_hours: int
+    booked_court_hours: int | float
     confirmed_booking_value_vnd: int
     centers: list[dict]
 

@@ -13,8 +13,6 @@ import { EnsureAdminQueryClient } from "../shared/query/queryClient";
 import { isAdminRole, SessionContext } from "../shared/session/SessionContext.jsx";
 import { ROLES } from "../shared/constants/roles.js";
 import AssistantDrawer from "../features/assistant/components/AssistantDrawer.tsx";
-import LoginPromptModal from "../features/assistant/components/LoginPromptModal.jsx";
-import LoginModal from "../features/assistant/components/LoginModal.jsx";
 
 const UserManagement = lazy(() => import("../features/identity/pages/UserManagement.jsx"));
 const StaffManagementPage = lazy(
@@ -107,8 +105,6 @@ export default function App() {
       <ChatProvider>
         <Router>
           <AssistantDrawer />
-          <LoginPromptModal />
-          <LoginModal />
           <Suspense fallback={null}>
             <Routes>
               <Route path="/login" element={<Login />} />
