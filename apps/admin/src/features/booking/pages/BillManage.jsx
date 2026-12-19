@@ -163,6 +163,28 @@ const AdminBillList = () => {
     return center ? center.name : centerId || "N/A";
   };
 
+  const formatCourtLabel = (detail) => {
+    if (detail?.courtName && String(detail.courtName).trim()) {
+      return String(detail.courtName).trim();
+    }
+    if (detail?.courtId) {
+      return `Sân ${String(detail.courtId).slice(0, 8)}`;
+    }
+    return "Sân";
+  };
+
+  const formatMinutes = (totalMinutes) => {
+    const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+    const mm = String(totalMinutes % 60).padStart(2, "0");
+    return `${hh}:${mm}`;
+  };
+
+  const formatSlotRange = (slot, granularityMinutes = 60) => {
+    const startMinutes = Math.round(Number(slot) * 60);
+    const step = granularityMinutes === 30 ? 30 : 60;
+    return `${formatMinutes(startMinutes)} - ${formatMinutes(startMinutes + step)}`;
+  };
+
   const getStatusText = (status) => {
     const map = {
       confirmed: "Đã xác nhận",
@@ -603,16 +625,19 @@ const AdminBillList = () => {
                         key={idx}
                         className="text-gray-700 flex justify-between items-center bg-white p-2 rounded border border-gray-100 shadow-sm"
                       >
-                        <span className="font-medium text-emerald-700">
-                          Sân {detail.courtId}
+                        <span className="font-medium text-emerald-700 shrink-0">
+                          {formatCourtLabel(detail)}
                         </span>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
                           {detail.timeslots.map((slot) => (
                             <span
                               key={slot}
                               className="font-mono text-gray-600 bg-gray-100 px-2 py-0.5 rounded text-xs border"
                             >
-                              {slot}:00 - {slot + 1}:00
+                              {formatSlotRange(
+                                slot,
+                                selectedBill.slotGranularity || 60,
+                              )}
                             </span>
                           ))}
                         </div>

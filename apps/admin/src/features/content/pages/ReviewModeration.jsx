@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import RoleGate from "../../../shared/ui/RoleGate.jsx";
 import { ROLES } from "../../../shared/constants/roles.js";
+import { getAllCentersGQL } from "../../centers/api/center_service/graphql/center.api.js";
 import { REPORT_REASONS, describeContentError, listAllReviews, listReviewReports, moderateReview } from "../api/content.api.js";
 import { BTN_DANGER, BTN_GHOST, BTN_PRIMARY, CARD_CLASS, formatDateTime, INPUT_CLASS, Notice, PAGE_CLASS, Stars } from "../ui/ContentCommon.jsx";
 
 const TABS = { reports: "Báo cáo chờ xử lý", hidden: "Đánh giá đã ẩn" };
 
-function ReviewBody({ review }) {
+function ReviewBody({ review, centerNameById }) {
   if (!review) return <p className="text-sm text-gray-500">Đánh giá không còn tồn tại.</p>;
+  const centerLabel = centerNameById?.[review.centerId] || (review.centerId ? String(review.centerId).slice(0, 8) : "N/A");
   return (
     <div className="rounded-lg bg-gray-50 p-3">
       <Stars value={review.stars} />
-      <span className="ml-2 text-xs text-gray-500">{formatDateTime(review.createdAt)} · Sân {review.centerId}</span>
+      <span className="ml-2 text-xs text-gray-500">{formatDateTime(review.createdAt)} · {centerLabel}</span>
       {review.comment && <p className="mt-1 whitespace-pre-wrap break-words">{review.comment}</p>}
     </div>
   );
@@ -54,10 +56,28 @@ function ModerationActions({ reviewId, actions, onDone, onError }) {
 function Content() {
   const [tab, setTab] = useState("reports");
   const [items, setItems] = useState([]);
+  const [centerNameById, setCenterNameById] = useState({});
   const [nextCursor, setNextCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getAllCentersGQL()
+      .then((centers) => {
+        if (!active || !Array.isArray(centers)) return;
+        const map = {};
+        for (const c of centers) {
+          if (c?.centerId && c?.name) map[c.centerId] = c.name;
+        }
+        setCenterNameById(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchPage = useCallback(
     (cursor) =>
@@ -130,7 +150,7 @@ function Content() {
               {report.details ? ` — ${report.details}` : ""}
               <span className="text-gray-500"> · {formatDateTime(report.createdAt)}</span>
             </p>
-            <ReviewBody review={report.review} />
+            <ReviewBody review={report.review} centerNameById={centerNameById} />
             <ModerationActions
               reviewId={report.reviewId}
               onError={setError}
@@ -146,7 +166,7 @@ function Content() {
       {tab === "hidden" &&
         items.map((review) => (
           <article key={review.id} className={CARD_CLASS}>
-            <ReviewBody review={review} />
+            <ReviewBody review={review} centerNameById={centerNameById} />
             <ModerationActions
               reviewId={review.id}
               onError={setError}
